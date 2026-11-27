@@ -383,6 +383,7 @@ export default React.memo(forwardRef(({currentPrefix, close, iconClick, openModa
            />
         <GroupIcon title={FormatMessage.string({id: 'toolbar.setting'})} icon='icon-shezhi' onClick={() => openModal('config')}/>
         <GroupIcon className={`${currentPrefix}-head-db`} title={FormatMessage.string({id: 'toolbar.dbConnect'})} icon='fa-database' onClick={() => openModal('dbConnect')}/>
+        <GroupIcon className={`${currentPrefix}-head-db`} title={FormatMessage.string({id: 'sqlConsole.toolbar'})} icon='fa-terminal' onClick={e => iconClick(e, 'sqlConsole')}/>
         <GroupIcon className={`${currentPrefix}-head-db`} title={FormatMessage.string({id: 'toolbar.history'})} icon='fa-history' onClick={e => iconClick(e, 'history')}/>
       </GroupIconGroup>
     </>}

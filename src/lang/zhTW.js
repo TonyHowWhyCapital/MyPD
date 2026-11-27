@@ -2213,6 +2213,11 @@ export default {
     "replaced": "共用設定已改為這個專案的設定。",
     "saveFail": "無法寫入共用設定"
   },
+  "sqlConsole": {
+    "toolbar": "SQL 查詢",
+    "tabTitle": "SQL 查詢 {no}",
+    "closeBusy": "查詢正在執行，關閉後會停止執行。確定關閉嗎？"
+  },
   "testData": {
     "menu": "產生測試資料",
     "title": "產生測試資料",

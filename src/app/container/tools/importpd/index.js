@@ -6,7 +6,7 @@ import {getPrefix} from '../../../../lib/prefixUtil';
 import './style/index.less';
 
 export default React.memo(forwardRef(({data, dataSource, customerData,
-                                        prefix, defaultSelected}, ref) => {
+                                        prefix, defaultSelected, notice}, ref) => {
   const listGroupSelectRef = useRef(null);
   const currentPrefix = getPrefix(prefix);
   const entities = dataSource.entities || [];
@@ -40,6 +40,7 @@ export default React.memo(forwardRef(({data, dataSource, customerData,
     };
   }, []);
   return <div className={`${currentPrefix}-importpd-data`}>
+    {notice}
     <ListGroupSelect
       defaultSelected={defaultSelected}
       ref={listGroupSelectRef}

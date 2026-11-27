@@ -209,6 +209,18 @@ afterAll(() => {
     expect(names(file)).toEqual(['before']);
   });
 
+  test('Stop asked for before the tool has connected runs nothing, and nothing is told as stopped half-way', async () => {
+    const { file, conn } = freshDb();
+    const handle = startRun(planOf("INSERT INTO people (name) VALUES ('x');\nSELECT 1;"), {
+      dataSource: {}, config: {}, conn,
+    });
+    handle.cancel();
+    const outcome = await handle.promise;
+    expect(outcome.stop).toEqual({ reason: 'cancelled' });
+    expect(outcome.units).toEqual([]);
+    expect(names(file)).toEqual([]);
+  });
+
   test('Stop is safe after the end of a run', async () => {
     const { conn } = freshDb();
     let handle;

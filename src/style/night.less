@@ -296,6 +296,32 @@ body[theme='themeNigh'] {
     opacity: 0.4;
   }
 
+  // The business glossary: rows to point at, and badges and chips that keep their own colours
+  :where(.@{prefix}-glossary-item:hover),
+  :where(.@{prefix}-glossary-item:hover *),
+  :where(.@{prefix}-glossary-usage tbody tr:hover),
+  :where(.@{prefix}-glossary-usage tbody tr:hover *) {
+    background-color: @n-hover !important;
+  }
+  .@{prefix}-glossary-status {
+    color: #FFFFFF !important;
+    background-color: #4b5870 !important;
+    &.approved {
+      background-color: #2f8a57 !important;
+    }
+    &.retired {
+      background-color: #5b6475 !important;
+    }
+  }
+  .@{prefix}-glossary-cell-chip {
+    color: #FFFFFF !important;
+    background-color: #3d5fd0 !important;
+    &.auto {
+      color: @n-accent !important;
+      background-color: transparent !important;
+    }
+  }
+
   // Whatever a screen marks as chosen
   :where(.active:not(.@{prefix}-simple-tab-titles-title-active)),
   :where(.active:not(.@{prefix}-simple-tab-titles-title-active) *),

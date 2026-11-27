@@ -23,7 +23,7 @@ test('Traditional Chinese text uses Traditional characters', () => {
 });
 
 test('every extension feature string exists in English as well', () => {
-  ['impact', 'modelCompare', 'dbObject', 'report', 'entityTemplate'].forEach((ns) => {
+  ['impact', 'modelCompare', 'dbObject', 'report', 'entityTemplate', 'glossary'].forEach((ns) => {
     expect(keyPaths(langs.en[ns])).toEqual(keyPaths(langs.zh[ns]));
   });
 });

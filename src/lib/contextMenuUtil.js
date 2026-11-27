@@ -102,7 +102,11 @@ const opt = [{
     // opens the "generate test data" window; handled in app/main/index.js
     key: 'testData',
     icon: 'fa-magic'
-  }]; // 所有菜单操作的的KEY;
+  },
+  // the glossary entries are handled in app/main/index.js
+  { key: 'openGlossary', icon: 'fa-book' },
+  { key: 'addTerm', icon: 'fa-plus' },
+  { key: 'deleteTerm', icon: 'fa-minus' }]; // 所有菜单操作的的KEY;
 
 const normalOpt = ['add', 'copy', 'cut', 'paste', 'delete'];
 const domainNormalOpt = ['add', 'clear'];
@@ -126,12 +130,18 @@ const menusType = {
   dataTypeSupport: domainNormalOpt,
   dataType: domainChildNormalOpt.concat('reset'),
   appCode: normalOpt.concat('edit', 'reset'),
+  glossary: ['openGlossary', 'addTerm'],
+  term: ['openGlossary', 'addTerm', 'deleteTerm'],
 };
+const glossaryMenuName = { openGlossary: 'open', addTerm: 'add', deleteTerm: 'delete' };
 
 export const getMenu = (m, key, type, selectedMenu, groupType, parentKey, tempType = type) => {
   const getName = () => {
     if (m === 'testData') {
       return FormatMessage.string({id: 'testData.contextMenu'});
+    }
+    if (glossaryMenuName[m]) {
+      return FormatMessage.string({id: `glossary.menu.${glossaryMenuName[m]}`});
     }
     const base = FormatMessage.string({id: `menus.opt.${m}`});
     if (type === 'appCode' || type === 'dataType' || type === 'mapping'

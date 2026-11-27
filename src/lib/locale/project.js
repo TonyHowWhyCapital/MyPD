@@ -49,7 +49,8 @@ const builtin = (text, lang) => {
 };
 
 // keys whose value is a text people read; `value` only beside `refKey` (a column header)
-const TEXT_KEYS = ['defName', 'comment', 'intro', 'label', 'note', 'text', 'describe', 'title'];
+const TEXT_KEYS = ['defName', 'comment', 'intro', 'label', 'note', 'text', 'describe', 'title',
+  'definition', 'examples', 'synonyms', 'source'];
 // parts of a project that hold settings and code: not free text
 const SETTINGS = ['codeTemplates', 'namingRules', 'dbConn', 'dbConns', 'dataTypeSupports', 'sql'];
 

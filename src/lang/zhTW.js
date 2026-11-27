@@ -1542,6 +1542,89 @@ export default {
       "templateNotFound": "範本不存在"
     }
   },
+  "glossary": {
+    "title": "業務詞彙表",
+    "newName": "新詞彙",
+    "menu": {
+      "open": "開啟業務詞彙表",
+      "add": "新增詞彙",
+      "delete": "刪除詞彙"
+    },
+    "status": {
+      "draft": "草稿",
+      "approved": "已核定",
+      "retired": "停用"
+    },
+    "field": {
+      "defName": "名稱",
+      "english": "英文／縮寫",
+      "synonyms": "同義詞",
+      "definition": "定義",
+      "examples": "範例",
+      "source": "來源／負責人",
+      "status": "狀態",
+      "groups": "所屬主題領域",
+      "related": "相關詞彙"
+    },
+    "listHint": "多個以逗號、頓號、分號或換行分隔",
+    "search": "搜尋名稱、英文、同義詞或定義",
+    "empty": "尚無詞彙，點選「新增」建立第一個詞彙",
+    "noMatch": "沒有符合的詞彙",
+    "selectOne": "請在左側選擇或新增一個詞彙",
+    "count": "{count} 個詞彙",
+    "linked": "{count} 個欄位",
+    "add": "新增",
+    "delete": "刪除",
+    "importExcel": "匯入 Excel",
+    "template": "下載範本",
+    "deleteConfirm": "確定刪除所選的 {count} 個詞彙？欄位上對這些詞彙的連結會一併移除。",
+    "nameEmpty": "名稱不能為空",
+    "nameRepeat": "已有同名詞彙（不分大小寫）",
+    "usage": {
+      "title": "使用到的欄位",
+      "empty": "尚無欄位使用此詞彙",
+      "entity": "資料表",
+      "field": "欄位",
+      "link": "連結方式",
+      "manual": "手動",
+      "auto": "自動：{via}"
+    },
+    "via": {
+      "defName": "名稱",
+      "comment": "說明",
+      "defKey": "代碼"
+    },
+    "column": {
+      "title": "業務詞彙",
+      "edit": "編輯業務詞彙",
+      "autoMatches": "自動比對到的詞彙",
+      "exclude": "排除",
+      "noAuto": "沒有自動比對到的詞彙",
+      "manual": "手動連結的詞彙",
+      "ignored": "已排除",
+      "retired": "停用",
+      "open": "開啟業務詞彙表",
+      "autoVia": "自動比對：{via}",
+      "manualLink": "手動連結",
+      "empty": "尚無業務詞彙"
+    },
+    "import": {
+      "title": "匯入業務詞彙",
+      "pick": "選擇 Excel 或 CSV 檔案",
+      "failed": "無法讀取檔案：{message}",
+      "noHeader": "檔案中找不到「名稱」欄",
+      "summary": "新增 {added}、更新 {updated}、略過 {skipped}",
+      "skipped": "第 {row} 行：{reason}",
+      "unknownGroup": "第 {row} 行的主題領域「{name}」不存在，已忽略",
+      "unknownRelated": "第 {row} 行的相關詞彙「{name}」不存在，已忽略",
+      "unknownStatus": "第 {row} 行的狀態「{name}」無法辨識，已設為草稿",
+      "emptyName": "名稱為空",
+      "duplicate": "檔案內已有同名詞彙",
+      "close": "關閉",
+      "templateName": "業務詞彙表範本",
+      "saved": "已下載範本"
+    }
+  },
   "gridView": {
     "columns": "顯示欄位",
     "reset": "還原欄位",
@@ -1754,7 +1837,7 @@ export default {
     "createFail": "產生 PDM 檔案失敗",
     "addToProjectTitle": "加入目前專案",
     "addToProject": "已產生 PDM 檔案（{count} 張表）：\n{path}\n\n是否同時把這些資料表加入目前專案？",
-    "saveConfirm": "儲存將直接修改此 PDM 檔案，原檔案會先備份為同目錄下的 .bak 檔案。\n只會寫入資料表、欄位、主鍵、索引、資料域的變更；關係線、關係圖版面配置、檢視表、資料字典及其他內容不會寫入 PDM 檔案。\n如需保留全部內容，請使用“另存為”儲存為專案檔案。"
+    "saveConfirm": "儲存將直接修改此 PDM 檔案，原檔案會先備份為同目錄下的 .bak 檔案。\n只會寫入資料表、欄位、主鍵、索引、資料域的變更；關係線、關係圖版面配置、檢視表、資料字典、業務詞彙表及其他內容不會寫入 PDM 檔案。\n如需保留全部內容，請使用“另存為”儲存為專案檔案。"
   },
   "report": {
     "title": "報表",

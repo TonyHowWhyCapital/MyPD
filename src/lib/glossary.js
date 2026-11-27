@@ -215,3 +215,32 @@ export const removeTermRefs = (dataSource, termIds) => {
   }
   return next;
 };
+
+export const termsOf = dataSource => (dataSource && dataSource.glossary) || [];
+
+// -> '' when `name` may be the name of term `id`, else 'empty' or 'repeat'
+export const validateTermName = (terms, id, name) => {
+  const trimmed = (name || '').trim();
+  if (!trimmed) return 'empty';
+  const lower = trimmed.toLowerCase();
+  return terms.some(t => t.id !== id && (t.defName || '').trim().toLowerCase() === lower) ? 'repeat' : '';
+};
+
+export const uniqueTermName = (terms, base) => {
+  let name = base;
+  for (let n = 2; validateTermName(terms, '', name); n += 1) {
+    name = `${base}${n}`;
+  }
+  return name;
+};
+
+export const addTerm = (dataSource, term) => ({
+  ...dataSource,
+  glossary: [...termsOf(dataSource), term],
+});
+
+export const deleteTerms = (dataSource, termIds) => {
+  const ids = new Set(termIds);
+  const cleaned = removeTermRefs(dataSource, termIds);
+  return { ...cleaned, glossary: termsOf(cleaned).filter(t => !ids.has(t.id)) };
+};

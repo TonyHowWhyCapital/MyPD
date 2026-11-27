@@ -16,6 +16,7 @@ import {
   VersionInfoBar, List, CompareList,
 } from 'components';
 import Dict from '../container/dict';
+import Glossary from '../container/glossary';
 import Entity from '../container/entity';
 import View from '../container/view';
 import Relation from '../container/relation';
@@ -97,8 +98,13 @@ import {resolveColumnDomains, keepColumnDomains} from '../../lib/column_domain';
 import {defaultConn, dbToFollow, withDefaultDb} from '../../lib/conn_db';
 import {pickNewGroups} from '../../components/listgroupselect/newGroup';
 import LogicEntity from '../container/logicentity';
+import {
+  emptyTerm, termsOf, uniqueTermName, addTerm, deleteTerms,
+} from '../../lib/glossary';
 
 const TabItem = Tab.TabItem;
+const GLOSSARY_TAB = 'glossary';
+const GLOSSARY_ICON = 'fa-book';
 
 const Index = React.memo(({getUserData, mode, isChildWindow,
                             open, openTemplate, config, common, prefix, projectInfo,
@@ -187,6 +193,9 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       isRefreshRef.current = false;
       updateTabs((pre) => {
         return pre.filter((p) => {
+          if (p.type === 'glossary') {
+            return true;
+          }
           const { name } = allType.filter(t => t.type === p.type)[0];
           return restProps.dataSource[name].findIndex(d => d.id === p.menuKey) > -1 || p.menuKey === 'home-cover';
         });
@@ -331,6 +340,10 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     updateActiveKey('');
   };
   const _onMenuClick = (menuKey, type, parentKey, icon, param) => {
+    if (type === 'term') {
+      _onMenuClick(GLOSSARY_TAB, GLOSSARY_TAB, null, GLOSSARY_ICON, {defKey: menuKey});
+      return;
+    }
     console.log(menuKey, type, parentKey, icon);
     const tabKey = menuKey + separator + type;
     const tempTabs = [...tabsRef.current];
@@ -344,7 +357,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         param,
       });
     } else if (param){
-      tabInstanceRef.current[tabKey].twinkle(param.defKey);
+      tabInstanceRef.current[tabKey]?.twinkle(param.defKey);
     }
     updateTabs(tempTabs);
     updateActiveKey(tabKey);
@@ -355,6 +368,35 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     updateContextMenus(getMenus(key, type, selectedMenu, parentKey, groupTypeRef.current));
   };
   const _contextMenuClick = (e, m, callback) => {
+    if (m.key === 'openGlossary') {
+      _onMenuClick(GLOSSARY_TAB, GLOSSARY_TAB, null, GLOSSARY_ICON,
+          m.dataType === 'term' ? {defKey: m.dataKey} : undefined);
+      return;
+    }
+    if (m.key === 'addTerm') {
+      const term = {
+        ...emptyTerm(),
+        defName: uniqueTermName(termsOf(dataSourceRef.current),
+            FormatMessage.string({id: 'glossary.newName'})),
+      };
+      restProps.update(addTerm(dataSourceRef.current, term));
+      callback && callback('glossary');
+      _onMenuClick(GLOSSARY_TAB, GLOSSARY_TAB, null, GLOSSARY_ICON, {defKey: term.id});
+      return;
+    }
+    if (m.key === 'deleteTerm') {
+      const selected = (m.otherMenus || []).filter(o => o.type === 'term').map(o => o.key);
+      const ids = selected.includes(m.dataKey) ? selected : [m.dataKey];
+      Modal.confirm({
+        title: FormatMessage.string({id: 'deleteConfirmTitle'}),
+        message: FormatMessage.string({id: 'glossary.deleteConfirm', data: {count: ids.length}}),
+        onOk: () => {
+          restProps.update(deleteTerms(dataSourceRef.current, ids));
+          Message.success({title: FormatMessage.string({id: 'deleteSuccess'})});
+        },
+      });
+      return;
+    }
     if (m.key === 'testData') {
       // the table under the pointer and the other tables selected with it
       const ids = (m.otherMenus || []).filter(o => o.type === 'entity').map(o => o.key);
@@ -1492,11 +1534,20 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       defName: FormatMessage.string({id: 'project.dicts'}),
       children: (restProps.dataSource?.dicts || []).map(d => ({...d, type: 'dict'})),
     },
+    {
+      id: 'glossary',
+      defKey: 'glossary',
+      type: 'glossary',
+      icon: GLOSSARY_ICON,
+      defName: FormatMessage.string({id: 'glossary.title'}),
+      children: termsOf(restProps.dataSource).map(t => ({...t, defKey: t.defName, type: 'term'})),
+    },
   ], [restProps.dataSource?.entities,
       restProps.dataSource?.logicEntities,
     restProps.dataSource?.views,
     restProps.dataSource?.diagrams,
     restProps.dataSource?.dicts,
+    restProps.dataSource?.glossary,
     config.lang]);
   const appCodeMenu = useMemo(() => {
     if(menuType === '3') {
@@ -1526,6 +1577,18 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     type: 'groups',
     icon: 'fa-th-large',
     children: simpleMenu.map((c) => {
+      if (c.type === 'glossary') {
+        // a term names its own subject areas; one in none of them is shown under 未分组
+        const groupIds = (restProps.dataSource?.viewGroups || []).map(g => g.id);
+        return {
+          ...c,
+          id: `${v.defKey}${separator}${c.defKey}`,
+          defKey: `${v.defKey}${separator}${c.defKey}`,
+          children: c.children.filter(t => (v.id === '__ungroup'
+              ? !(t.groups || []).some(g => groupIds.includes(g))
+              : (t.groups || []).includes(v.id))),
+        };
+      }
       const currentRef = (v[`ref${c.defKey.slice(0, 1).toUpperCase() + c.defKey.slice(1)}`] || []);
       const temChildren = [...c.children];
       return {
@@ -1762,6 +1825,12 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       menuModelRef.current?.jumpDetail(d, key, type);
     }
   };
+  const openGlossaryField = (item) => {
+    const refName = item.entityType === 'entity' ? 'refEntities' : 'refLogicEntities';
+    const groups = (dataSourceRef.current?.viewGroups || [])
+        .filter(g => g[refName]?.includes(item.entityId));
+    _jumpDetail({id: item.fieldId, entity: item.entityId, type: refName, groups}, 'fields');
+  };
   const getTabComponent = (t) => {
     const type = t.type;
     const key = t.menuKey;
@@ -1857,6 +1926,16 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         renderReady={cav => renderReady(cav, t.tabKey)}
         tabDataChange={(data, tab) => tabDataChange(data, tab || t)}
         autoSave={restProps.autoSave}
+      />;
+    } else if (type === 'glossary') {
+      return <Glossary
+        param={t.param}
+        hasRender={instance => hasRender(t.tabKey, instance)}
+        hasDestory={() => hasDestroy(t.tabKey)}
+        getDataSource={getDataSource}
+        dataSource={restProps?.dataSource}
+        updateDataSource={restProps?.update}
+        openField={openGlossaryField}
       />;
     } else if (type === 'dict') {
       return <Dict
@@ -1968,6 +2047,10 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         title: FormatMessage.string({id: 'project.homeCover'}),
         tooltip: FormatMessage.string({id: 'project.homeCover'}),
       };
+    }
+    if (t.type === 'glossary') {
+      const title = FormatMessage.string({id: 'glossary.title'});
+      return { title, tooltip: title };
     }
     const currentType = allType.filter(a => a.type === t.type)[0];
     const currentData = restProps?.dataSource[currentType.name]

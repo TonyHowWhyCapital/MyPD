@@ -77,6 +77,22 @@ describe('an existing project', () => {
     expect(p.dbConn).toBe(project.dbConn);
   });
 
+  test('glossary terms are converted, ids and relation ends are not', () => {
+    const p = localizeProject({
+      ...project,
+      glossary: [{
+        id: 'a1b2', defName: '用户', english: 'User', synonyms: '客户', definition: '使用系统的人',
+        examples: '张三', source: '业务部', status: 'draft', groups: ['g1'], related: ['c3'],
+      }],
+      diagrams: [{ relations: [{ id: 'r1', source: 'n-src-9f', target: 'n-tgt-3d' }] }],
+    }, 'zhTW');
+    expect(p.glossary[0]).toMatchObject({
+      id: 'a1b2', defName: '使用者', english: 'User', synonyms: '客戶', definition: '使用系統的人',
+      examples: '張三', source: '業務部', groups: ['g1'], related: ['c3'],
+    });
+    expect(p.diagrams[0].relations[0]).toEqual({ id: 'r1', source: 'n-src-9f', target: 'n-tgt-3d' });
+  });
+
   test('converting again changes nothing', () => {
     const once = localizeProject(project, 'zhTW');
     expect(localizeProject(once, 'zhTW')).toBe(once);

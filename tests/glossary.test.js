@@ -1,6 +1,6 @@
 import {
   emptyTerm, TERM_STATUS, splitList, aliasesOf, tokenize, buildMatcher, fieldTerms, termUsage,
-  removeTermRefs,
+  removeTermRefs, validateTermName, uniqueTermName, addTerm, deleteTerms, termsOf,
 } from '../src/lib/glossary';
 
 const term = (id, defName, extra = {}) => ({ ...emptyTerm(), id, defName, ...extra });
@@ -174,4 +174,24 @@ test('performance: 10k fields against 1000 terms', () => {
   console.log(`glossary perf: ${ms} ms for 10000 fields x 1000 terms`);
   expect(usage.get('t5').length).toBeGreaterThan(0);
   expect(ms).toBeLessThan(2000);
+});
+
+test('term names are unique case-insensitively and never empty', () => {
+  const terms = [term('a', 'Account'), term('b', '客戶')];
+  expect(validateTermName(terms, 'c', ' account ')).toBe('repeat');
+  expect(validateTermName(terms, 'a', 'ACCOUNT')).toBe('');
+  expect(validateTermName(terms, 'a', '   ')).toBe('empty');
+  expect(uniqueTermName(terms, '客戶')).toBe('客戶2');
+  expect(uniqueTermName(terms, '新詞彙')).toBe('新詞彙');
+});
+
+test('adding and deleting terms keeps the rest of the project', () => {
+  const src = { ...ds(), glossary: gl };
+  const added = addTerm(src, term('n', '新'));
+  expect(termsOf(added).map(t => t.id)).toEqual(['a', 'b', 'n']);
+  expect(termsOf({})).toEqual([]);
+  const next = deleteTerms({ ...added, glossary: termsOf(added).map(t => (t.id === 'a' ? { ...t, related: ['b'] } : t)) }, ['b']);
+  expect(next.glossary.map(t => t.id)).toEqual(['a', 'n']);
+  expect(next.glossary[0].related).toEqual([]);
+  expect(next.entities).toEqual(src.entities);
 });

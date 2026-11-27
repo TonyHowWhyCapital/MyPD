@@ -3,8 +3,9 @@
 //   confirming   ask (DangerConfirm); the answer is `confirm` or `decline`
 //   running      startRun, once for the run; its units and its end come back with the runId
 //   cancelling   cancel the run
-//   unmount      cancel the run, once: closing the tab, the project or the window stops a query
-//                on the server. What already ran stays committed.
+//   unmount      cancel the run, once: closing the tab or the project stops a query on the
+//                server. (A window that closes unmounts nothing; the Java tool then stops by
+//                itself, its input having ended.) What already ran stays committed.
 // A second request while a run is going on is the reducer's to drop; nothing is queued.
 import {
   useCallback, useEffect, useReducer, useRef,

@@ -94,7 +94,7 @@ jest.mock('components', () => {
     CodeEditor,
     openModal: jest.fn(() => ({ close: jest.fn() })),
     Download: jest.fn(),
-    Message: { success: jest.fn() },
+    Message: { success: jest.fn(), warring: jest.fn() },
     __editors: editors,
   };
 }, { virtual: true });
@@ -115,7 +115,8 @@ jest.mock('../src/components/resultgrid', () => ({ columns, rows, cut }) => (
 jest.mock('../src/app/container/sqlconsole/style/index.less', () => ({}));
 
 // eslint-disable-next-line import/first
-import { openModal, __editors as editors } from 'components';
+import { Message, openModal, __editors as editors } from 'components';
+import { openDrafts } from '../src/lib/sqlconsole/drafts';
 // eslint-disable-next-line import/first
 import { userDataDir } from '../src/lib/middle';
 
@@ -263,6 +264,37 @@ describe('Run', () => {
     act(() => ace.type('  \n -- only a comment'));
     press(ace);
     expect(startRun).not.toHaveBeenCalled();
+  });
+
+  test('a selection never widens to the whole text: blanks or several cursors run nothing', () => {
+    Message.warring.mockClear();
+    const ace = mount();
+    const all = 'SELECT 1;\n\nUPDATE t SET a = 1 WHERE b = 2;';
+    act(() => ace.type(all));
+    ace.select(all.indexOf('\n'), all.indexOf('UPDATE'));
+    press(ace);
+    ace.select(0, 8);
+    ace.inMultiSelectMode = true;
+    press(ace);
+    expect(startRun).not.toHaveBeenCalled();
+    expect(Message.warring).toHaveBeenCalledTimes(2);
+  });
+
+  test('a database chosen on one connection is not taken along to another', () => {
+    const drafts = openDrafts('');
+    drafts.write({
+      id: '7', text: 'SELECT 1', connKey: '', database: 'archive', maxRows: 1000,
+    });
+    press(mount({ draftId: '7' }));
+    expect(runs[0].plan.database).toBe('');
+    expect(runs[0].plan.conn.database).toBe('sales');
+    unmount();
+    drafts.write({
+      id: '8', text: 'SELECT 1', connKey: 'c1', database: 'archive', maxRows: 1000,
+    });
+    press(mount({ draftId: '8' }));
+    expect(runs[1].plan.database).toBe('archive');
+    expect(runs[1].plan.conn.database).toBe('archive');
   });
 
   test('Run cannot start twice: the key and the button do nothing while a run goes on', () => {

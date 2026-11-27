@@ -18,8 +18,9 @@ const rangeOf = (ace, {
 };
 
 /**
- * What Run takes: the selected text, else all of it. With several selections at once the whole
- * text is taken, since pieces from different places have no single place to report an error at.
+ * What Run takes: the selected text, else all of it. A selection never widens to the whole
+ * text: with several selections at once, or one that holds only blanks, the text is empty and
+ * nothing runs, because someone who selected a part did not ask for the statements around it.
  * `base` is the editor offset where the text starts and `baseLine` its editor line, so a
  * unit of the plan stays a span of the editor.
  * @returns {{text: string, base: number, baseLine: number, scope: 'selection'|'all',
@@ -27,14 +28,13 @@ const rangeOf = (ace, {
  */
 export const readSource = (ace) => {
   const editorText = ace.getValue();
-  const selected = !ace.selection.isEmpty() && !ace.inMultiSelectMode;
-  const range = selected ? ace.getSelectionRange() : null;
-  const text = selected ? ace.session.getTextRange(range) : '';
-  if (!selected || !text.trim()) {
+  if (ace.selection.isEmpty() && !ace.inMultiSelectMode) {
     return {
       text: editorText, base: 0, baseLine: 1, scope: 'all', editorText,
     };
   }
+  const range = ace.getSelectionRange();
+  const text = ace.inMultiSelectMode ? '' : ace.session.getTextRange(range);
   return {
     text,
     base: ace.session.doc.positionToIndex(range.start),
@@ -44,12 +44,22 @@ export const readSource = (ace) => {
   };
 };
 
-/** Cmd/Ctrl+Enter inside the editor calls `run`. */
+/**
+ * Cmd/Ctrl+Enter inside the editor calls `run`, once for each press: a key that is held down
+ * repeats, and the repeats that arrive after a short run has ended would start it again.
+ */
 export const bindRunKey = (ace, run) => {
+  let repeated = false;
+  const input = ace.textInput && ace.textInput.getElement && ace.textInput.getElement();
+  if (input) {
+    input.addEventListener('keydown', (e) => {
+      repeated = e.repeat;
+    }, true);
+  }
   ace.commands.addCommand({
     name: 'sqlConsoleRun',
     bindKey: { win: 'Ctrl-Enter', mac: 'Command-Enter' },
-    exec: () => run(),
+    exec: () => !repeated && run(),
   });
 };
 

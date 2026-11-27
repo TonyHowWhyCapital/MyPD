@@ -1,7 +1,8 @@
 // Run / Stop, then the connection, the database and the most rows a result keeps.
 //
-// The database list is read the first time its select is touched and kept for the connection;
-// a connection whose list cannot be read has no database select.
+// The database list is read the first time its select is touched and kept for the connection.
+// A connection whose list cannot be read has no database select, unless a database was chosen
+// for it before: what a run will use is always on show.
 import React, { useRef, useState } from 'react';
 import {
   Button, FormatMessage, Icon, Select,
@@ -11,6 +12,7 @@ import { canChooseDatabase, databaseOfUrl } from '../../../lib/db_database';
 import { MAX_ROWS_CHOICES } from '../../../lib/sqlconsole/model';
 import { connections } from '../tools/testdata/generate/connInfo';
 import { getPrefix } from '../../../lib/prefixUtil';
+import { databaseOf, urlOf } from './target';
 
 const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.toolbarItem.${id}`, data });
 
@@ -30,12 +32,12 @@ const useDatabases = (dataSource, getConfig) => {
   const asked = useRef({});
   const load = (conn) => {
     const key = conn.defKey;
-    if (asked.current[key] || !canChooseDatabase(conn.properties.url)) {
+    if (asked.current[key] || !canChooseDatabase(urlOf(conn))) {
       return;
     }
     asked.current[key] = true;
     setLists(pre => ({ ...pre, [key]: { names: [], status: 'loading' } }));
-    listDatabases(dataSource, getConfig(), conn.properties).then((names) => {
+    listDatabases(dataSource, getConfig(), conn.properties || {}).then((names) => {
       setLists(pre => ({
         ...pre,
         [key]: { names: [].concat(names).sort((a, b) => a.localeCompare(b)), status: 'ok' },
@@ -58,11 +60,14 @@ const Toolbar = ({
   const base = `${getPrefix()}-sqlconsole-toolbar`;
   const [lists, load] = useDatabases(dataSource, getConfig);
   const busy = button !== 'run';
-  const url = conn ? conn.properties.url : '';
+  const url = urlOf(conn);
   const list = (conn && lists[conn.defKey]) || { names: [], status: '' };
-  const current = draft.database || databaseOfUrl(url);
-  const names = list.names.concat(current && !list.names.includes(current) ? current : []);
-  const showDatabase = !!conn && canChooseDatabase(url) && list.status !== 'failed';
+  const chosen = databaseOf(draft, conn);
+  const own = databaseOfUrl(url);
+  const current = chosen || own;
+  const names = [own, current].reduce((all, n) => (n && !all.includes(n) ? all.concat(n) : all),
+    list.names);
+  const showDatabase = !!conn && canChooseDatabase(url) && (list.status !== 'failed' || !!chosen);
   const runDisabled = waiting || incomplete || !conn;
   let tip = tr('runTip', { key: RUN_KEY });
   if (waiting) {
@@ -109,7 +114,10 @@ const Toolbar = ({
           notAllowEmpty
           allowClear={false}
           disable={busy}
-          onChange={e => onDraft({ database: e.target.value === databaseOfUrl(url) ? '' : e.target.value })}
+          onChange={e => onDraft({
+            connKey: conn.defKey,
+            database: e.target.value === own ? '' : e.target.value,
+          })}
         >
           {names.map(n => <Option key={n} value={n}>{n}</Option>)}
         </Select>

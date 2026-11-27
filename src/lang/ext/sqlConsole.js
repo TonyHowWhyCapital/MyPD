@@ -5,6 +5,7 @@ export default {
       tabTitle: 'SQL 查询 {no}',
       closeBusy: '查询正在执行，关闭后会停止执行。确定关闭吗？',
       connMissing: '这个数据库连接已经不存在，请重新选择连接。',
+      nothingSelected: '选取的范围里没有可执行的 SQL。请只选取一段范围，或取消选取来执行全部。',
       noConn: {
         title: '这个项目还没有数据库连接',
         hint: '先添加一个数据库连接，才能在这里执行 SQL。',
@@ -111,6 +112,7 @@ export default {
       tabTitle: 'SQL Query {no}',
       closeBusy: 'A query is still running. Closing the tab stops it. Close anyway?',
       connMissing: 'This database connection no longer exists. Choose another one.',
+      nothingSelected: 'The selection holds no SQL to run. Select one range, or nothing to run all of it.',
       noConn: {
         title: 'This project has no database connection',
         hint: 'Add a database connection first, then run SQL here.',

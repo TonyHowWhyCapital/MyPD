@@ -1,6 +1,6 @@
 // The draft of one query tab: read once when the tab opens, held in state, written back a moment
-// after the last change, at once when a run starts and when the tab goes. This tab is the only
-// writer of its draft.
+// after the last change, at once when a run starts, when the tab goes and when the window
+// closes. This tab is the only writer of its draft.
 import {
   useCallback, useEffect, useRef, useState,
 } from 'react';
@@ -39,16 +39,27 @@ const useDraft = (projectFile, draftId) => {
     clearTimeout(timer.current);
     timer.current = setTimeout(flush, SAVE_AFTER);
   }, []);
-  // a project saved for the first time moves the drafts to its own directory
+  // a project saved under a new name takes the drafts of its open tabs along; one that had no
+  // file before leaves nothing behind for the next project without a file
   const movedFrom = useRef(projectFile);
   useEffect(() => {
     if (movedFrom.current !== projectFile && latest.current.text.trim()) {
+      if (!movedFrom.current) {
+        openDrafts(draftDir(userDataDir(), '')).write({ ...latest.current, text: '' });
+      }
       dirty.current = true;
       flush();
     }
     movedFrom.current = projectFile;
   }, [projectFile]);
-  useEffect(() => flush, []);
+  useEffect(() => {
+    // closing the window unmounts nothing
+    window.addEventListener('beforeunload', flush);
+    return () => {
+      window.removeEventListener('beforeunload', flush);
+      flush();
+    };
+  }, []);
   return { draft, update, flush };
 };
 

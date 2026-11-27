@@ -2218,6 +2218,7 @@ export default {
     "tabTitle": "SQL 查詢 {no}",
     "closeBusy": "查詢正在執行，關閉後會停止執行。確定關閉嗎？",
     "connMissing": "這個資料庫連線已經不存在，請重新選擇連線。",
+    "nothingSelected": "選取的範圍裡沒有可執行的 SQL。請只選取一段範圍，或取消選取來執行全部。",
     "noConn": {
       "title": "這個專案還沒有資料庫連線",
       "hint": "先新增一個資料庫連線，才能在這裡執行 SQL。",

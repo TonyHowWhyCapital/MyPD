@@ -11,7 +11,7 @@ import React, {
   useEffect, useMemo, useRef, useState,
 } from 'react';
 import {
-  Button, CodeEditor, FormatMessage,
+  Button, CodeEditor, FormatMessage, Message,
 } from 'components';
 import Splitter from '../../../components/splitter';
 import { getUiState, setUiState } from '../../../lib/middle';
@@ -27,6 +27,7 @@ import Toolbar from './Toolbar';
 import ResultPanel from './ResultPanel';
 import useSqlRun from './useSqlRun';
 import useDraft from './useDraft';
+import { databaseOf } from './target';
 import {
   bindRunKey, readSource, resizeEditor, revealRow, selectSpan, showMarks,
 } from './editor';
@@ -45,9 +46,9 @@ const planOf = (source, conn, target, dialect, draft) => ({
     key: conn.defKey,
     name: target.name,
     host: target.host || target.address,
-    database: draft.database || target.database,
+    database: databaseOf(draft, conn) || target.database,
   },
-  database: draft.database,
+  database: databaseOf(draft, conn),
   maxRows: draft.maxRows,
   scope: source.scope,
   text: source.editorText,
@@ -90,6 +91,9 @@ const SqlConsole = ({
     const dialect = dialectOfConn(latest, chosen);
     const plan = planOf(readSource(ace), chosen, chosenTarget, dialect, draft);
     if (plan.units.length === 0) {
+      if (plan.scope === 'selection') {
+        Message.warring({ title: tr('nothingSelected') });
+      }
       return;
     }
     flush();

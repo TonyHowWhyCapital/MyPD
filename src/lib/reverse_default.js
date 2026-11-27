@@ -25,7 +25,7 @@ const closingBracket = (text) => {
   return -1;
 };
 
-const unbracket = (text) => {
+export const unbracket = (text) => {
   let result = text.trim();
   while (result.startsWith('(') && closingBracket(result) === result.length - 1) {
     result = result.slice(1, -1).trim();

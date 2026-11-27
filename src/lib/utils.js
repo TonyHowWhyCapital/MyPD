@@ -1276,7 +1276,7 @@ export const _mergeDataSource = (oldDataSource, newDataSource, selectEntity, ign
                 }),
                 fields: (d.fields || []).map((f) => {
                     return {
-                        ...calcField(f, ['uiHint', 'refDict', 'domain', 'baseType'], [tempUiHint, tempUiHint, tempDomains, tempMappings]),
+                        ...calcField(f, ['uiHint', 'refDict', 'domain', 'baseType'], [tempUiHint, tempDicts, tempDomains, tempMappings]),
                     }
                 })
             }

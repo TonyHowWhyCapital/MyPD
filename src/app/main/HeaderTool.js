@@ -41,10 +41,15 @@ export default React.memo(forwardRef(({currentPrefix, close, iconClick, openModa
   return <div className={`${currentPrefix}-head ${currentPrefix}-head-${!isChildWindow ? 'normal' : 'view'}`}>
     <div className={`${currentPrefix}-head-logo`}>
       <div className={`${currentPrefix}-head-logo-opt`}>
-        {!isChildWindow && <span>
-          <Icon type="fa-angle-left" onClick={_close}/>
-          </span>}
-        <span>{dataSource.name}</span>
+        {isChildWindow
+          ? <span>{dataSource.name}</span>
+          : <div
+            className={`${currentPrefix}-head-logo-home`}
+            title={FormatMessage.string({id: 'projectExplorer.homeTip'})}
+            onClick={_close}
+          >
+            <Icon type='fa-th-large'/>{FormatMessage.string({id: 'projectExplorer.homeButton'})}
+          </div>}
       </div>
     </div>
     {mode !== READING && <> <GroupIconGroup>

@@ -286,7 +286,8 @@
     }
   }
 }
-.@{prefix}-auto-compose-tab-left {
+.@{prefix}-auto-compose-tab-left,
+.@{prefix}-auto-compose-tab-sidebar {
   height: 100%;
   &-left, &-right {
     &-show {
@@ -297,9 +298,99 @@
     }
   }
 }
+// The side bar: one row of icon buttons on top, the active panel below it.
+.@{prefix}-tab-sidebar {
+  height: 100%;
+  user-select: none;
+  display: flex;
+  flex-direction: column;
+  .@{prefix}-tab-content {
+    flex: 1;
+    min-height: 0;
+    width: 100%;
+  }
+}
+.@{prefix}-tab-header-sidebar {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  flex-shrink: 0;
+  padding: 7px 8px 7px 10px;
+  background: @background-color;
+  border-bottom: 1px solid @primary-border-color;
+  .@{prefix}-tab-header-item {
+    position: relative;
+    padding: 0;
+    min-height: 0;
+    margin-right: 6px;
+    background: transparent;
+    &-icon-container {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 6px;
+    }
+    // Only the icon shows. The title is a hint under it, on hover.
+    & > span:last-child {
+      display: none;
+      position: absolute;
+      left: 0;
+      top: 100%;
+      margin-top: 6px;
+      width: auto;
+      padding: 4px 10px;
+      white-space: nowrap;
+      font-size: @left-tab-font-size;
+      color: @font-color;
+      background: @background-color;
+      border-radius: 5px;
+      box-shadow: 0 0 6px 2px @primary-border-color;
+      z-index: 999;
+      pointer-events: none;
+    }
+    &:hover > span:last-child {
+      display: block;
+    }
+  }
+  .@{prefix}-tab-header-item-hidden {
+    &:hover > span:first-child {
+      background: @four-font-color;
+    }
+    .@{prefix}-tab-header-item-icon {
+      color: @second-font-color;
+      font-size: 16px;
+      width: auto;
+      height: auto;
+      &.@{prefix}-svg-icon {
+        width: 16px;
+        height: 18px;
+        filter: brightness(0);
+        opacity: 0.62;
+      }
+    }
+  }
+  .@{prefix}-tab-header-item-show {
+    & > span:first-child {
+      background: @primary-color;
+    }
+    .@{prefix}-tab-header-item-icon {
+      color: #FFFFFF;
+      font-size: 16px;
+      width: auto;
+      height: auto;
+      &.@{prefix}-svg-icon {
+        width: 16px;
+        height: 18px;
+      }
+    }
+  }
+}
 // Night mode: the icons are light lines on a dark side bar, so the inactive ones must
 // not be blackened or dimmed the way the day theme draws them.
-body[theme='themeNigh'] .@{prefix}-tab-header-left {
+body[theme='themeNigh'] .@{prefix}-tab-header-left,
+body[theme='themeNigh'] .@{prefix}-tab-header-sidebar {
   .@{prefix}-tab-header-item span[class*=icon] {
     opacity: 1;
   }

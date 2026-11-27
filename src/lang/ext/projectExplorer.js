@@ -23,6 +23,9 @@ export default {
       switchUnsaved: '目前项目有尚未保存的修改，切换前要保存吗？',
       saveAndSwitch: '保存并切换',
       switchWithout: '不保存，直接切换',
+      homeButton: '首页',
+      homeTip: '回到首页（项目清单、新增项目、参考模板）',
+      checkRuleNote: '规范检查的结果显示在右侧',
       transfer: {
         title: '复制到目前项目',
         intro: '从「{source}」复制到「{target}」（目前项目）。',
@@ -133,6 +136,9 @@ export default {
       switchUnsaved: 'The current project has unsaved changes. Save them before switching?',
       saveAndSwitch: 'Save and switch',
       switchWithout: 'Switch without saving',
+      homeButton: 'Home',
+      homeTip: 'Back to the home page (project list, new project, sample templates)',
+      checkRuleNote: 'The result of the rule check is shown on the right',
       transfer: {
         title: 'Copy to the current project',
         intro: 'Copy from "{source}" to "{target}" (the current project).',

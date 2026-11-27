@@ -120,11 +120,6 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   const autoSaveRef = useRef(null);
   const isResize = useRef({status: false});
   const resizeContainer = useRef(null);
-  const resizeOther = useRef(null);
-  const menuContainerModel = useRef(null);
-  const menuContainerDataType = useRef(null);
-  const menuContainerCode = useRef(null);
-  const menuContainerExplorer = useRef(null);
   const activeTabStack = useRef([]);
   const importPdRef = useRef(null);
   const checkRuleRef = useRef(null);
@@ -134,9 +129,14 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   dataSourceRef.current = restProps.dataSource;
   const appCodeRef = useRef(null);
   const menuContainerWidth = 290;
-  const menuMinWidth = 50;
+  // profile.menuWidth is the width of the panel. The side bar used to add a 50px strip beside
+  // it, and keeps that total so a stored width opens as wide as it did before.
+  const menuWidthOffset = 50;
   const menuNorWidth = parseFloat(dataSourceRef.current?.profile?.menuWidth)
-    || (menuContainerWidth - menuMinWidth);
+    || (menuContainerWidth - menuWidthOffset);
+  const sidebarWidth = menuNorWidth + menuWidthOffset;
+  const foldedWidth = 26;
+  const [folded, setFolded] = useState(false);
   const configRef = useRef({});
   configRef.current = config;
   const [groupType, setGroupType] = useState(restProps.dataSource?.profile?.modelType || 'modalAll');
@@ -2152,14 +2152,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         currentMenu.current = menuDomainRef.current;
       }
       setMenuType(key);
-      if(key !== '5') {
-        resizeContainer.current.style.minWidth = `${menuNorWidth + menuMinWidth}px`;
-        resizeContainer.current.style.width = `${menuNorWidth + menuMinWidth}px`;
-        resizeContainer.current.children[0].style.display = '';
-        if(resizeContainer.current.children[2]) {
-          resizeContainer.current.children[2].style.display = '';
-        }
-      }
+      setFolded(false);
     };
     if(checkRuleRef.current && (menuType === '5') && (key !== '5')) {
       checkRuleRef.current?.checkLeave(() => {
@@ -2190,11 +2183,6 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       const width = isResize.current.width + (e.clientX - isResize.current.x);
       if (width < (window.innerWidth - 10) && width > menuContainerWidth) {
         resizeContainer.current.style.width = `${width}px`;
-        resizeOther.current.style.width = `calc(100% - ${width}px)`;
-        menuContainerModel.current.style.width = `${width - menuMinWidth}px`;
-        menuContainerDataType.current.style.width = `${width - menuMinWidth}px`;
-        menuContainerCode.current.style.width = `${width - menuMinWidth}px`;
-        menuContainerExplorer.current.style.width = `${width - menuMinWidth}px`;
       }
     }
   };
@@ -2204,18 +2192,11 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         ...dataSourceRef.current,
         profile: {
           ...dataSourceRef.current.profile,
-          menuWidth: menuContainerModel.current.style.width,
+          menuWidth: `${resizeContainer.current.getBoundingClientRect().width - menuWidthOffset}px`,
         },
       }, FormatMessage.string({id: 'saveProject'}), !projectInfoRef.current);
     }
     isResize.current.status = false;
-  };
-  const fold = () => {
-    resizeContainer.current.style.minWidth = `${menuMinWidth}px`;
-    resizeContainer.current.style.width = `${menuMinWidth}px`;
-    resizeContainer.current.style.overflow = 'hidden';
-    resizeContainer.current.children[0].style.display = 'none';
-    resizeContainer.current.children[2].style.display = 'none';
   };
   useEffect(() => {
     const id = Math.uuid();
@@ -2372,12 +2353,9 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   const setCurrentMeta = (m, isCustomer) => {
     currentMetaRef.current?.setMeta(m, isCustomer);
   };
-  const resizeContainerStyle = {
-    width: menuType !== '5' ? (menuNorWidth + menuMinWidth) : '50px',
-  };
-  if(menuType === '5') {
-    resizeContainerStyle.minWidth = '50px';
-  }
+  const resizeContainerStyle = folded
+    ? {width: foldedWidth, minWidth: foldedWidth}
+    : {width: sidebarWidth};
   return <Loading visible={common.loading} title={common.title}>
     <HeaderTool
       menuType={menuType}
@@ -2399,16 +2377,51 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         className={`${currentPrefix}-home-resize-container`}
         ref={resizeContainer}
         style={resizeContainerStyle}>
-        {menuType !== '5' && <span
-          onClick={fold}
-          className={`${currentPrefix}-home-fold`}
+        {folded && <div
+          onClick={() => setFolded(false)}
+          className={`${currentPrefix}-home-rail`}
         >
-          <Icon type='fa-angle-double-left '/>
-        </span>}
-        <Tab activeKey={menuType} onChange={_menuTypeChange}>
+          <Icon type='fa-angle-double-right'/>
+        </div>}
+        <Tab
+          position='sidebar'
+          style={folded ? {display: 'none'} : undefined}
+          activeKey={menuType}
+          onChange={_menuTypeChange}
+          headerExtra={<span
+            onClick={() => setFolded(true)}
+            className={`${currentPrefix}-home-fold`}
+          >
+            <Icon type='fa-angle-double-left'/>
+          </span>}
+        >
+          <TabItem hidden={!!isChildWindow} key='6' title={FormatMessage.string({id: 'projectExplorer.title'})} icon='fa-sitemap'>
+            <div
+              className={`${currentPrefix}-home-menu-container`}
+            >
+              <ProjectExplorer
+                active={menuType === '6'}
+                prefix={prefix}
+                config={config}
+                dataSource={restProps.dataSource}
+                projectInfo={projectInfo}
+                saveProject={saveProject}
+                close={restProps.close}
+                open={open}
+                updateHistory={restProps.updateHistory}
+                showModel={() => _menuTypeChange('1')}
+                openItem={openExplorerItem}
+                onCopy={mode === READING ? undefined : copyFromProject}
+                openCompare={filePath => openExtTool('modelCompare', {
+                  initialSides: {A: {kind: 'current'}, B: {kind: 'file', filePath}},
+                  // the current project is the side that can take the merge
+                  initialTargetSide: 'A',
+                })}
+              />
+            </div>
+          </TabItem>
           <TabItem key='1' title={FormatMessage.string({id: 'modelTab'})} icon='model.svg'>
             <div
-              ref={menuContainerModel}
               className={`${currentPrefix}-home-menu-container`}
             >
               <div className={`${currentPrefix}-home-menu-header`}>
@@ -2453,47 +2466,60 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
                   </span>
                 </span>
               </div>
-              <Menu
-                mode={mode}
-                ref={menuModelRef}
-                prefix={prefix}
-                defaultExpands={['__ungroup', restProps.dataSource?.viewGroups?.[0]?.id]}
-                {...restProps}
-                menus={tempMenu}
-                doubleMenuClick={_onMenuClick}
-                onContextMenu={_onContextMenu}
-                contextMenus={contextMenus}
-                contextMenuClick={_contextMenuClick}
-                draggable={draggable}
-                listSorts={navSort}
-                onListSort={changeNavSort}
-                getName={getName}
-                dragTable={createEmptyTable}
-                groupType={groupType}
-                header={<span
-                  onContextMenu={e => e.stopPropagation()}
-                  onClick={openHome}
-                  className={`${currentPrefix}-home-cover`}
-                >
-                  <Icon type='fa-home'/>
-                  <span>{FormatMessage.string({id: 'project.homeCover'})}</span>
-                </span>}
-                emptyData={<div
-                  className={`${currentPrefix}-home-menu-empty`}
-                  >
-                  <div>
-                    <FormatMessage id='emptyGroup'/>
-                  </div>
-                  <div>
-                    <FormatMessage id='click'/>[<a onClick={() => _contextMenuClick(null, createGroupMenu)}><FormatMessage id='createGroup'/></a>]
-                  </div>
-                </div>}
-              />
+              <div className={`${currentPrefix}-home-rooted`}>
+                <Menu
+                  mode={mode}
+                  ref={menuModelRef}
+                  prefix={prefix}
+                  defaultExpands={['__ungroup', restProps.dataSource?.viewGroups?.[0]?.id]}
+                  {...restProps}
+                  menus={tempMenu}
+                  doubleMenuClick={_onMenuClick}
+                  onContextMenu={_onContextMenu}
+                  contextMenus={contextMenus}
+                  contextMenuClick={_contextMenuClick}
+                  draggable={draggable}
+                  listSorts={navSort}
+                  onListSort={changeNavSort}
+                  getName={getName}
+                  dragTable={createEmptyTable}
+                  groupType={groupType}
+                  header={<>
+                    <div
+                      onContextMenu={e => e.stopPropagation()}
+                      title={restProps.dataSource?.name}
+                      className={`${currentPrefix}-home-root`}
+                    >
+                      {restProps.dataSource?.avatar
+                        ? <img src={restProps.dataSource.avatar} alt=''/>
+                        : <Icon type='fa-folder-open'/>}
+                      <span>{restProps.dataSource?.name}</span>
+                    </div>
+                    <span
+                      onContextMenu={e => e.stopPropagation()}
+                      onClick={openHome}
+                      className={`${currentPrefix}-home-cover`}
+                    >
+                      <Icon type='fa-home'/>
+                      <span>{FormatMessage.string({id: 'project.homeCover'})}</span>
+                    </span>
+                  </>}
+                  emptyData={<div
+                    className={`${currentPrefix}-home-menu-empty`}
+                    >
+                    <div>
+                      <FormatMessage id='emptyGroup'/>
+                    </div>
+                    <div>
+                      <FormatMessage id='click'/>[<a onClick={() => _contextMenuClick(null, createGroupMenu)}><FormatMessage id='createGroup'/></a>]
+                    </div>
+                  </div>}
+                />
+              </div>
             </div>
           </TabItem>
           <TabItem key='2' title={FormatMessage.string({id: 'domainTab'})} icon='data_type.svg'>
             <div
-              ref={menuContainerDataType}
               className={`${currentPrefix}-home-menu-container`}
             >
               <div className={`${currentPrefix}-home-menu-header`}>
@@ -2520,7 +2546,6 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
           </TabItem>
           <TabItem key='3' title={FormatMessage.string({id: 'appCode'})} icon='fa-code'>
             <div
-              ref={menuContainerCode}
               className={`${currentPrefix}-home-menu-container`}
             >
               <div className={`${currentPrefix}-home-menu-header`}>
@@ -2555,7 +2580,6 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
           </TabItem>
           <TabItem hidden={mode === READING} key='4' title={FormatMessage.string({id: 'versionTab'})} icon='fa-history'>
             <div
-              ref={menuContainerCode}
               className={`${currentPrefix}-home-menu-container`}
             >
               <div className={`${currentPrefix}-home-menu-header`}>
@@ -2587,31 +2611,9 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
               />
             </div>
           </TabItem>
-          <TabItem key='5' title={FormatMessage.string({id: 'project.checkRule'})} icon='fa-flag-checkered' />
-          <TabItem hidden={!!isChildWindow} key='6' title={FormatMessage.string({id: 'projectExplorer.title'})} icon='fa-sitemap'>
-            <div
-              ref={menuContainerExplorer}
-              className={`${currentPrefix}-home-menu-container`}
-            >
-              <ProjectExplorer
-                active={menuType === '6'}
-                prefix={prefix}
-                config={config}
-                dataSource={restProps.dataSource}
-                projectInfo={projectInfo}
-                saveProject={saveProject}
-                close={restProps.close}
-                open={open}
-                updateHistory={restProps.updateHistory}
-                showModel={() => _menuTypeChange('1')}
-                openItem={openExplorerItem}
-                onCopy={mode === READING ? undefined : copyFromProject}
-                openCompare={filePath => openExtTool('modelCompare', {
-                  initialSides: {A: {kind: 'current'}, B: {kind: 'file', filePath}},
-                  // the current project is the side that can take the merge
-                  initialTargetSide: 'A',
-                })}
-              />
+          <TabItem key='5' title={FormatMessage.string({id: 'project.checkRule'})} icon='fa-flag-checkered'>
+            <div className={`${currentPrefix}-home-menu-note`}>
+              <FormatMessage id='projectExplorer.checkRuleNote'/>
             </div>
           </TabItem>
         </Tab>
@@ -2624,8 +2626,6 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       </div>
       <div
         className={`${currentPrefix}-home-resize-other`}
-        ref={resizeOther}
-        style={{width: `calc(100% - ${menuNorWidth + menuMinWidth}px)`}}
       >
         {renderOperatingFloor()}
       </div>

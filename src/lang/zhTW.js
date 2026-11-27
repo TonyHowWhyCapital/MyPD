@@ -1921,6 +1921,9 @@ export default {
     "switchUnsaved": "目前專案有尚未儲存的修改，切換前要儲存嗎？",
     "saveAndSwitch": "儲存並切換",
     "switchWithout": "不儲存，直接切換",
+    "homeButton": "首頁",
+    "homeTip": "回到首頁（專案清單、新增專案、參考範本）",
+    "checkRuleNote": "規範檢查的結果顯示在右側",
     "transfer": {
       "title": "複製到目前專案",
       "intro": "從「{source}」複製到「{target}」（目前專案）。",

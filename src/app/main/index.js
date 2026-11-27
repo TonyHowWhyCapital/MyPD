@@ -44,6 +44,8 @@ import Report from '../container/tools/report';
 import EntityTemplate from '../container/tools/entitytemplate';
 import History from '../container/tools/operationshistory';
 import CheckRule from '../container/checkrule';
+import ProjectExplorer from '../container/projectexplorer';
+import { categoryOf } from '../../lib/project_explorer';
 import { separator } from '../../../profile';
 import { getMenu, getMenus, dealMenuClick } from '../../lib/contextMenuUtil';
 import { moveArrayPosition } from '../../lib/array_util';
@@ -120,6 +122,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   const menuContainerModel = useRef(null);
   const menuContainerDataType = useRef(null);
   const menuContainerCode = useRef(null);
+  const menuContainerExplorer = useRef(null);
   const activeTabStack = useRef([]);
   const importPdRef = useRef(null);
   const checkRuleRef = useRef(null);
@@ -1381,7 +1384,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     // test data: the rule library; the generate window is opened by `openTestData`
     testDataRules: [TestDataRules, 'testDataRule.title'],
   };
-  const openExtTool = (key) => {
+  const openExtTool = (key, extraProps) => {
     let modal;
     // A tool may ask to be consulted before it is closed, e.g. for unsaved changes.
     let guard = null;
@@ -1396,6 +1399,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       config={configRef.current}
       openLoading={restProps.openLoading}
       closeLoading={restProps.closeLoading}
+      {...extraProps}
     />, {
       bodyStyle: { width },
       buttons:  [
@@ -1843,6 +1847,16 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       menuModelRef.current?.jumpDetail(d, key, type);
     }
   };
+  const openExplorerItem = (category, id) => {
+    if (category === 'reportTemplates') {
+      openExtTool('report');
+    } else if (category === 'glossary') {
+      _onMenuClick(GLOSSARY_TAB, GLOSSARY_TAB, null, GLOSSARY_ICON, {defKey: id});
+    } else {
+      const { tabType, icon } = categoryOf(category);
+      _onMenuClick(id, tabType, null, icon);
+    }
+  };
   const openGlossaryField = (item) => {
     const refName = item.entityType === 'entity' ? 'refEntities' : 'refLogicEntities';
     const groups = (dataSourceRef.current?.viewGroups || [])
@@ -2164,6 +2178,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         menuContainerModel.current.style.width = `${width - menuMinWidth}px`;
         menuContainerDataType.current.style.width = `${width - menuMinWidth}px`;
         menuContainerCode.current.style.width = `${width - menuMinWidth}px`;
+        menuContainerExplorer.current.style.width = `${width - menuMinWidth}px`;
       }
     }
   };
@@ -2289,7 +2304,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
           style={{display: menuType === '3' ? 'block' : 'none'}}
           />
         <Tab
-          style={{display: (menuType === '1' || menuType === '2') ? 'block' : 'none'}}
+          style={{display: (menuType === '1' || menuType === '2' || menuType === '6') ? 'block' : 'none'}}
           key={mainId}
           menuClick={dropDownMenuClick}
           dropDownMenus={dropDownMenus}
@@ -2557,6 +2572,29 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
             </div>
           </TabItem>
           <TabItem key='5' title={FormatMessage.string({id: 'project.checkRule'})} icon='fa-flag-checkered' />
+          <TabItem hidden={!!isChildWindow} key='6' title={FormatMessage.string({id: 'projectExplorer.title'})} icon='fa-sitemap'>
+            <div
+              ref={menuContainerExplorer}
+              className={`${currentPrefix}-home-menu-container`}
+            >
+              <ProjectExplorer
+                active={menuType === '6'}
+                prefix={prefix}
+                config={config}
+                dataSource={restProps.dataSource}
+                projectInfo={projectInfo}
+                saveProject={saveProject}
+                close={restProps.close}
+                open={open}
+                updateHistory={restProps.updateHistory}
+                showModel={() => _menuTypeChange('1')}
+                openItem={openExplorerItem}
+                openCompare={filePath => openExtTool('modelCompare', {
+                  initialSides: {A: {kind: 'current'}, B: {kind: 'file', filePath}},
+                })}
+              />
+            </div>
+          </TabItem>
         </Tab>
         <div
           onMouseDown={onMouseDown}

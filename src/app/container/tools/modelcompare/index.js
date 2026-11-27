@@ -30,11 +30,12 @@ const errorModal = (error) => {
 };
 
 export default React.memo(({prefix, dataSource, getDataSource, updateDataSource,
-                             config, openLoading, closeLoading}) => {
+                             config, openLoading, closeLoading, initialSides}) => {
   const currentPrefix = getPrefix(prefix);
   const fresh = () => (getDataSource ? getDataSource() : dataSource);
   const dbConn = dataSource.dbConn || [];
-  const [sides, setSides] = useState({A: {kind: 'current'}, B: {kind: 'db', dbKey: dbConn[0]?.defKey || ''}});
+  const [sides, setSides] = useState(() => initialSides
+    || {A: {kind: 'current'}, B: {kind: 'db', dbKey: dbConn[0]?.defKey || ''}});
   const [targetSide, setTargetSide] = useState('B');
   const [loaded, setLoaded] = useState(null);
   const [result, setResult] = useState(null);

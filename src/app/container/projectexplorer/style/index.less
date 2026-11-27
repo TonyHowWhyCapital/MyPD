@@ -1,0 +1,101 @@
+@import "~style";
+
+@explorer-row-height: 28px;
+
+.@{prefix}-project-explorer {
+  height: 100%;
+  &-tree {
+    height: calc(~"100% - @{menu-header}");
+    overflow: auto;
+    user-select: none;
+    padding-bottom: 12px;
+  }
+  &-header-action {
+    margin-right: 10px;
+    cursor: pointer;
+    &:hover {
+      color: @primary-color;
+    }
+  }
+  &-empty {
+    padding: 16px;
+    color: @third-font-color;
+  }
+  &-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    height: @explorer-row-height;
+    line-height: @explorer-row-height;
+    white-space: nowrap;
+    font-size: 12px;
+    cursor: pointer;
+    min-width: 100%;
+    width: max-content;
+    padding-right: 12px;
+    &:hover {
+      background: @third-primary-color;
+    }
+    &-group, &-ungrouped {
+      font-size: 14px;
+      font-weight: bold;
+    }
+    &-project {
+      font-size: 13px;
+    }
+    &-current &-name {
+      font-weight: bold;
+    }
+    &-missing {
+      color: @third-font-color;
+      cursor: default;
+    }
+    &-selected {
+      background: @third-primary-color;
+      color: @primary-color;
+    }
+    &-note {
+      color: @third-font-color;
+      cursor: default;
+      &:hover {
+        background: transparent;
+      }
+    }
+    &-arrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex: none;
+      width: 16px;
+      height: @explorer-row-height;
+    }
+    &-icon {
+      flex: none;
+      width: 16px;
+      margin-right: 6px;
+      font-size: 12px;
+      text-align: center;
+    }
+    &-count {
+      margin-left: 6px;
+      color: @third-font-color;
+      font-size: 12px;
+      font-weight: normal;
+    }
+    &-badge {
+      flex: none;
+      margin-left: 8px;
+      padding: 0 6px;
+      line-height: 16px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: normal;
+      color: @primary-color;
+      border: 1px solid @primary-color;
+      &-missing {
+        color: @third-font-color;
+        border-color: @third-font-color;
+      }
+    }
+  }
+}

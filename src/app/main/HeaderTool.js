@@ -36,7 +36,7 @@ export default React.memo(forwardRef(({currentPrefix, close, iconClick, openModa
     }
   };
   const checkDisable = () => {
-    return activeTab?.type !== 'diagram' || (menuType !== '1' &&  menuType !== '2');
+    return activeTab?.type !== 'diagram' || (menuType !== '1' &&  menuType !== '2' && menuType !== '6');
   };
   return <div className={`${currentPrefix}-head ${currentPrefix}-head-${!isChildWindow ? 'normal' : 'view'}`}>
     <div className={`${currentPrefix}-head-logo`}>

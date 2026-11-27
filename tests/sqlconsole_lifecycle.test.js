@@ -3,7 +3,7 @@ import {
 } from '../src/lib/sqlconsole/lifecycle';
 
 const unit = index => ({
-  index, sql: `SELECT ${index}`, span: { start: index * 10, end: index * 10 + 8 }, line: index + 1, serverCap: true,
+  index, sql: `SELECT ${index}`, span: { start: index * 10, end: index * 10 + 8 }, line: index + 1, oneSelect: true,
 });
 const plan = { units: [unit(0), unit(1)], dialect: 'mysql', maxRows: 1000 };
 const danger = {

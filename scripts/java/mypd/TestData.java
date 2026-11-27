@@ -26,7 +26,7 @@ import java.util.Map;
  *    write: "dir":<bundle>, "existing":"append|clear", "onError":"rollback|skip",
  *           "progress":<file>, "batchSize":n}
  *    ddl:   "statements":[sql], "progress":<file>  (see ApplyDdl; never through TestDataSqlCheck)
- *    sql:   "units":[{"sql":..., "serverCap":bool}], "maxRows":n, "spool":<directory>,
+ *    sql:   "units":[{"sql":..., "oneSelect":bool}], "maxRows":n, "spool":<directory>,
  *           "progress":<file>  (see SqlRun; never through TestDataSqlCheck)
  * The result file holds {"status":"SUCCESS","body":...} or {"status":"FAILED","body":{code,message,...}}.
  */

@@ -144,15 +144,17 @@ afterAll(() => {
       .toEqual([[1, 2], [], [3]]);
   });
 
-  test('a unit that only reads has its rows limited by the server, any other by the reader', async () => {
-    const [unit] = toUnits({ text: 'MAXROWS|ROWS 250' }, 'mssql');
-    const reading = await run('', { units: [{ ...unit, serverCap: true }], maxRows: 100 });
-    expect(reading.units[0].items[0]).toEqual({ kind: 'count', count: 101 });
-    const writing = await run('', { units: [{ ...unit, serverCap: false }], maxRows: 100 });
-    expect(writing.units[0].items[0]).toEqual({ kind: 'count', count: 0 });
-    [reading, writing].forEach((outcome) => {
+  test('the driver is never given the row limit; one SELECT is cancelled at it, any other unit goes on', async () => {
+    const units = toUnits({ text: 'MAXROWS|ROWS 250|COUNT 7\nGO\nCANCELS' }, 'mssql');
+    const told = async (oneSelect) => {
+      const outcome = await run('', { units: [{ ...units[0], oneSelect }, units[1]], maxRows: 100 });
+      expect(outcome.stop).toEqual({ reason: 'completed' });
+      expect(outcome.units[0].items[0]).toEqual({ kind: 'count', count: 0 });
       expect(outcome.units[0].items[1].rows).toHaveLength(100);
       expect(outcome.units[0].items[1].cut).toBe('rows');
-    });
+      return [kinds(outcome.units[0]), outcome.units[1].items];
+    };
+    expect(await told(true)).toEqual([['count', 'rows'], [{ kind: 'count', count: 1 }]]);
+    expect(await told(false)).toEqual([['count', 'rows', 'count'], [{ kind: 'count', count: 0 }]]);
   });
 });

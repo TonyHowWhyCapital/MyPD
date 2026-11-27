@@ -28,6 +28,7 @@ import java.util.logging.Logger;
  *   ROWS n         a result set of n rows with one column
  *   COUNT n        an update count
  *   MAXROWS        an update count that is the row limit the statement was given
+ *   CANCELS        an update count that is how often a statement of the connection was cancelled
  *   PRINT text     a warning
  *   ERROR n text   an error with that number
  *   STUCK n text   the same error at this step and at every step after
@@ -86,6 +87,7 @@ public final class Driver implements java.sql.Driver {
   private static final class Conn implements InvocationHandler {
     private final String product;
     private boolean closed;
+    private int cancels;
 
     Conn(String url) {
       product = url.endsWith(":mssql") ? "Microsoft SQL Server" : "FakeDB";
@@ -154,8 +156,10 @@ public final class Driver implements java.sql.Driver {
         case "clearWarnings":
           warnings = null;
           return null;
-        case "setFetchSize":
         case "cancel":
+          conn.cancels++;
+          return null;
+        case "setFetchSize":
         case "close":
           return null;
         default:
@@ -177,6 +181,9 @@ public final class Driver implements java.sql.Driver {
             return false;
           case "MAXROWS":
             count = maxRows;
+            return false;
+          case "CANCELS":
+            count = conn.cancels;
             return false;
           case "PRINT":
             SQLWarning warning = new SQLWarning(step[1], "S0001", 0);

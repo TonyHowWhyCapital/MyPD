@@ -5,23 +5,41 @@
 // MySQL's DELIMITER lines and `GO 5` repeat counts are not read: they reach the database and
 // fail with its own message.
 //
-// Unit = {index, sql, span: {start, end}, line, serverCap}
+// Unit = {index, sql, span: {start, end}, line, oneSelect}
 //   span       offsets into the editor text; sql === editorText.slice(span.start, span.end), so
 //              a place the database reports inside the unit is an editor place by addition
 //   line       the editor line of span.start, counted from 1
-//   serverCap  whether the database itself may stop at the row limit (see mypd.SqlRun)
+//   oneSelect  the unit is one SELECT and nothing else, so reading it may end at the row limit
+//              without anything after it being lost (see mypd.SqlRun)
 
 import { batchRanges, splitRanges, tokensOf } from '../ddl_statements';
 
-// mssql-jdbc limits rows with SET ROWCOUNT, which also limits the rows an UPDATE or a DELETE
-// touches. Only a batch that starts with SELECT and holds none of these words may be limited
-// by the server; any other batch is read to the limit and then closed.
-const NOT_ONLY_READING = ['INTO', 'INSERT', 'UPDATE', 'DELETE', 'MERGE', 'EXEC', 'EXECUTE',
+// A word that writes, or runs something that may: with one of these the unit is not only a query
+const NOT_ONLY_READING = ['INTO', 'INSERT', 'UPDATE', 'DELETE', 'MERGE', 'EXEC', 'EXECUTE', 'CALL',
   'TRUNCATE', 'DROP', 'CREATE', 'ALTER'];
+// a SELECT after one of these goes on with the query before it
+const SET_OPERATORS = ['UNION', 'ALL', 'EXCEPT', 'INTERSECT', 'MINUS'];
 
-const onlyReads = (batch) => {
-  const words = tokensOf(batch, 'mssql').filter(t => t.type === 'word').map(t => t.word);
-  return words[0] === 'SELECT' && !words.some(w => NOT_ONLY_READING.includes(w));
+// T-SQL needs no `;` between statements, so the SELECTs outside parentheses are counted
+const isOneSelect = (sql, dialect) => {
+  const tokens = tokensOf(sql, dialect);
+  const words = tokens.filter(t => t.type === 'word').map(t => t.word);
+  if (!['SELECT', 'WITH'].includes(words[0]) || words.some(w => NOT_ONLY_READING.includes(w))) {
+    return false;
+  }
+  let depth = 0;
+  let selects = 0;
+  tokens.forEach((t, i) => {
+    if (t.type === 'open') {
+      depth += 1;
+    } else if (t.type === 'close') {
+      depth -= 1;
+    } else if (depth === 0 && t.word === 'SELECT'
+      && !SET_OPERATORS.includes((tokens[i - 1] || {}).word)) {
+      selects += 1;
+    }
+  });
+  return selects === 1;
 };
 
 // Line breaks in `text` between two offsets
@@ -50,7 +68,7 @@ export const toUnits = ({ text, base = 0, baseLine = 1 }, dialect) => {
       sql,
       span: { start: base + range.start, end: base + range.end },
       line,
-      serverCap: !batches || onlyReads(sql),
+      oneSelect: isOneSelect(sql, dialect),
     };
   });
 };

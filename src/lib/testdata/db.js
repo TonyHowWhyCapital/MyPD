@@ -422,7 +422,7 @@ export const executeDdl = (dataSource, config, conn, statements, onProgress) => 
 
 // Runs the units of the query tab (see ../sqlconsole/units.js) in their order on one connection
 // with auto-commit (mypd.SqlRun). Returns {promise, cancel}.
-// options: {units: [{sql, serverCap}], maxRows, spool}. What the units did is not in the
+// options: {units: [{sql, oneSelect}], maxRows, spool}. What the units did is not in the
 //   promise: the tool writes one file per unit into the directory `spool` as it goes
 //   (../sqlconsole/run.js reads them).
 // promise -> {end: 'completed' | 'failed' | 'cancelled'}. It rejects only when the tool could

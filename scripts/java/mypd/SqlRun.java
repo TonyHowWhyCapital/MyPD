@@ -10,6 +10,7 @@ import java.sql.SQLException;
 import java.sql.SQLWarning;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -19,7 +20,7 @@ import java.util.Map;
  * starts no unit after one the database refused. Never through TestDataSqlCheck: the user
  * means to write.
  *
- * Parameters, beside the connection: "units":[{"sql":..., "serverCap":bool}], "maxRows":n,
+ * Parameters, beside the connection: "units":[{"sql":..., "oneSelect":bool}], "maxRows":n,
  * "spool":&lt;directory&gt;, "progress":&lt;file&gt;.
  *
  * Every unit that was begun is written to the spool (see SqlRunFile) before the next one
@@ -39,6 +40,14 @@ final class SqlRun {
   private static final long ROW_TEXT_BUDGET = 64L * 1024 * 1024;
   private static final int MAX_ROWS = 100000;
   private static final long CANCEL_AGAIN_MS = 1000;
+  /**
+   * Where the row limit of the driver limits what a query returns and nothing else. mssql-jdbc
+   * and jTDS use SET ROWCOUNT for it, which also limits the rows an UPDATE or a DELETE touches
+   * and the rows a function called by a query works on, so a count comes back wrong. There, and
+   * on a database not known, the rows are counted while they are read.
+   */
+  private static final List<String> DRIVER_LIMITS = Arrays.asList("mysql", "postgresql", "oracle",
+      "sqlite");
 
   private static volatile Statement atWork;
   private static volatile boolean stopped;
@@ -46,22 +55,26 @@ final class SqlRun {
   private final TestDataDb db;
   private final int maxRows;
   private final Path spool;
+  private final boolean driverLimits;
   private long budget = ROW_TEXT_BUDGET;
   private int results;
+  /** The unit at work was one SELECT whose result was cut: it was cancelled, there is no more. */
+  private boolean cutShort;
 
   private SqlRun(TestDataDb db, int maxRows, Path spool) {
     this.db = db;
     this.maxRows = maxRows;
     this.spool = spool;
+    this.driverLimits = DRIVER_LIMITS.contains(db.dialect);
   }
 
   private static final class Unit {
     final String sql;
-    final boolean serverCap;
+    final boolean oneSelect;
 
-    Unit(String sql, boolean serverCap) {
+    Unit(String sql, boolean oneSelect) {
       this.sql = sql;
-      this.serverCap = serverCap;
+      this.oneSelect = oneSelect;
     }
   }
 
@@ -69,7 +82,7 @@ final class SqlRun {
     List<Unit> units = new ArrayList<Unit>();
     for (Object o : TestDataJson.list(p.get("units"), "units")) {
       Map<String, Object> u = TestDataJson.object(o, "A unit");
-      units.add(new Unit(TestDataJson.str(u, "sql"), Boolean.TRUE.equals(u.get("serverCap"))));
+      units.add(new Unit(TestDataJson.str(u, "sql"), Boolean.TRUE.equals(u.get("oneSelect"))));
     }
     Path spool = Paths.get(TestDataJson.str(p, "spool"));
     if (units.isEmpty() || !Files.isDirectory(spool)) {
@@ -142,9 +155,9 @@ final class SqlRun {
       Statement st = null;
       try {
         st = db.conn.createStatement();
-        limit(st, unit.serverCap);
+        limit(st);
         atWork = st;
-        interrupted = walk(st, unit.sql, file);
+        interrupted = walk(st, unit, file);
       } catch (SQLException | RuntimeException e) {
         file.error(failure(e, unit.sql));
       } finally {
@@ -156,15 +169,10 @@ final class SqlRun {
     }
   }
 
-  /**
-   * mssql-jdbc limits rows with SET ROWCOUNT, which also limits the rows an UPDATE or a DELETE
-   * touches: the caller allows it (serverCap) only for a batch that reads and nothing else.
-   * A unit without it is read to the limit and closed. One row more than is kept tells that
-   * the result was cut.
-   */
-  private void limit(Statement st, boolean serverCap) {
+  /** One row more than is kept tells that the result was cut. */
+  private void limit(Statement st) {
     try {
-      if (serverCap) {
+      if (driverLimits) {
         st.setMaxRows(maxRows + 1);
       }
       st.setFetchSize(Math.min(maxRows + 1, 500));
@@ -181,9 +189,11 @@ final class SqlRun {
    *
    * @return whether a stop ended the walk before the unit did
    */
-  private boolean walk(Statement st, String sql, SqlRunFile file) throws IOException {
+  private boolean walk(Statement st, Unit unit, SqlRunFile file) throws IOException {
+    String sql = unit.sql;
     boolean batch = "mssql".equals(db.dialect);
     boolean first = true;
+    cutShort = false;
     TestDataFailure last = null;
     while (!stopped) {
       try {
@@ -191,7 +201,10 @@ final class SqlRun {
         first = false;
         warnings(st, file);
         if (rows) {
-          read(st, file);
+          read(st, unit.oneSelect, file);
+          if (cutShort) {
+            return false;
+          }
         } else {
           int count = st.getUpdateCount();
           if (count < 0) {
@@ -205,6 +218,9 @@ final class SqlRun {
         if (stopped) {
           return true;
         }
+        if (cutShort) {
+          return false;
+        }
         TestDataFailure f = failure(e, sql);
         file.error(f);
         if (!batch || file.errors() >= MAX_ERRORS || same(last, f) || closed()) {
@@ -216,7 +232,14 @@ final class SqlRun {
     return true;
   }
 
-  private void read(Statement st, SqlRunFile file) throws SQLException, IOException {
+  /**
+   * Where the driver does not limit the rows, a result past the limit is closed, and the driver
+   * then reads the rest from the wire for as long as the server sends it. A unit that is one
+   * SELECT has nothing after its result that would be lost, so its statement is cancelled
+   * and the server stops at once.
+   */
+  private void read(Statement st, boolean oneSelect, SqlRunFile file)
+      throws SQLException, IOException {
     try (ResultSet rs = st.getResultSet()) {
       if (file.full()) {
         file.skippedResult();
@@ -253,6 +276,10 @@ final class SqlRun {
             file.row(row.append(']'));
             kept++;
           }
+        }
+        if (cut != null && oneSelect && !driverLimits) {
+          cutShort = true;
+          cancelAtWork();
         }
       } finally {
         file.endRows(cut);

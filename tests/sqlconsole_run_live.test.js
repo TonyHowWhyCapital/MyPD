@@ -13,7 +13,7 @@ import { startRun } from '../src/lib/sqlconsole/run';
 //     -e MSSQL_SA_PASSWORD=$MYPD_TD_PW -p 127.0.0.1:21433:1433 \
 //     mcr.microsoft.com/mssql/server:2022-latest
 // Only 127.0.0.1 is ever contacted. The tests marked "driver" pin what mssql-jdbc 6.2.2 does
-// where the design of mypd.SqlRun and of serverCap (src/lib/sqlconsole/units.js) leans on it.
+// where the design of mypd.SqlRun and of oneSelect (src/lib/sqlconsole/units.js) leans on it.
 const PW = process.env.MYPD_TD_PW || '';
 const root = path.resolve(__dirname, '..');
 const jar = path.join(root, 'public/jar/pdmaner-java.jar');
@@ -146,10 +146,10 @@ const FIFTY = 'SELECT TOP (50) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) FROM s
     expect(told[1].rows).toEqual([[50]]);
   });
 
-  test('driver: after a SELECT limited by the server, an UPDATE in the next unit touches all its rows', async () => {
+  test('after a SELECT cancelled at the limit, the units that follow run on the same connection untouched', async () => {
     const plan = planOf('SELECT id FROM sq_rows ORDER BY id;\nGO\nUPDATE sq_rows SET v = v + 1;\nGO\n'
       + 'SELECT COUNT(*) AS n FROM sq_rows WHERE v = 1;', { maxRows: 10 });
-    expect(plan.units.map(u => u.serverCap)).toEqual([true, false, true]);
+    expect(plan.units.map(u => u.oneSelect)).toEqual([true, false, true]);
     const outcome = await run(plan);
     expect(outcome.stop).toEqual({ reason: 'completed' });
     expect(outcome.units[0].items[0]).toMatchObject({ cut: 'rows' });
@@ -158,14 +158,15 @@ const FIFTY = 'SELECT TOP (50) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) FROM s
     expect(outcome.units[2].items[0].rows).toEqual([[50]]);
   });
 
-  test('driver: the row limit of the server also limits an UPDATE, so a unit that writes must never get it', async () => {
-    const [unit] = planOf('UPDATE sq_rows SET v = v + 1;', { maxRows: 10 }).units;
-    expect(unit.serverCap).toBe(false);
-    const forced = await run(planOf('', { units: [{ ...unit, serverCap: true }], maxRows: 10 }));
-    expect(forced.units[0].items).toEqual([{ kind: 'count', count: 11 }]);
+  test('server: SET ROWCOUNT, which the driver would limit rows with, also limits an UPDATE and a function a query calls', async () => {
+    await sql('CREATE OR ALTER FUNCTION sq_fifty() RETURNS @t TABLE (n INT) AS\nBEGIN\n'
+      + '  INSERT INTO @t SELECT id FROM sq_rows;\n  RETURN;\nEND');
+    const limited = await sql('SET ROWCOUNT 11;\nUPDATE sq_rows SET v = v + 1;\n'
+      + 'SELECT COUNT(*) AS n FROM sq_fifty();\nSET ROWCOUNT 0;');
+    expect(limited.units[0].items).toMatchObject([{ kind: 'count', count: 11 }, { kind: 'rows', rows: [[11]] }]);
   });
 
-  test('a batch that writes is read to the limit and never limited by the server', async () => {
+  test('a batch that writes is read to the limit and goes on after it', async () => {
     const outcome = await run(planOf('SELECT id FROM sq_rows ORDER BY id;\nUPDATE sq_rows SET v = v + 1;\n'
       + 'SELECT COUNT(*) AS n FROM sq_rows WHERE v = 1;', { maxRows: 10 }));
     expect(outcome.stop).toEqual({ reason: 'completed' });
@@ -241,11 +242,11 @@ const FIFTY = 'SELECT TOP (50) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) FROM s
     expect(plain.units[0].items[0].rows).toEqual([['master']]);
   });
 
-  test('server: the row limit of a plain SELECT does not reach into a function it calls', async () => {
+  test('the row limit does not reach into a function a query calls', async () => {
     await sql('CREATE OR ALTER FUNCTION sq_fifty() RETURNS @t TABLE (n INT) AS\nBEGIN\n'
       + '  INSERT INTO @t SELECT id FROM sq_rows;\n  RETURN;\nEND');
     const plan = planOf('SELECT COUNT(*) AS n FROM sq_fifty();', { maxRows: 10 });
-    expect(plan.units[0].serverCap).toBe(true);
+    expect(plan.units[0].oneSelect).toBe(true);
     const outcome = await run(plan);
     expect(outcome.units[0].items[0].rows).toEqual([[50]]);
   });

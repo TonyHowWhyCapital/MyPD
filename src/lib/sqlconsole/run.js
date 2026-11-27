@@ -77,7 +77,7 @@ export const startRun = (plan, {
     }
   };
   const tool = runSqlUnits(dataSource, config, targetOf(conn, plan.database), {
-    units: plan.units.map(unit => ({ sql: unit.sql, serverCap: unit.serverCap === true })),
+    units: plan.units.map(unit => ({ sql: unit.sql, oneSelect: unit.oneSelect === true })),
     maxRows: plan.maxRows,
     spool,
   }, drain);

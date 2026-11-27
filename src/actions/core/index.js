@@ -7,8 +7,9 @@ import {
 removeAllVersionProject, openFileOrDirPath, ensureDirectoryExistence,
   renameVersion,
   dirSplicing, fileExists, deleteFile, basename, writeLog, getBackupAllFile, renameBackupAllFile,
-  readPdmFile, savePdmFile,
+  readPdmFile, savePdmFile, getSharedSettings, setSharedSettings,
 } from '../../lib/middle';
+import {portableSettings, applySettings, diffSettings} from '../../lib/shared_settings';
 import { isPdmFile, pdmToDataSource, rememberSource } from '../../lib/pdm';
 import { openLoading, closeLoading, optReset, STATUS } from '../common';
 //import { pdman2sino, version2sino } from '../../lib/datasource_util';
@@ -68,7 +69,7 @@ const saveProjectFail = (err) => {
   };
 };
 
-const readProjectSuccess = (data, path, isDemoProject, mode) => {
+const readProjectSuccess = (data, path, isDemoProject, mode, sharedSettingsDiff = []) => {
   return {
     type: READ_PROJECT_SUCCESS,
     data: {
@@ -76,6 +77,8 @@ const readProjectSuccess = (data, path, isDemoProject, mode) => {
       info: path,
       data,
       mode,
+      // the shared settings this project differs in, asked about once it is on screen
+      sharedSettingsDiff,
     },
   };
 };
@@ -263,7 +266,22 @@ export const readProject = (path, title, getState, type, isDemoProject, mode = E
           // the shared glossary is pulled once, here: the project then shows as modified
           const glossarySync = newData.glossaryLink && !isPdmFile(path)
             ? syncProject(newData, path) : null;
-          const openedData = glossarySync ? glossarySync.dataSource : newData;
+          let openedData = glossarySync ? glossarySync.dataSource : newData;
+          let cachedData = newData;
+          let sharedSettingsDiff = [];
+          const shared = getSharedSettings();
+          if (isPdmFile(path)) {
+            // built from the empty project on every open, a PDM file has no settings of its own
+            if (shared) {
+              openedData = applySettings(openedData, shared);
+              cachedData = openedData;
+            }
+          } else if (!shared) {
+            // the first project opened after the update brings its settings to all projects
+            setSharedSettings(portableSettings(newData));
+          } else {
+            sharedSettingsDiff = diffSettings(openedData, shared);
+          }
           // 将打开的项目记录存储到用户信息中
           addHistory({
             describe: newData.describe || '',
@@ -272,8 +290,8 @@ export const readProject = (path, title, getState, type, isDemoProject, mode = E
             path,
           }, (err) => {
             if (!err) {
-              setMemoryCache('data', newData);
-              dispatch(readProjectSuccess(openedData, path, isDemoProject, mode));
+              setMemoryCache('data', cachedData);
+              dispatch(readProjectSuccess(openedData, path, isDemoProject, mode, sharedSettingsDiff));
               dispatch(closeLoading(STATUS[1], null, '', type));
               glossarySync && notifySync(glossarySync);
             } else {
@@ -353,13 +371,15 @@ export const createProject = (data, path, title, type) => {
         throw new Error(allLangData[config.lang].createProjectExists);
       } else {
         const time = moment().format('YYYY-M-D HH:mm:ss');
-        const newData = {
+        const shared = getSharedSettings();
+        const project = {
           ...getEmptyProject(config.lang),
           ...data,
           version,
           createdTime: time,
           updatedTime: time,
         };
+        const newData = shared ? applySettings(project, shared) : project;
         saveJsonPromise(realFilePath, newData).then(() => {
           addHistory({
             describe: newData.describe || '',

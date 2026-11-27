@@ -14,7 +14,7 @@ import React, {
   useEffect, useMemo, useRef, useState,
 } from 'react';
 import {
-  Button, Icon, Modal, StepBar,
+  Button, Icon, Modal, Splitter, StepBar,
 } from 'components';
 import { getPrefix } from '../../../../../lib/prefixUtil';
 import { getUiState, setUiState } from '../../../../../lib/middle';
@@ -40,7 +40,6 @@ import { defaultTargets } from './io';
 import useProject from './useProject';
 import useRun from './useRun';
 import TablePicker from './TablePicker';
-import Splitter from './Splitter';
 import TableGrid from './TableGrid';
 import SettingsBar from './SettingsBar';
 import ProblemPanel from './ProblemPanel';
@@ -342,7 +341,6 @@ export default React.memo(({
           onChange={ids => choose(ids, external)}
         />
         <Splitter
-          base={base}
           axis='x'
           side='before'
           min={180}

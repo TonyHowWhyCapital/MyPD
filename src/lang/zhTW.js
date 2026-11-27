@@ -2216,7 +2216,20 @@ export default {
   "sqlConsole": {
     "toolbar": "SQL 查詢",
     "tabTitle": "SQL 查詢 {no}",
-    "closeBusy": "查詢正在執行，關閉後會停止執行。確定關閉嗎？"
+    "closeBusy": "查詢正在執行，關閉後會停止執行。確定關閉嗎？",
+    "grid": {
+      "copyCell": "複製儲存格",
+      "copyRow": "複製整行",
+      "copyAll": "複製全部（含表頭）",
+      "exportCsv": "匯出 CSV",
+      "exportXlsx": "匯出 XLSX",
+      "textClipped": "共 {length} 個字元，只顯示前 {shown} 個",
+      "binary": "二進位，共 {length} 位元組",
+      "binaryClipped": "二進位，共 {length} 位元組，只顯示前 {shown} 位元組",
+      "cutRows": "已達到最大行數，只顯示前 {count} 行",
+      "cutBudget": "結果太大，僅讀取了前 {count} 行",
+      "empty": "沒有資料行"
+    }
   },
   "testData": {
     "menu": "產生測試資料",

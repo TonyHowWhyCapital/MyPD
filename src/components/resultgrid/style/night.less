@@ -1,0 +1,41 @@
+@import "~style";
+// the tones of the night theme (only the variables are taken, no rule is repeated)
+@import (reference) "../../../style/night.less";
+
+@n-warn: #ffa45c;
+
+// The theme turns every element dark with rules of no weight and !important; what must keep a
+// meaning of its own here (the heading, the selected cells, NULL, the cut notice) is given back.
+body[theme='themeNigh'] {
+  .@{prefix}-resultgrid {
+    border-color: @n-border !important;
+  }
+  .@{prefix}-resultgrid-top, .@{prefix}-resultgrid-corner, .@{prefix}-resultgrid-head-cell {
+    background-color: @n-raised !important;
+  }
+  .@{prefix}-resultgrid-numbers, .@{prefix}-resultgrid-number {
+    background-color: @n-chrome !important;
+  }
+  .@{prefix}-resultgrid-number {
+    color: @n-dim !important;
+  }
+  .@{prefix}-resultgrid-cell {
+    background-color: @n-row !important;
+  }
+  .@{prefix}-resultgrid-cell-null, .@{prefix}-resultgrid-empty {
+    color: @n-dim !important;
+  }
+  .@{prefix}-resultgrid-cell-on, .@{prefix}-resultgrid-number-on {
+    background-color: @n-selected !important;
+  }
+  .@{prefix}-resultgrid-number-on, .@{prefix}-resultgrid-corner:hover {
+    color: @n-accent !important;
+  }
+  .@{prefix}-resultgrid-cell-focus {
+    background-color: @n-row !important;
+    box-shadow: inset 0 0 0 2px @n-accent;
+  }
+  .@{prefix}-resultgrid-cut {
+    color: @n-warn !important;
+  }
+}

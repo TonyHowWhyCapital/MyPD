@@ -1,0 +1,125 @@
+@import "~style";
+@import "./night.less";
+
+.@{prefix}-resultgrid {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  outline: none;
+  font-size: 12px;
+  color: @font-color;
+  background: @background-color;
+  border: 1px solid @primary-border-color;
+  // the pointer selects cells, not the text in them
+  user-select: none;
+  &-body {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  &-top {
+    display: flex;
+    background: @table-header-bg;
+    border-bottom: 1px solid @table-header-border;
+  }
+  &-corner {
+    flex: none;
+    line-height: 23px;
+    text-align: center;
+    cursor: pointer;
+    border-right: 1px solid @table-header-border;
+    &:hover {
+      color: @primary-color;
+    }
+  }
+  &-head {
+    overflow: hidden;
+    &-row {
+      display: flex;
+    }
+    &-cell {
+      position: relative;
+      flex: none;
+      box-sizing: border-box;
+      padding: 0 8px;
+      line-height: 23px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      border-right: 1px solid @table-header-border;
+    }
+  }
+  &-resizer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 6px;
+    cursor: col-resize;
+    &:hover {
+      background: @primary-color;
+      opacity: 0.4;
+    }
+  }
+  &-main {
+    position: relative;
+    display: flex;
+  }
+  &-numbers {
+    flex: none;
+    background: @fourth-primary-color;
+  }
+  &-number {
+    box-sizing: border-box;
+    padding: 0 6px;
+    line-height: 23px;
+    text-align: right;
+    color: @third-font-color;
+    cursor: pointer;
+    border-right: 1px solid @table-header-border;
+    border-bottom: 1px solid @primary-border-color-simple;
+    &-on {
+      color: @primary-color;
+      background: @third-primary-color;
+    }
+  }
+  &-cell {
+    box-sizing: border-box;
+    padding: 0 8px;
+    line-height: 23px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-right: 1px solid @primary-border-color-simple;
+    border-bottom: 1px solid @primary-border-color-simple;
+    &-null {
+      color: @third-font-color;
+      font-style: italic;
+    }
+    &-on {
+      background: @third-primary-color;
+    }
+    &-focus {
+      background: @background-color;
+      box-shadow: inset 0 0 0 2px @primary-color;
+    }
+  }
+  &-empty {
+    position: absolute;
+    top: 32px;
+    left: 0;
+    right: 0;
+    text-align: center;
+    color: @third-font-color;
+  }
+  &-cut {
+    flex: none;
+    padding: 2px 8px;
+    color: @warring-color;
+    border-top: 1px solid @primary-border-color;
+  }
+}

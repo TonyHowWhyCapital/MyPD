@@ -1,13 +1,12 @@
 // Step 2: the tables of the run on the left; the columns of the chosen one with their
 // rules, and a preview of its rows, on the right. The bars between the three can be dragged.
 import React from 'react';
-import { Icon } from 'components';
+import { Icon, Splitter } from 'components';
 import { tr } from './i18n';
 import { count } from './format';
 import { plannedRows } from './planView';
 import ColumnGrid from './ColumnGrid';
 import Preview from './Preview';
-import Splitter from './Splitter';
 
 const rowsText = (plan, table) => {
   const planned = plannedRows(plan, table);
@@ -62,7 +61,6 @@ export default React.memo(({
       </div>
     </div>
     <Splitter
-      base={base}
       axis='x'
       side='before'
       min={140}
@@ -92,7 +90,6 @@ export default React.memo(({
         onTable={onTable}
       />
       <Splitter
-        base={base}
         axis='y'
         side='after'
         min={90}

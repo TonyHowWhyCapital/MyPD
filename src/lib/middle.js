@@ -21,6 +21,7 @@ const ensureDirectoryExistence = json.ensureDirectoryExistence;
 const dirSplicing = json.dirSplicing;
 const fileExists = json.fileExists;
 const fileStat = json.fileStat;
+const userDataDir = json.userDataDir;
 const getUiState = json.getUiState;
 const setUiState = json.setUiState;
 const getSharedSettings = json.getSharedSettings;
@@ -77,6 +78,7 @@ export {
   dirSplicing,
   fileExists,
   fileStat,
+  userDataDir,
   getUiState,
   setUiState,
   getSharedSettings,

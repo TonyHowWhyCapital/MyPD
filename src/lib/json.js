@@ -57,6 +57,8 @@ export const dirname = (file) => {
   return path.dirname(file);
 };
 // 判断文件是否已经存在
+// where the app keeps what belongs to this user and to no project file
+export const userDataDir = () => basePath;
 // 界面上的小偏好（如首页的显示方式），存成 userData 下的一个文件，立即落盘
 const uiStatePath = basePath + path.sep + 'ui_state.json';
 const readUiState = () => {

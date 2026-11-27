@@ -346,6 +346,11 @@ final class TestDataDb implements AutoCloseable {
 
   /** One value of a result set as JSON: number, boolean, canonical date text, hex or text. */
   String jsonValue(ResultSet rs, int index, int sqlType) throws SQLException {
+    return json(value(rs, index, sqlType));
+  }
+
+  /** One value as it is read: null, a Boolean, a Number, byte[], or text (dates as canonical text). */
+  Object value(ResultSet rs, int index, int sqlType) throws SQLException {
     Object v;
     try {
       v = typed(rs, index, sqlType);
@@ -355,6 +360,26 @@ final class TestDataDb implements AutoCloseable {
       v = rs.getString(index);
     }
     if (v == null || rs.wasNull()) {
+      return null;
+    }
+    if (v instanceof Boolean || v instanceof Number || v instanceof byte[] || v instanceof String) {
+      return v;
+    }
+    if (v instanceof java.sql.Timestamp) {
+      return new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format((java.util.Date) v);
+    }
+    if (v instanceof java.sql.Time) {
+      return new SimpleDateFormat("HH:mm:ss").format((java.util.Date) v);
+    }
+    if (v instanceof java.util.Date) {
+      return new SimpleDateFormat("yyyy-MM-dd").format((java.util.Date) v);
+    }
+    return String.valueOf(rs.getString(index));
+  }
+
+  /** A value of {@link #value} as JSON. */
+  static String json(Object v) {
+    if (v == null) {
       return "null";
     }
     if (v instanceof Boolean) {
@@ -370,23 +395,19 @@ final class TestDataDb implements AutoCloseable {
     if (v instanceof Number) {
       return number(new BigDecimal(v.toString()));
     }
-    if (v instanceof java.sql.Timestamp) {
-      return Tool.json(new SimpleDateFormat("yyyy-MM-dd HH:mm:ss").format((java.util.Date) v));
-    }
-    if (v instanceof java.sql.Time) {
-      return Tool.json(new SimpleDateFormat("HH:mm:ss").format((java.util.Date) v));
-    }
-    if (v instanceof java.util.Date) {
-      return Tool.json(new SimpleDateFormat("yyyy-MM-dd").format((java.util.Date) v));
-    }
     if (v instanceof byte[]) {
-      StringBuilder sb = new StringBuilder();
-      for (byte b : (byte[]) v) {
-        sb.append(String.format("%02x", b & 0xff));
-      }
-      return Tool.json(sb.toString());
+      return Tool.json(hex((byte[]) v, ((byte[]) v).length));
     }
-    return Tool.json(v instanceof String ? (String) v : String.valueOf(rs.getString(index)));
+    return Tool.json((String) v);
+  }
+
+  /** The first `count` bytes in hexadecimal, lower case. */
+  static String hex(byte[] bytes, int count) {
+    StringBuilder sb = new StringBuilder(count * 2);
+    for (int i = 0; i < count; i++) {
+      sb.append(Character.forDigit((bytes[i] >> 4) & 0xf, 16)).append(Character.forDigit(bytes[i] & 0xf, 16));
+    }
+    return sb.toString();
   }
 
   private Object typed(ResultSet rs, int index, int sqlType) throws SQLException {

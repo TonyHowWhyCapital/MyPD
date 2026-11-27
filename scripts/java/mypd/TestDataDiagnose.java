@@ -62,7 +62,12 @@ final class TestDataDiagnose {
       } else if ("SQL_SYNTAX".equals(f.code)) {
         f.near = group(QUOTED, m);
       }
-      line = number(call(call(e, "getSQLServerError"), "getLineNumber"));
+      Object error = call(e, "getSQLServerError");
+      Object routine = call(error, "getProcedureName");
+      // inside a procedure or a function the statement calls, the line is a line of that routine
+      if (routine == null || String.valueOf(routine).isEmpty()) {
+        line = number(call(error, "getLineNumber"));
+      }
     } else if ("mysql".equals(dialect)) {
       Matcher near = MYSQL_NEAR.matcher(m);
       if (c == 1064 && near.find()) {
@@ -114,6 +119,7 @@ final class TestDataDiagnose {
       f.object = group(LITE_NAME, m);
       f.near = group(LITE_NEAR, m);
     }
+    f.line = line > 0 ? line : -1;
     if (sent < 0 && line > 0) {
       int start = lineStart(q.sql, line);
       if (start >= 0) {

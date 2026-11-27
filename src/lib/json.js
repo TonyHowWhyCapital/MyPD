@@ -79,6 +79,48 @@ export const setUiState = (key, value) => {
   }
 };
 
+// 设定中由这台电脑上所有项目共用的部分（shared_settings.js 的可携形式）
+const sharedSettingsPath = basePath + path.sep + 'shared_settings.json';
+// -> the shared settings, or null when there are none yet
+export const getSharedSettings = () => {
+  let text;
+  try {
+    text = fs.readFileSync(sharedSettingsPath, 'utf8');
+  } catch (e) {
+    return null;
+  }
+  try {
+    const data = JSON.parse(text.replace(/^﻿/, ''));
+    if (data && data.settings && typeof data.settings === 'object') {
+      return data.settings;
+    }
+  } catch (e) {
+    // falls through to keeping the file aside
+  }
+  // a damaged file is kept for the user instead of being overwritten by the next settings
+  try {
+    fs.renameSync(sharedSettingsPath, `${sharedSettingsPath}.corrupt-${Date.now()}`);
+  } catch (e) {
+    // the settings are still treated as missing
+  }
+  return null;
+};
+// -> whether the settings were written
+export const setSharedSettings = (settings) => {
+  const temp = `${sharedSettingsPath}.tmp`;
+  try {
+    fs.writeFileSync(temp, JSON.stringify({
+      version: 1,
+      updatedAt: moment().format('YYYY-MM-DD HH:mm:ss'),
+      settings,
+    }, null, 2));
+    fs.renameSync(temp, sharedSettingsPath);
+    return true;
+  } catch (e) {
+    return false;
+  }
+};
+
 // 文件的修改时间与大小，文件不存在或无法读取时返回 null
 export const fileStat = (filePath) => {
   try {

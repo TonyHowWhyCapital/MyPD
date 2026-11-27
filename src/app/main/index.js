@@ -61,7 +61,6 @@ import {
   emptyDictSQLTemplate,
   reduceProject,
   calcDomains,
-  reset,
   updateHeaders,
   mergeDataSource,
   mergeData,
@@ -88,8 +87,9 @@ import {firstUp} from '../../lib/string';
 import {
   connectDB, getLogPath, selectWordFile, selectDir, showItemInFolder, saveFile, dirSplicing,
   dirname,
-  getUiState, setUiState,
+  getUiState, setUiState, getSharedSettings, setSharedSettings,
 } from '../../lib/middle';
+import {SHARED_FIELDS, portableSettings, applySettings} from '../../lib/shared_settings';
 import { sortNav, nextNavSort, readNavSorts } from '../../lib/nav_sort';
 import { imgAll } from '../../lib/generatefile/img';
 import {compareVersion} from '../../lib/update';
@@ -110,6 +110,10 @@ import { syncProject, notifySync } from '../../lib/glossary_session';
 const TabItem = Tab.TabItem;
 const GLOSSARY_TAB = 'glossary';
 const GLOSSARY_ICON = 'fa-book';
+
+const sharedSettingName = key => SHARED_FIELDS.find(f => f.key === key).place
+  .map(id => FormatMessage.string({id: `config.${id}`}))
+  .join(' › ');
 
 const Index = React.memo(({getUserData, mode, isChildWindow,
                             open, openTemplate, config, common, prefix, projectInfo,
@@ -1015,56 +1019,12 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       return result;
     }, false);
   };
-  const calcData = (oldData, newData, keyName = 'id') => {
-    return newData.map((d) => {
-      const index = oldData.findIndex(o => o.defKey === d.defKey);
-      if (index > -1) {
-        return {
-          ...d,
-          [keyName]: oldData[index][keyName],
-        };
-      }
-      return d;
-    }).concat(oldData
-      .filter(o => newData.findIndex((n) => {
-        return n.defKey === o.defKey;
-      }) < 0));
-  };
-  const configFields = ['profile.default.entityInitFields',
-    'profile.default.entityInitProperties', 'profile.sql.delimiter', 'profile.generatorDoc.docTemplate',
-  'profile.uiHint', 'profile.relationType', 'profile.extProps',
-    'profile.headers',
-    'profile.DDLToggleCase', 'profile.sql.remarkSplit', 'profile.sql.remarkSeparator',
-    'profile.sql.domainInDdl'];
   const importConfig = () => {
     Upload('application/json', (d) => {
-      const data = JSON.parse(d);
-      const codeTemplates = _.get(dataSourceRef.current, 'profile.codeTemplates', []);
-      let tempData = dataSourceRef.current;
-      configFields.forEach((f) => {
-        const oldData = _.get(tempData, f);
-        let newData = _.get(data, f, _.get(tempData, f));
-        if (f === configFields[5] || f === configFields[0]) {
-          newData = newData.map(o => ({...o, id: Math.uuid()}));
-          if (f === configFields[0]) {
-            newData = newData.map(n => reset(n, dataSourceRef.current, ['defKey', 'id']));
-          }
-          newData = calcData(oldData, newData);
-        }
-        tempData = _.set(tempData, f, newData);
-      });
-      restProps?.update({
-        ...tempData,
-        profile: {
-          ...tempData.profile,
-          codeTemplates: 'dictSQLTemplate' in data ? codeTemplates.map((t) => {
-            if (t.applyFor === 'dictSQLTemplate' && t.type === 'dbDDL') {
-              return data.dictSQLTemplate;
-            }
-            return t;
-          }) : codeTemplates,
-        },
-      });
+      const next = applySettings(dataSourceRef.current, JSON.parse(d));
+      restProps?.update(next);
+      refreshTabHeaders(next, false);
+      shareSettings(next);
       Message.success({title: FormatMessage.string({id: 'optSuccess'})});
     }, (file) => {
       const result = file.name.endsWith('.json');
@@ -1078,15 +1038,8 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     });
   };
   const exportConfig = () => {
-    let data = {
-      ..._.pick(dataSourceRef.current, configFields),
-      dictSQLTemplate: _.get(dataSourceRef.current, 'profile.codeTemplates', [])
-        .filter(t => t.applyFor === 'dictSQLTemplate' && t.type === 'dbDDL')[0],
-    };
-    data = _.set(data, configFields[0], _.get(data, configFields[0], [])
-      .map(d => reset(d, dataSourceRef.current, ['id', 'defKey'])));
     Download(
-      [JSON.stringify(data, null, 2)],
+      [JSON.stringify(portableSettings(dataSourceRef.current), null, 2)],
       'application/json',
       `${dataSourceRef.current.name}-${FormatMessage.string({id: 'toolbar.setting'})}-${moment().format('YYYYMDHHmmss')}.json`);
 
@@ -1655,6 +1608,28 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     activeTabStack.current = activeTabStack.current.filter(k => k !== tabKey);
     activeTabStack.current.push(tabKey);
   };
+  // open tables show the columns of the settings, as their saved copies do
+  const refreshTabHeaders = (dataSource, freeze) => {
+    const allTab = getAllTabData();
+    Object.keys(allTab).map(t => ({tabKey: t, tabData: allTab[t]})).forEach((t) => {
+      if (t.tabData.type === 'entity' || t.tabData.type === 'view') {
+        const data =  {
+          ...t.tabData.data,
+          headers: resetHeader(dataSource, t.tabData.data, freeze),
+        };
+        replaceDataByTabId(t.tabKey, {
+          ...t.tabData,
+          data,
+        });
+        notify('tabDataChange', {id: t.tabData.key, d: data});
+      }
+    });
+  };
+  const shareSettings = (dataSource) => {
+    if (mode !== READING && !setSharedSettings(portableSettings(dataSource))) {
+      Message.error({title: FormatMessage.string({id: 'sharedSettings.saveFail'})});
+    }
+  };
   const getConfig = () => {
     return configRef.current;
   };
@@ -1759,20 +1734,11 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
               headers: resetHeader(tempDataSource, e, freeze),
             })),
           };
-          const allTab = getAllTabData();
-          Object.keys(allTab).map(t => ({tabKey: t, tabData: allTab[t]})).forEach((t) => {
-            if (t.tabData.type === 'entity' || t.tabData.type === 'view') {
-              const data =  {
-                ...t.tabData.data,
-                headers: resetHeader(tempDataSource, t.tabData.data, freeze),
-              };
-              replaceDataByTabId(t.tabKey, {
-                ...t.tabData,
-                data,
-              });
-              notify('tabDataChange', {id: t.tabData.key, d: data});
-            }
-          });
+          refreshTabHeaders(tempDataSource, freeze);
+        }
+        if (name === 'config' && (needSave || 'dictSQLTemplate' in tempData)) {
+          needSave = true;
+          shareSettings(tempDataSource);
         }
         needSave &&
         restProps?.save(tempDataSource, FormatMessage.string({id: 'saveProject'}), !projectInfoRef.current); // 配置项内容在关闭弹窗后自动保存
@@ -2208,6 +2174,44 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       removeBodyEvent('onmouseup', id);
       removeBodyEvent('onmouseleave', id);
     };
+  }, []);
+  useEffect(() => {
+    const diff = restProps.sharedSettingsDiff || [];
+    if (diff.length === 0) {
+      return;
+    }
+    const t = id => FormatMessage.string({id: `sharedSettings.${id}`});
+    let modal;
+    const done = fn => () => {
+      modal && modal.close();
+      fn();
+    };
+    const apply = () => {
+      const shared = getSharedSettings();
+      if (shared) {
+        const next = applySettings(dataSourceRef.current, shared);
+        restProps.update(next);
+        refreshTabHeaders(next, false);
+        Message.success({title: t('applied')});
+      }
+    };
+    const keepProject = () => {
+      shareSettings(dataSourceRef.current);
+      Message.success({title: t('replaced')});
+    };
+    modal = openModal(<div className={`${getPrefix(prefix)}-shared-settings-diff`}>
+      <div>{t('diffIntro')}</div>
+      <ul>{diff.map(key => <li key={key}>{sharedSettingName(key)}</li>)}</ul>
+      <div>{t('diffApplyNote')}</div>
+    </div>, {
+      small: true,
+      title: t('diffTitle'),
+      buttons: [
+        <Button type='primary' key='apply' onClick={done(apply)}>{t('apply')}</Button>,
+        <Button key='keep' onClick={done(keepProject)}>{t('keepProject')}</Button>,
+        <Button key='later' onClick={done(() => {})}>{t('later')}</Button>,
+      ],
+    });
   }, []);
   useEffect(() => {
     const clear = () => {

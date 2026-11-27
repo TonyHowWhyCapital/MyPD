@@ -11,6 +11,7 @@ import AutoSave from './AutoSave';
 // import AutoBackup from './AutoBackup';
 import Jvm from './JVM';
 import RelationType from './RelationType';
+import SharedNote from './SharedNote';
 import { platform } from '../../../lib/middle';
 
 export default React.memo(({prefix, ...restProps}) => {
@@ -22,11 +23,12 @@ export default React.memo(({prefix, ...restProps}) => {
     </>}
     <AutoSave {...restProps}/>
     {/*<AutoBackup {...restProps}/>*/}
+    <Language {...restProps}/>
+    <SharedNote prefix={currentPrefix}/>
     <SqlDelimiter {...restProps}/>
     <RemarkSplit {...restProps}/>
     <DomainInDdl {...restProps}/>
     {/*<DocTemplate {...restProps}/>*/}
-    <Language {...restProps}/>
     {/*<Model {...restProps}/>*/}
     <RelationType {...restProps}/>
   </div>;

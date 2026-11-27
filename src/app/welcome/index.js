@@ -53,6 +53,7 @@ const mapStateToProps = (state) => {
     config: state.config,
     common: state.common,
     mode: state.core.mode,
+    sharedSettingsDiff: state.core.sharedSettingsDiff,
   };
 };
 const mapDispatchToProps = (dispatch) => {

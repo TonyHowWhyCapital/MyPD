@@ -8,6 +8,7 @@ import FieldConfig from './FieldConfig';
 import DictSQLTemplate from './DictSQLTemplate';
 //import DbConnect from './DbConnect';
 import {getPrefix} from '../../../lib/prefixUtil';
+import SharedNote from './SharedNote';
 
 const Components = {
     EntityInit,
@@ -28,7 +29,10 @@ export default React.memo(({prefix, dataSource, dataChange, updateDataSource,
         return {
           key: d,
           title: FormatMessage.string({id: `config.${d}`}) || d,
-          content: <Com active={active} config={config} getDataSource={getDataSource} updateDataSource={updateDataSource} dataSource={dataSource} prefix={currentPrefix} dataChange={dataChange}/>,
+          content: <>
+            {d !== 'SystemParameter' && <SharedNote prefix={currentPrefix}/>}
+            <Com active={active} config={config} getDataSource={getDataSource} updateDataSource={updateDataSource} dataSource={dataSource} prefix={currentPrefix} dataChange={dataChange}/>
+          </>,
         };
       })}
   />;

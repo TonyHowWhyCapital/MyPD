@@ -2155,6 +2155,18 @@ export default {
       "list.sectionNotTable": "清單報告的章節必須輸出單張表格"
     }
   },
+  "sharedSettings": {
+    "note": "這些設定由這台電腦上的所有專案共用",
+    "diffTitle": "這個專案的設定與共用設定不同",
+    "diffIntro": "設定由這台電腦上的所有專案共用。這個專案有下列設定與共用設定不同：",
+    "diffApplyNote": "套用共用設定會修改這個專案，儲存專案時才會寫入檔案。",
+    "apply": "套用共用設定",
+    "keepProject": "以此專案的設定為準",
+    "later": "暫不處理",
+    "applied": "已套用共用設定，請儲存專案。",
+    "replaced": "共用設定已改為這個專案的設定。",
+    "saveFail": "無法寫入共用設定"
+  },
   "testData": {
     "menu": "產生測試資料",
     "title": "產生測試資料",

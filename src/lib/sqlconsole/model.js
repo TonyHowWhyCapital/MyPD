@@ -60,7 +60,7 @@ const placeOf = (unit, position, lineOnly) => {
   const { sql } = unit;
   const from = Math.min(position, sql.length - 1);
   const rest = sql.slice(from);
-  const length = lineOnly ? rest.search(/\r?\n|$/) : /^[\w$#@\u0080-￿]*/.exec(rest)[0].length;
+  const length = lineOnly ? rest.search(/\r?\n|$/) : /^[\w$#@\u0080-\uffff]*/.exec(rest)[0].length;
   return { start: unit.span.start + from, end: unit.span.start + from + Math.max(1, length) };
 };
 

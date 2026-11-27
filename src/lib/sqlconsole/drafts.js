@@ -57,7 +57,7 @@ export const draftDir = (userDataDir, projectFile) => {
   const whole = path.resolve(`${projectFile}`);
   // Windows does not tell the letter case of a path apart
   const same = process.platform === 'win32' ? whole.toLowerCase() : whole;
-  const name = path.basename(whole).replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9\u0080-￿]/g, '_')
+  const name = path.basename(whole).replace(/\.[^.]*$/, '').replace(/[^A-Za-z0-9\u0080-\uffff]/g, '_')
     .slice(0, NAME_LENGTH);
   return path.join(userDataDir, 'sql_drafts', `${name}-${fnv1a(same)}`);
 };

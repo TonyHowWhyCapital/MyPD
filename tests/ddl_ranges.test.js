@@ -104,7 +104,7 @@ describe('splitRanges', () => {
 
   test('a statement never starts or ends with a blank, even when a string is left open', () => {
     expect(splitRanges("SELECT 'abc \n", 'generic')).toEqual([{ start: 0, end: 11 }]);
-    expect(splitRanges('SELECT　', 'generic')).toEqual([{ start: 0, end: 6 }]);
+    expect(splitRanges('SELECT\u3000', 'generic')).toEqual([{ start: 0, end: 6 }]);
     expect(splitStatements("SELECT 'abc \n", 'generic')).toEqual(["SELECT 'abc"]);
   });
 

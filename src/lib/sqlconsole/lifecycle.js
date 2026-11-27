@@ -1,10 +1,10 @@
 // The run of one query tab from the click to its end, as a reducer. Pure: asking for a
 // confirmation, starting the tool and stopping it are done by whoever watches the phase.
 //
-//   idle ── request, nothing dangerous ──▶ running ── settled ──▶ idle (last = the outcome)
-//   idle ── request, dangers ──▶ confirming ── confirm ──▶ running
-//                                confirming ── decline ──▶ idle (last kept)
-//   running ── stop ──▶ cancelling ── settled ──▶ idle (last = the outcome)
+//   idle -- request, nothing dangerous --> running -- settled --> idle (last = the outcome)
+//   idle -- request, dangers --> confirming -- confirm --> running
+//                                confirming -- decline --> idle (last kept)
+//   running -- stop --> cancelling -- settled --> idle (last = the outcome)
 //
 // RunState = {phase: 'idle', last: RunOutcome | null}
 //          | {phase: 'confirming', runId, plan, dangers, last}

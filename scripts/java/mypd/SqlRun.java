@@ -199,7 +199,7 @@ final class SqlRun {
       try {
         boolean rows = first ? st.execute(sql) : st.getMoreResults();
         first = false;
-        warnings(st, file);
+        warnings(st, file, 0);
         if (rows) {
           read(st, unit.oneSelect, file);
           if (cutShort) {
@@ -214,7 +214,7 @@ final class SqlRun {
         }
       } catch (SQLException e) {
         first = false;
-        warnings(st, file);
+        warnings(st, file, e.getErrorCode());
         if (stopped) {
           return true;
         }
@@ -287,9 +287,13 @@ final class SqlRun {
     }
   }
 
-  private void warnings(Statement st, SqlRunFile file) throws IOException {
+  /** MySQL hands the error of a statement out as a warning as well: `failed` leaves that one out. */
+  private void warnings(Statement st, SqlRunFile file, int failed) throws IOException {
     try {
       for (SQLWarning w = st.getWarnings(); w != null; w = w.getNextWarning()) {
+        if (failed != 0 && w.getErrorCode() == failed) {
+          continue;
+        }
         file.message(TestDataDb.clean(String.valueOf(w.getMessage())), w.getSQLState(),
             w.getErrorCode());
       }

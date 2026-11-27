@@ -1519,6 +1519,52 @@ export default {
       "notFound": "物件不存在"
     }
   },
+  "ddlImport": {
+    "title": "匯入 DDL",
+    "dialectLabel": "資料庫類型",
+    "pickFile": "選擇檔案",
+    "dialect": {
+      "sqlserver": "SQL Server",
+      "generic": "MySQL／OceanBase（原解析器）"
+    },
+    "hint": {
+      "sqlserver": "讀取 CREATE TABLE、ALTER TABLE 補上的主鍵與預設值、CREATE INDEX 與 sp_addextendedproperty 寫入的說明；看不懂的陳述式會略過並列出行號。檔案可以是 UTF-8、UTF-16 或 Big5。",
+      "generic": "原有的解析器，適用於 MySQL 與 OceanBase 語法的 CREATE TABLE。遇到看不懂的陳述式時整個檔案都會匯入失敗。"
+    },
+    "genericFailed": "原解析器讀不懂這個檔案。如果它是其他資料庫的語法，請重新匯入並在「資料庫類型」選擇對應的資料庫。",
+    "readFail": "無法讀取檔案：{message}",
+    "noTable": "這個檔案裡找不到 CREATE TABLE",
+    "tables": "讀到 {n} 張資料表。",
+    "skippedTitle": "略過：",
+    "warningsTitle": "提醒：",
+    "unknownTitle": "看不懂而略過的陳述式：",
+    "line": "第 {line} 行：{text}",
+    "more": "…等 {n} 項",
+    "kind": {
+      "check": "CHECK 條件約束",
+      "foreignKey": "外部索引鍵",
+      "alter": "其他 ALTER",
+      "index": "對應不到資料表的索引",
+      "view": "檢視表",
+      "procedure": "預存程序",
+      "function": "函數",
+      "trigger": "觸發程序",
+      "type": "自訂型別",
+      "schema": "CREATE SCHEMA",
+      "createOther": "其他 CREATE",
+      "drop": "DROP",
+      "insert": "資料的 INSERT",
+      "data": "SELECT／UPDATE／DELETE",
+      "exec": "其他 EXEC",
+      "grant": "權限設定",
+      "unknown": "看不懂的陳述式"
+    },
+    "warning": {
+      "computed": "{detail} 是計算欄位，運算式記在欄位的說明裡",
+      "schema": "{detail} 不在 dbo 之下，匯入後不保留結構描述名稱",
+      "descriptionsSelect": "以 INSERT … SELECT 放進資料表變數的說明無法讀取，這些說明不會匯入"
+    }
+  },
   "entityTemplate": {
     "title": "資料表範本",
     "fromTemplate": "從範本建立",

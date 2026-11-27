@@ -1,4 +1,5 @@
 import React, {useState, useMemo, useEffect, useRef} from 'react';
+import fs from 'fs';
 import _ from 'lodash/object';
 import moment from 'moment';
 import {
@@ -27,6 +28,7 @@ import ModelEdit from '../container/tools/modeledit';
 import ExportSql from '../container/tools/exportsql';
 import ImportPd from '../container/tools/importpd';
 import ImportExcel from '../container/tools/excel';
+import { openDdlImport, DdlReport } from '../container/tools/ddlimport';
 import ExportWord from '../container/tools/word';
 import StandardField from '../container/standardfield';
 import HeaderTool from './HeaderTool';
@@ -101,6 +103,7 @@ import {
 import {resolveColumnDomains, keepColumnDomains} from '../../lib/column_domain';
 import {defaultConn, dbToFollow, withDefaultDb} from '../../lib/conn_db';
 import {pickNewGroups} from '../../components/listgroupselect/newGroup';
+import {dialectOf, FALLBACK_DIALECT} from '../../lib/ddl/dialects';
 import LogicEntity from '../container/logicentity';
 import {
   emptyTerm, termsOf, uniqueTermName, addTerm, deleteTerms,
@@ -770,7 +773,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       return result;
     });
   };
-  const dealParseFile = (result, type) => {
+  const dealParseFile = (result, type, dialect) => {
     if (result.status === 'FAILED') {
       const termReady = (term) => {
         term.write(typeof result.body === 'object' ? JSON.stringify(result.body, null, 2)
@@ -781,11 +784,18 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         contentStyle: {width: '100%', height: '100%'},
         title: FormatMessage.string({id: 'optFail'}),
         message: <div>
+          {dialect === FALLBACK_DIALECT && <div><FormatMessage id='ddlImport.genericFailed'/></div>}
           <div style={{textAlign: 'center'}}><FormatMessage id='dbConnect.log'/><a onClick={showItemInFolder}>{getLogPath()}</a></div>
           <Terminal termReady={termReady}/>
         </div>,
       });
       restProps.closeLoading();
+    } else if (result.report && (result.body || []).length === 0) {
+      restProps.closeLoading();
+      Modal.error({
+        title: FormatMessage.string({id: 'optFail'}),
+        message: <DdlReport report={result.report} empty/>,
+      });
     } else {
       restProps.closeLoading();
       const entities = (result.body?.tables || result.body?.entities || result.body || [])
@@ -875,6 +885,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       const allRefEntities = (viewGroups || [])
           .reduce((a, b) => a.concat(b.fields.map(f => f.id)), []);
       modal = openModal(<ImportPd
+        notice={<DdlReport report={result.report}/>}
         customerData={viewGroups ? viewGroups.concat({
             id: '',
             defKey: '',
@@ -999,26 +1010,21 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       fail(err);
     }
   };
-  const importFromPb = (type) => {
-    Upload(type === 'PD' ? '' : 'text/x-sql', (data) => {
-      restProps.openLoading();
-      connectDB(dataSourceRef.current, configRef.current, {
-        [type === 'PD' ? 'pdmFile' : 'ddlFile']: data.path,
-      }, type === 'PD' ? 'ParsePDMFile' : 'DDLParseImpl', (result) => {
-        dealParseFile(result, type === 'PD' ? 'importPowerDesigner' : 'importDDL');
+  const importDDL = () => openDdlImport(dataSourceRef.current, (path, key) => {
+    restProps.openLoading();
+    dialectOf(key).parse(path, {
+      dataSource: dataSourceRef.current,
+      readFile: p => fs.readFileSync(p),
+      runEngine: p => new Promise(resolve => connectDB(dataSourceRef.current, configRef.current,
+        {ddlFile: p}, 'DDLParseImpl', resolve)),
+    }).then(result => dealParseFile(result, 'importDDL', key)).catch((err) => {
+      restProps.closeLoading();
+      Modal.error({
+        title: FormatMessage.string({id: 'optFail'}),
+        message: FormatMessage.string({id: 'ddlImport.readFail', data: {message: err.message}}),
       });
-    }, (file) => {
-      const result = type === 'PD' ? (file.name.endsWith('.pdm') || file.name.endsWith('.PDM')) :
-          (file.name.endsWith('.sql') || file.name.endsWith('.txt') || file.name.endsWith('.ddl'));
-      if (!result) {
-        Modal.error({
-          title: FormatMessage.string({id: 'optFail'}),
-          message: FormatMessage.string({id: type === 'PD' ? 'invalidPdmFile' : 'invalidDDLFile'}),
-        });
-      }
-      return result;
-    }, false);
-  };
+    });
+  });
   const importConfig = () => {
     Upload('application/json', (d) => {
       const next = applySettings(dataSourceRef.current, JSON.parse(d));
@@ -1996,7 +2002,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       case 'refresh': refreshProject();break;
       case 'saveAs': saveProject(true);break;
       case 'pdman': importFromPDMan('pdman');break;
-      case 'importDDL': importFromPb('DDL');break;
+      case 'importDDL': importDDL();break;
       case 'excel': importFromExcel();break;
       case 'chiner': importFromPDMan('chiner');break;
       case 'PDManer': importFromPDMan('PDManer');break;

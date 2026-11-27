@@ -19,6 +19,24 @@ export const emptyTerm = () => ({
   related: [],
 });
 
+// What a shared glossary file carries. `groups` is left out: view group ids differ per project.
+export const SHARED_CONTENT_FIELDS = ['defName', 'english', 'synonyms', 'definition', 'examples',
+  'source', 'status', 'related'];
+
+const contentOf = (term, field) => {
+  if (field === 'related') return Array.isArray(term.related) ? term.related : [];
+  if (field === 'status') return term.status || 'draft';
+  return term[field] === undefined || term[field] === null ? '' : term[field];
+};
+
+export const sharedContentChanged = (a, b) => !!a.shared !== !!b.shared
+  || SHARED_CONTENT_FIELDS
+    .some(f => JSON.stringify(contentOf(a, f)) !== JSON.stringify(contentOf(b, f)));
+
+// The one place that stamps `updatedAt`: every edit of a term goes through it.
+export const touchTerm = (prev, next, now = new Date().toISOString()) => (
+  sharedContentChanged(prev, next) ? { ...next, updatedAt: now } : next);
+
 export const splitList = str => (typeof str === 'string' ? str : '')
   .split(/[,，、;；\n\r]+/)
   .map(s => s.trim())

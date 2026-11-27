@@ -3,10 +3,10 @@
 // MYPD_MSSQL_CONTAINER=<docker container running mssql/server> MYPD_MSSQL_PASSWORD=<sa password>
 // Every test works in a database of its own and drops it afterwards.
 const { execFileSync } = require('child_process');
-const { _getAllDataSQLByFilter } = require('../src/lib/utils');
-const { packageChanges, getChanges } = require('../src/lib/datasource_version_util');
 const { splitStatements } = require('../src/lib/ddl_statements');
-const emptyProject = require('../src/lib/template/empty.json');
+const {
+  field, index, order, project, createScript, alterScript, edit,
+} = require('./fixtures/sqlserver_order');
 
 const container = process.env.MYPD_MSSQL_CONTAINER;
 const password = process.env.MYPD_MSSQL_PASSWORD || '';
@@ -29,65 +29,6 @@ const rows = (database, sql) => sqlcmd(database, sql).split('\n').filter(Boolean
 const runSplit = (database, script) => splitStatements(script, 'mssql')
   .forEach(statement => sqlcmd(database, statement));
 
-const field = (defKey, type, more = {}) => ({
-  id: `f-${defKey}`,
-  defKey,
-  defName: '',
-  comment: '',
-  domain: '',
-  type,
-  len: '',
-  scale: '',
-  primaryKey: false,
-  notNull: false,
-  autoIncrement: false,
-  defaultValue: '',
-  hideInGraph: false,
-  refDict: '',
-  baseType: '',
-  extProps: {},
-  ...more,
-});
-const index = (defKey, keys, unique = false) => ({
-  id: `i-${defKey}`,
-defKey,
-defName: '',
-unique,
-comment: '',
-  fields: keys.map(k => ({ id: `if-${defKey}-${k}`, fieldDefKey: `f-${k}`, ascOrDesc: 'A' })),
-});
-const order = () => ({
-  id: 'e-order',
-  defKey: 'T_ORDER',
-  defName: '訂單',
-  comment: '每筆委託一列',
-  properties: {},
-  fields: [
-    field('ID', 'int', { primaryKey: true, notNull: true }),
-    field('NAME', 'nvarchar', { len: 20, notNull: true, defName: '名稱', comment: '客戶的名稱' }),
-    field('OPEN_AT', 'time', { len: 0 }),
-    field('SEEN_AT', 'datetime2', { len: 3 }),
-    field('QTY', 'int', { defaultValue: '0', notNull: true }),
-    field('NOTE', 'nvarchar', { len: 50, defaultValue: "'none'" }),
-  ],
-  indexes: [index('IX_ORDER_NAME', ['NAME'])],
-  correlations: [],
-});
-// a new project, SQL Server its database, holding `entities`
-const project = (entities) => {
-  const ds = JSON.parse(JSON.stringify(emptyProject));
-  const db = ds.profile.dataTypeSupports.find(s => s.defKey === 'SQLServer').id;
-  return { ...ds, entities, profile: { ...ds.profile, default: { ...ds.profile.default, db } } };
-};
-const dbOf = ds => ds.profile.default.db;
-const createScript = ds => _getAllDataSQLByFilter(ds, dbOf(ds), ['createTable', 'createIndex']);
-const alterScript = (before, after) => getChanges(
-  packageChanges(after, before, dbOf(after)), after);
-const edit = (entity, change) => {
-  const next = JSON.parse(JSON.stringify(entity));
-  change(next);
-  return next;
-};
 const column = (database, name) => rows(database, `SELECT t.name, c.max_length, c.scale, c.is_nullable,
   ISNULL(d.definition, '') FROM sys.columns c JOIN sys.types t ON t.user_type_id = c.user_type_id
   LEFT JOIN sys.default_constraints d ON d.object_id = c.default_object_id
@@ -253,4 +194,21 @@ const description = (database, columnName) => rows(database, `SELECT CAST(value 
     expect(column(database, 'OPEN_AT')[4]).toBe("('09:00')");
     expect(indexes(database)).toEqual([]);
   });
+
+  test('an identity column ahead of the others', () => {
+    const entity = edit(order(), (e) => { e.fields[0].autoIncrement = true; });
+    sqlcmd(database, createScript(project([entity])));
+    expect(rows(database, `SELECT name FROM sys.identity_columns
+      WHERE object_id = OBJECT_ID(N'dbo.T_ORDER')`)).toEqual([['ID']]);
+    expect(column(database, 'NAME').slice(0, 2)).toEqual(['nvarchar', '40']);
+  });
+
+  test('a description is emptied', () => {
+    migrate((e) => { e.fields[1].defName = ''; e.fields[1].comment = ''; e.comment = ''; });
+    expect(rows(database, `SELECT COUNT(*) FROM sys.fn_listextendedproperty(N'MS_Description',
+      N'SCHEMA', N'dbo', N'TABLE', N'T_ORDER', N'COLUMN', N'NAME')
+      WHERE CAST(value AS nvarchar(200)) = N''`)).toEqual([['1']]);
+    expect(description(database)).toBe('訂單');
+  });
+
 });

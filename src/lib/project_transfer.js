@@ -57,7 +57,9 @@ const resolve = (target, source, selection = {}, { onExisting = 'skip', lang } =
     [...cellOrigins.filter(id => !logicIds.has(id)), ...viewRefs], findByKey, target.entities);
   const logicEntities = withDeps(source.logicEntities, sel('logicEntities'),
     cellOrigins.filter(id => logicIds.has(id)), findByKey, target.logicEntities);
-  const copied = pairs => pairs.filter(p => replace || !p.match).map(p => p.src);
+  // "replace" is the user's word on what was selected; what only comes along is reused as it is
+  const takes = p => !p.match || (replace && p.selected);
+  const copied = pairs => pairs.filter(takes).map(p => p.src);
   const fields = [...copied(entities), ...views, ...copied(logicEntities)].flatMap(e => e.fields || []);
   const used = prop => fields.map(f => f[prop]).filter(Boolean);
   const domains = byIds(source.domains, used('domain'))
@@ -76,6 +78,7 @@ const resolve = (target, source, selection = {}, { onExisting = 'skip', lang } =
     .map(src => ({ src, defKey: uniqueName(src.defKey, takenKeys), defName: uniqueName(src.defName, takenNames) }));
   return {
     replace,
+    takes,
     lang,
     entities,
     logicEntities,
@@ -277,12 +280,12 @@ const mergeModel = (target, source, r, termIds) => {
     views: swapIds(reduced.views, idMap),
     diagrams: swapIds(reduced.diagrams, idMap),
   };
-  const copiedEntities = aligned.entities.filter((e, i) => r.replace || !r.entities[i].match);
+  const copiedEntities = aligned.entities.filter((e, i) => r.takes(r.entities[i]));
   const merged = _mergeDataSource(target, aligned, copiedEntities.map(e => ({ ...e, group: '' })), false);
 
   const count = k => (target[k] || []).length;
-  const replacedDicts = new Map(r.dicts.map((p, i) => [p.match?.id, reduced.dicts[i]])
-    .filter(([id]) => id && r.replace));
+  const replacedDicts = new Map(r.dicts.map((p, i) => [p, reduced.dicts[i]])
+    .filter(([p]) => p.match && r.takes(p)).map(([p, d]) => [p.match.id, d]));
   const dicts = merged.dicts.map((d, i) => {
     if (i >= count('dicts')) return d;
     const own = target.dicts[i];
@@ -317,7 +320,7 @@ const mergeModel = (target, source, r, termIds) => {
 const copyLogicEntities = (result, source, r, termIds) => {
   const leIds = new Map();
   const fieldIds = new Map();
-  const copies = r.logicEntities.filter(p => r.replace || !p.match);
+  const copies = r.logicEntities.filter(r.takes);
   r.logicEntities.forEach(({ src, match }) => {
     leIds.set(src.id, match ? match.id : Math.uuid());
     (src.fields || []).forEach((f) => {
@@ -451,7 +454,7 @@ export const applyTransfer = (target, source, selection, { onExisting = 'skip', 
   };
   const remapView = withFields(refRemapper(model.reduced, result));
   const index = entityIndex(result);
-  const copiedEntities = new Set(model.ids.entities.filter((id, i) => r.replace || !r.entities[i].match));
+  const copiedEntities = new Set(model.ids.entities.filter((id, i) => r.takes(r.entities[i])));
   const copiedViews = new Set(model.ids.views);
   const copiedDiagrams = new Set(model.ids.diagrams);
   result = {
@@ -461,7 +464,7 @@ export const applyTransfer = (target, source, selection, { onExisting = 'skip', 
     diagrams: result.diagrams.map(d => (copiedDiagrams.has(d.id) ? cleanDiagram(d, index) : d)),
   };
   const copied = (pairs, ids) => pairs.map((p, i) => [p.src.id, ids[i], p])
-    .filter(([, , p]) => r.replace || !p.match).map(([srcId, id]) => [srcId, id]);
+    .filter(([, , p]) => r.takes(p)).map(([srcId, id]) => [srcId, id]);
   result = placeInGroups(result, source, {
     refEntities: copied(r.entities, model.ids.entities),
     refDicts: copied(r.dicts, model.ids.dicts),

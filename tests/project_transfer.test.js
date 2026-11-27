@@ -276,6 +276,26 @@ describe('copying diagrams and views', () => {
     expect(again.diagrams.renamed).toEqual([{ ...again.diagrams.renamed[0], defKey: 'KeyEntities', as: 'KeyEntities_1' }]);
   });
 
+  test('replace overwrites what was selected, never what only comes along', () => {
+    const source = shop();
+    const diagram = byKey(source.diagrams, 'KeyEntities');
+    const target = school();
+    const ownTable = { ...clone(byKey(source.entities, 'BUYR_USER')), id: 'own-table', defName: 'mine' };
+    ownTable.fields = ownTable.fields.slice(0, 2);
+    target.entities.push(ownTable);
+    target.dicts.push({ ...clone(byKey(source.dicts, 'UserStatus')), id: 'own-dict', items: [] });
+    const options = { onExisting: 'replace' };
+
+    const viaDiagram = transfer(target, source, { diagrams: [diagram.id] }, options);
+    expect(byKey(viaDiagram.entities, 'BUYR_USER')).toEqual(ownTable);
+    expect(byKey(viaDiagram.dicts, 'UserStatus').items).toEqual([]);
+
+    const selected = transfer(target, source, { entities: [idOf(source.entities, 'BUYR_USER')] }, options);
+    expect(byKey(selected.entities, 'BUYR_USER').defName).toBe(byKey(source.entities, 'BUYR_USER').defName);
+    expect(byKey(selected.entities, 'BUYR_USER').id).toBe('own-table');
+    expect(byKey(selected.dicts, 'UserStatus').items).toEqual([]);
+  });
+
   test('a diagram drops a relation to a field the skipped table does not have', () => {
     const source = shop();
     const diagram = byKey(source.diagrams, 'KeyEntities');

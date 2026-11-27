@@ -3,14 +3,12 @@
 
 export const KIND_ORDER = ['entities', 'logicEntities', 'views', 'diagrams', 'dicts', 'terms', 'reportTemplates'];
 export const DEPENDENCY_ORDER = ['entities', 'logicEntities', 'dicts', 'domains'];
-// Domains are never replaced: an existing one is reused as it is.
-const REPLACEABLE_DEPENDENCIES = ['entities', 'logicEntities', 'dicts'];
 
 const list = x => (Array.isArray(x) ? x : []);
 
 // totals.added: everything that is new, dependencies included. totals.renamed: copies that got a
-// new name. totals.existing: items already in the current project that "replace" would
-// overwrite (selected or pulled in as a dependency; existing domains are only reused).
+// new name. totals.existing: selected items already in the current project, the ones "replace"
+// overwrites. A dependency the project already has is reused as it is.
 export const transferSummary = (plan) => {
   const rows = KIND_ORDER.map(kind => ({
     kind,
@@ -23,10 +21,9 @@ export const transferSummary = (plan) => {
     return { kind, added: all.filter(d => !d.existing), existing: all.filter(d => d.existing) };
   }).filter(r => r.added.length || r.existing.length);
   const sum = (items, key) => items.reduce((n, r) => n + r[key].length, 0);
-  const replaceable = dependencies.filter(d => REPLACEABLE_DEPENDENCIES.includes(d.kind));
   const totals = {
     added: sum(rows, 'added') + sum(dependencies, 'added'),
-    existing: sum(rows, 'existing') + sum(replaceable, 'existing'),
+    existing: sum(rows, 'existing'),
     renamed: sum(rows, 'renamed'),
   };
   return { rows, dependencies, totals, hasExisting: totals.existing > 0 };
@@ -42,10 +39,7 @@ const sameKey = (kind, a, b) => (kind === 'dicts' ? a === b
 export const openEditConflicts = (plan, target, tabs) => {
   const edited = Object.keys(tabs || {}).map(k => tabs[k]).filter(t => t && t.data && !t.isInit);
   const summary = transferSummary(plan);
-  const overwritten = kind => [
-    ...list(summary.rows.find(r => r.kind === kind)?.existing),
-    ...list(summary.dependencies.find(d => d.kind === kind)?.existing),
-  ];
+  const overwritten = kind => list(summary.rows.find(r => r.kind === kind)?.existing);
   return Object.keys(TAB_TYPE).flatMap(kind => overwritten(kind).map((item) => {
     const own = list(target?.[kind]).find(t => sameKey(kind, t.defKey, item.defKey));
     return own && edited.some(t => t.type === TAB_TYPE[kind] && t.data.id === own.id)

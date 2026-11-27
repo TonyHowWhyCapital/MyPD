@@ -39,7 +39,7 @@ describe('transferSummary', () => {
     expect(s.dependencies[0].existing.map(x => x.defKey)).toEqual(['A']);
   });
 
-  test('totals count new, renamed and replaceable existing items; existing domains do not count', () => {
+  test('totals count new and renamed items, and as existing only what was selected', () => {
     const s = transferSummary(plan({
       entities: { added: [it_('e', 'A')], existing: [it_('x', 'X')] },
       views: { added: [it_('v', 'V')], renamed: [{ ...it_('w', 'W'), as: 'W_1' }] },
@@ -50,7 +50,7 @@ describe('transferSummary', () => {
         domains: [{ ...it_('d', 'D'), existing: true }],
       },
     }));
-    expect(s.totals).toEqual({ added: 3, existing: 2, renamed: 1 });
+    expect(s.totals).toEqual({ added: 3, existing: 1, renamed: 1 });
     expect(s.hasExisting).toBe(true);
   });
 
@@ -82,13 +82,13 @@ describe('openEditConflicts', () => {
     dependencies: { entities: [{ ...it_('se2', 'items'), existing: true }], logicEntities: [], dicts: [], domains: [] },
   });
 
-  test('finds replaced items open with unsaved edits, matching by code', () => {
+  test('finds selected items open with unsaved edits, matching by code; a reused dependency is not one', () => {
     const tabs = {
       a: { type: 'entity', data: { id: 'te1' }, isInit: false },
       b: { type: 'entity', data: { id: 'te2' }, isInit: false },
       c: { type: 'dict', data: { id: 'td1' }, isInit: false },
     };
-    expect(openEditConflicts(p, target, tabs).map(c => c.defKey)).toEqual(['Orders', 'Items', 'Status']);
+    expect(openEditConflicts(p, target, tabs).map(c => c.defKey)).toEqual(['Orders', 'Status']);
   });
 
   test('ignores tabs without edits, other items and other types', () => {

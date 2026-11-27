@@ -90,7 +90,7 @@ describe('runReducer', () => {
 
   test('answers and unknown events outside their phase change nothing', () => {
     const running = play([request(1)]);
-    [{ type: 'confirm', now: 1 }, { type: 'decline' }, { type: 'constructor' }, { type: 'nothing' }, undefined]
+    [{ type: 'confirm', now: 1 }, { type: 'decline' }, { type: 'constructor' }, { type: 'nothing' }]
       .forEach(event => expect(runReducer(running, event)).toBe(running));
     expect(runReducer(initialRunState, { type: 'confirm', now: 1 })).toBe(initialRunState);
   });

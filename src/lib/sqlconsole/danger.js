@@ -144,7 +144,7 @@ const previewOf = (sql, tokens) => {
 // units: of toUnits. -> Danger[] in the order of the text; empty: the run starts without asking
 export const dangers = (units, dialect) => {
   const found = [];
-  (units || []).forEach((unit) => {
+  units.forEach((unit) => {
     const tokens = tokensOf(unit.sql, dialect);
     const { statements, depths } = statementsOf(unit.sql, tokens, dialect);
     statements.forEach((statement) => {

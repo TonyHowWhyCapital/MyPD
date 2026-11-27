@@ -62,10 +62,8 @@ final class SqlRunCells {
     Reader in;
     try {
       in = rs.getCharacterStream(column);
-    } catch (SQLException e) {
+    } catch (SQLException | RuntimeException e) {
       // a driver that has no stream for this type still has the value
-      return whole(db, rs, column, jdbcType);
-    } catch (RuntimeException e) {
       return whole(db, rs, column, jdbcType);
     }
     if (in == null || rs.wasNull()) {
@@ -97,9 +95,7 @@ final class SqlRunCells {
     InputStream in;
     try {
       in = rs.getBinaryStream(column);
-    } catch (SQLException e) {
-      return whole(db, rs, column, jdbcType);
-    } catch (RuntimeException e) {
+    } catch (SQLException | RuntimeException e) {
       return whole(db, rs, column, jdbcType);
     }
     if (in == null || rs.wasNull()) {

@@ -221,6 +221,21 @@ afterAll(() => {
     expect(() => handle.cancel()).not.toThrow();
   });
 
+  test('a run is refused when there is nowhere to write what it does', async () => {
+    const { file, conn } = freshDb();
+    configure({ tmpDir: path.join(work, 'not', 'there') });
+    try {
+      const outcome = await startRun(planOf("INSERT INTO people (name) VALUES ('x')"), {
+        dataSource: {}, config: {}, conn,
+      }).promise;
+      expect(outcome.stop).toMatchObject({ reason: 'refused', error: { code: 'ENOENT' } });
+      expect(outcome.units).toEqual([]);
+      expect(names(file)).toEqual([]);
+    } finally {
+      configure({ tmpDir });
+    }
+  });
+
   test.each([
     ['the driver is missing', { driver_class_name: 'org.nowhere.Driver' }, {}, 'DRIVER_MISSING'],
     ['the database cannot be opened', { url: `jdbc:sqlite:${path.join(work, 'no', 'such', 'dir', 'x.db')}` }, {}, 'CONNECT_FAILED'],

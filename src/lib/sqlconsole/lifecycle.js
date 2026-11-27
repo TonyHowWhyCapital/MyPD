@@ -29,10 +29,10 @@ const TRANSITIONS = {
   request: (state, {
     plan, dangers, runId, now,
   }) => {
-    if (state.phase !== 'idle' || !plan || plan.units.length === 0) {
+    if (state.phase !== 'idle' || plan.units.length === 0) {
       return state;
     }
-    return dangers && dangers.length > 0
+    return dangers.length > 0
       ? {
         phase: 'confirming', runId, plan, dangers, last: state.last,
       }
@@ -49,7 +49,7 @@ const TRANSITIONS = {
 };
 
 export const runReducer = (state, event) => {
-  const known = event && Object.prototype.hasOwnProperty.call(TRANSITIONS, event.type);
+  const known = Object.prototype.hasOwnProperty.call(TRANSITIONS, event.type);
   return known ? TRANSITIONS[event.type](state, event) : state;
 };
 

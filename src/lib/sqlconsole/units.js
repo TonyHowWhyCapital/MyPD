@@ -37,7 +37,7 @@ export const lineBreaks = (text, from, to) => {
 // and `baseLine` the editor line of that offset, so spans and lines stay those of the editor.
 // -> Unit[] in the order of the text; empty when there is nothing but blanks and comments
 export const toUnits = ({ text, base = 0, baseLine = 1 }, dialect) => {
-  const source = text === undefined || text === null ? '' : `${text}`;
+  const source = `${text || ''}`;
   const batches = dialect === 'mssql';
   let line = baseLine;
   let counted = 0;

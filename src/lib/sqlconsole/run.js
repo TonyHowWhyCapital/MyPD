@@ -35,7 +35,17 @@ export const startRun = (plan, {
 }) => {
   const startedAt = Date.now();
   const units = [];
-  let spool = '';
+  const ended = (all, stop) => ({
+    plan, startedAt, ms: Date.now() - startedAt, units: all, stop,
+  });
+  const failure = error => ({ error: { code: error.code || TOOL_FAILED, message: error.message } });
+  let spool;
+  try {
+    spool = privateDir('mypd-sql-');
+  } catch (error) {
+    const { stop } = closeRun(plan, units, failure(error), null);
+    return { promise: Promise.resolve(ended(units, stop)), cancel: () => {} };
+  }
   const tell = (unit) => {
     try {
       if (onUnit) {
@@ -66,37 +76,18 @@ export const startRun = (plan, {
       return null;
     }
   };
-  const outcome = (closed) => {
-    closed.units.slice(units.length).forEach(tell);
-    return {
-      plan, startedAt, ms: Date.now() - startedAt, units: closed.units, stop: closed.stop,
-    };
-  };
-  const failure = error => ({
-    error: { code: (error && error.code) || TOOL_FAILED, message: `${(error && error.message) || error}` },
-  });
-  let tool;
-  try {
-    spool = privateDir('mypd-sql-');
-    tool = runSqlUnits(dataSource, config, targetOf(conn, plan.database), {
-      units: plan.units.map(unit => ({ sql: unit.sql, serverCap: unit.serverCap === true })),
-      maxRows: plan.maxRows,
-      spool,
-    }, drain);
-  } catch (error) {
-    tool = { promise: Promise.reject(error), cancel: () => {} };
-  }
+  const tool = runSqlUnits(dataSource, config, targetOf(conn, plan.database), {
+    units: plan.units.map(unit => ({ sql: unit.sql, serverCap: unit.serverCap === true })),
+    maxRows: plan.maxRows,
+    spool,
+  }, drain);
   const promise = tool.promise.then(body => ({ end: body && body.end }), failure)
     .then((result) => {
       drain();
-      const closed = closeRun(plan, units, result, spool ? begun() : null);
+      const closed = closeRun(plan, units, result, begun());
       removeDir(spool);
-      return outcome(closed);
-    })
-    // the tab would stay "running" for ever on a promise that rejects
-    .catch((error) => {
-      removeDir(spool);
-      return outcome(closeRun(plan, units, failure(error), null));
+      closed.units.slice(units.length).forEach(tell);
+      return ended(closed.units, closed.stop);
     });
   return { promise, cancel: tool.cancel };
 };

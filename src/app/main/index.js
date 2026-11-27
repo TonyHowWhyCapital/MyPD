@@ -45,6 +45,7 @@ import EntityTemplate from '../container/tools/entitytemplate';
 import History from '../container/tools/operationshistory';
 import CheckRule from '../container/checkrule';
 import ProjectExplorer from '../container/projectexplorer';
+import { openTransfer } from '../container/projectexplorer/TransferDialog';
 import { categoryOf } from '../../lib/project_explorer';
 import { separator } from '../../../profile';
 import { getMenu, getMenus, dealMenuClick } from '../../lib/contextMenuUtil';
@@ -1847,6 +1848,20 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       menuModelRef.current?.jumpDetail(d, key, type);
     }
   };
+  const copyFromProject = ({path, dataSource: source, selection}) => {
+    const histories = config?.data?.[0]?.projectHistories || [];
+    const nameOf = (p, fallback) => histories.find(h => h.path === p)?.name || fallback || p;
+    openTransfer({
+      prefix,
+      target: dataSourceRef.current,
+      source,
+      sourceName: nameOf(path, source?.name),
+      targetName: nameOf(projectInfo, dataSourceRef.current?.name),
+      selection,
+      lang,
+      host: {openLoading: restProps.openLoading, closeLoading: restProps.closeLoading, update: restProps.update},
+    });
+  };
   const openExplorerItem = (category, id) => {
     if (category === 'reportTemplates') {
       openExtTool('report');
@@ -2589,6 +2604,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
                 updateHistory={restProps.updateHistory}
                 showModel={() => _menuTypeChange('1')}
                 openItem={openExplorerItem}
+                onCopy={mode === READING ? undefined : copyFromProject}
                 openCompare={filePath => openExtTool('modelCompare', {
                   initialSides: {A: {kind: 'current'}, B: {kind: 'file', filePath}},
                 })}

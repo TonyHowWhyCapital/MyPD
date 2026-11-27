@@ -1,11 +1,13 @@
 import langs from '../lang';
-import { emptyTerm, splitList, TERM_STATUS, termsOf } from './glossary';
+import {
+  emptyTerm, splitList, TERM_STATUS, termsOf, touchTerm,
+} from './glossary';
 
 // Terms from the rows of a spreadsheet: the first row names the columns, in Simplified
 // Chinese, Traditional Chinese or English. Rows are merged into the glossary by name.
 
 export const COLUMNS = ['defName', 'english', 'synonyms', 'definition', 'examples', 'source',
-  'status', 'groups', 'related'];
+  'status', 'groups', 'related', 'scope'];
 
 const EXTRA_TITLES = {
   english: ['英文', '缩写', '縮寫', 'english', 'abbreviation'],
@@ -14,6 +16,8 @@ const EXTRA_TITLES = {
   defName: ['term'],
   source: ['source', 'owner'],
 };
+
+const SCOPE_EXTRA = { shared: ['shared'], project: ['project', 'project-only', 'projectonly'] };
 
 const normalize = title => String(title || '').toLowerCase().replace(/\s+/g, '').replace(/／/g, '/');
 
@@ -25,6 +29,12 @@ const titlesOf = column => [
 const STATUS_NAMES = TERM_STATUS.reduce((all, status) => {
   [status, ...Object.keys(langs).map(lang => langs[lang].glossary.status[status])]
     .forEach(name => all.set(normalize(name), status));
+  return all;
+}, new Map());
+
+const SCOPE_NAMES = ['shared', 'project'].reduce((all, scope) => {
+  [...Object.keys(langs).map(lang => langs[lang].glossary.scope[scope]), ...SCOPE_EXTRA[scope]]
+    .forEach(name => all.set(normalize(name), scope));
   return all;
 }, new Map());
 
@@ -49,7 +59,7 @@ const sameList = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]
 
 // -> {glossary, added, updated, skipped, notes}: `notes` are {code, row, name?} for the
 // report of the import (row numbers are those of the sheet, the header being row 1).
-export const importTerms = (rows, dataSource) => {
+export const importTerms = (rows, dataSource, now) => {
   const columns = mapColumns(rows[0]);
   if (!('defName' in columns)) {
     return { error: 'noHeader' };
@@ -104,6 +114,17 @@ export const importTerms = (rows, dataSource) => {
         }
       }
     }
+    const scopeText = cellOf(cells, columns, 'scope');
+    if (scopeText) {
+      const scope = SCOPE_NAMES.get(normalize(scopeText));
+      if (!scope) {
+        notes.push({ code: 'unknownScope', row, name: scopeText });
+      } else if (scope === 'shared' && !dataSource.glossaryLink) {
+        notes.push({ code: 'needLink', row });
+      } else {
+        patch.shared = scope === 'shared';
+      }
+    }
     const groupNames = splitList(cellOf(cells, columns, 'groups'));
     if (groupNames.length) {
       const ids = [];
@@ -121,9 +142,13 @@ export const importTerms = (rows, dataSource) => {
         patch.groups = [...new Set(ids)];
       }
     }
-    const next = { ...base, defName: at === undefined ? name : base.defName, ...patch };
-    const changed = at === undefined || Object.keys(patch).some(k => (Array.isArray(patch[k])
-      ? !sameList(patch[k], base[k] || []) : patch[k] !== base[k]));
+    const next = touchTerm(
+      base, { ...base, defName: at === undefined ? name : base.defName, ...patch }, now,
+    );
+    const changed = at === undefined || Object.keys(patch).some((k) => {
+      if (k === 'shared') return patch.shared !== !!base.shared;
+      return Array.isArray(patch[k]) ? !sameList(patch[k], base[k] || []) : patch[k] !== base[k];
+    });
     const relatedNames = splitList(cellOf(cells, columns, 'related'));
     if (relatedNames.length) {
       pendingRelated.push({ row, id: next.id, names: relatedNames });
@@ -151,7 +176,7 @@ export const importTerms = (rows, dataSource) => {
       }
     });
     if (ids.length) {
-      glossary[at] = { ...glossary[at], related: [...new Set(ids)] };
+      glossary[at] = touchTerm(glossary[at], { ...glossary[at], related: [...new Set(ids)] }, now);
     }
   });
   return {

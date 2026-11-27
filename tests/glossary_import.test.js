@@ -23,6 +23,7 @@ describe('the columns of a sheet', () => {
       groups: 7,
       related: 8,
     });
+    expect(mapColumns([...header, '範圍'])).toMatchObject({ scope: 9 });
     expect(mapColumns(['名称', '英文/缩写', '同义词', '定义', '范例', '来源／负责人', '状态',
       '所属主题领域', '相关词汇'])).toEqual(mapColumns(header));
     expect(mapColumns(['Name', 'English / abbreviation', 'Synonyms', 'Definition', 'Examples',
@@ -109,5 +110,39 @@ describe('importing terms', () => {
     const source = project();
     importTerms([header, ['新', '', '', '', '', '', '', '', '']], source);
     expect(source).toEqual(project());
+  });
+
+  describe('the scope column', () => {
+    const NOW = '2026-05-05T00:00:00.000Z';
+    const linked = () => ({ ...project(), glossaryLink: { path: '/x/g.glossary.json', synced: [] } });
+    const row = (name, scope, definition = '') => [name, '', '', definition, '', '', '', '', '', scope];
+    const head = [...header, '範圍'];
+
+    test('shares and un-shares terms, stamping updatedAt on what changed', () => {
+      const result = importTerms([head, row('交易所', '共用'), row('新詞', 'shared')], linked(), NOW);
+      expect(result.glossary[0]).toMatchObject({ shared: true, updatedAt: NOW, definition: '舊定義' });
+      expect(result.glossary[1]).toMatchObject({ shared: true, updatedAt: NOW });
+      const back = importTerms([head, row('交易所', '專案專用')], {
+        ...linked(), glossary: result.glossary,
+      }, '2026-06-06T00:00:00.000Z');
+      expect(back.glossary[0].shared).toBe(false);
+      expect(back.glossary[0].updatedAt).toBe('2026-06-06T00:00:00.000Z');
+    });
+
+    test('an absent or empty scope keeps the scope, new terms are project-only', () => {
+      const ds = { ...linked(), glossary: [existing('a', '交易所', { shared: true, updatedAt: 'old' })] };
+      const result = importTerms([head, row('交易所', '', '新定義'), row('新詞', '')], ds, NOW);
+      expect(result.glossary[0]).toMatchObject({ shared: true, definition: '新定義', updatedAt: NOW });
+      expect(result.glossary[1].shared).toBeFalsy();
+      const same = importTerms([header, ['交易所', '', '', '', '', '', '', '', '']], ds, NOW);
+      expect(same.glossary[0].updatedAt).toBe('old');
+      expect(same.skipped).toBe(1);
+    });
+
+    test('a term cannot become shared without a linked file, an unknown value is ignored', () => {
+      const result = importTerms([head, row('交易所', '共用'), row('新詞', '??')], project(), NOW);
+      expect(result.glossary[0].shared).toBeFalsy();
+      expect(result.notes.map(n => n.code)).toEqual(expect.arrayContaining(['needLink', 'unknownScope']));
+    });
   });
 });

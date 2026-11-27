@@ -2,18 +2,19 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { ContextMenu, FormatMessage, Icon, Message, Modal } from 'components';
 import { getPrefix } from '../../../lib/prefixUtil';
 import {
-  readJsonPromise, fileExists, getUiState, setUiState, showFileInFolder,
+  readJsonPromise, fileExists, getUiState, setUiState, showFileInFolder, dirSplicing, dirname,
 } from '../../../lib/middle';
 import { transformationData } from '../../../lib/datasource_util';
 import { isPdmFile } from '../../../lib/pdm';
 import {
   normalizeGroupState, addGroup, renameGroup, removeGroup, moveProject, projectContents,
-  emptySelection, selectItem, isSelected, copySelection, hasCopySelection,
+  emptySelection, selectItem, isSelected, copySelection, hasCopySelection, resolveDrop, renameMembership,
 } from '../../../lib/project_explorer';
 import { visibleRows, nodeId } from './rows';
 import TreeRow from './TreeRow';
-import { askGroupName, askGroup } from './dialogs';
-import { switchProject } from './switchProject';
+import { askGroupName, askGroup, askProjectName } from './dialogs';
+import { switchProject, reopenProject, afterUnsavedChoice } from './switchProject';
+import { projectSuffix } from '../../../../profile';
 import './style/index.less';
 
 const GROUPS_KEY = 'projectGroups';
@@ -29,10 +30,11 @@ const initialExpanded = (histories, groupState, currentPath) => {
 };
 
 // `onCopy({ path, dataSource, selection })` is the seam for copying from another project into the
-// current one. Without it the copy entries stay out of the menus.
+// current one. Without it the copy entries stay out of the menus. `onRename(newData, oldData, dataInfo)`
+// is the rename action of the home page; without it (read-only mode) projects cannot be renamed.
 export default React.memo(({
   prefix, config, dataSource, projectInfo, saveProject, close, open, updateHistory, showModel,
-  openItem, openCover, openCompare, onCopy, active = true,
+  openItem, openCover, openCompare, onCopy, onRename, active = true,
 }) => {
   const currentPrefix = getPrefix(prefix);
   const histories = config?.data?.[0]?.projectHistories || [];
@@ -42,6 +44,12 @@ export default React.memo(({
   const [selection, setSelection] = useState(emptySelection);
   const [menu, setMenu] = useState({ menus: [], position: { left: 0, top: 0 }, target: null });
   const [stamp, setStamp] = useState(0);
+  // a project row being dragged, and the group it would land in (null when it cannot drop there)
+  const [drag, setDrag] = useState({ path: '', over: null });
+  const groupStateRef = useRef(groupState);
+  groupStateRef.current = groupState;
+  // a rename is finished when the recent list holds the new path
+  const pendingRename = useRef(null);
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
   const tokens = useRef({});
@@ -49,6 +57,13 @@ export default React.memo(({
   const dataSourceRef = useRef(dataSource);
   dataSourceRef.current = dataSource;
   useEffect(() => () => { live.current = false; }, []);
+  useEffect(() => {
+    const pending = pendingRename.current;
+    if (pending && histories.some(h => h.path === pending.newPath)) {
+      pendingRename.current = null;
+      pending.after();
+    }
+  }, [histories]);
 
   const currentContents = useMemo(() => projectContents(dataSource), [dataSource]);
   const missing = useMemo(() => histories.reduce((p, h) => (
@@ -120,6 +135,46 @@ export default React.memo(({
     },
   });
 
+  const renameProjectRow = (row) => {
+    const { path } = row.node;
+    const fileOf = name => dirSplicing(dirname(path), `${name}.${projectSuffix}.json`);
+    askProjectName(row.name, fileOf, (name) => {
+      const run = () => readJsonPromise(path).then((data) => {
+        const oldData = { ...data, path: dirname(path) };
+        const newPath = fileOf(name);
+        const pending = {
+          newPath,
+          after: () => {
+            changeGroups(renameMembership(groupStateRef.current, path, newPath));
+            if (row.current) {
+              reopenProject({ path: newPath, close, open });
+              return;
+            }
+            const stale = nodeId({ kind: 'project', path });
+            setLoaded(p => { const { [path]: gone, ...rest } = p; return rest; });
+            setExpanded(p => { const { [stale]: gone, ...rest } = p; return rest; });
+          },
+        };
+        pendingRename.current = pending;
+        // a refused rename leaves the recent list as it is, so the wait must not outlive it
+        setTimeout(() => { if (pendingRename.current === pending) pendingRename.current = null; }, 20000);
+        onRename({ ...oldData, name }, oldData, { ...row.history, path });
+      }).catch(() => Message.error({ title: t('loadFail') }));
+      if (row.current) {
+        afterUnsavedChoice({
+          dataSource: dataSourceRef.current,
+          saveProject,
+          titleId: 'renameProjectTitle',
+          textId: 'renameUnsaved',
+          saveId: 'saveAndRename',
+          withoutId: 'renameWithout',
+        }, run);
+      } else {
+        run();
+      }
+    });
+  };
+
   const contentsOf = path => (path === projectInfo ? currentContents : (loaded[path] || {}).contents);
   const copyTo = (path, scope) => {
     const contents = contentsOf(path);
@@ -143,6 +198,7 @@ export default React.memo(({
         const entries = [];
         if (!row.missing) entries.push(menuItem('open', 'fa-external-link'));
         if (!row.current && !row.missing && !isPdmFile(node.path)) entries.push(menuItem('compare', 'fa-exchange'));
+        if (onRename && !row.missing && !isPdmFile(node.path)) entries.push(menuItem('renameProject', 'fa-pencil'));
         entries.push(menuItem('moveTo', 'fa-folder-o'));
         if (!row.missing) entries.push(menuItem('showInFolder', 'fa-folder-open-o'));
         if (!row.current && onCopy && !row.missing) entries.push(...copyEntry);
@@ -199,6 +255,7 @@ export default React.memo(({
         break;
       case 'switchHere': doSwitch(node.path); break;
       case 'compare': openCompare(node.path); break;
+      case 'renameProject': renameProjectRow(row); break;
       case 'moveTo':
         askGroup(groupState.groups, groupState.membership[node.path] || '',
           groupId => changeGroups(moveProject(groupState, node.path, groupId)));
@@ -211,6 +268,37 @@ export default React.memo(({
       case 'copyTo': copyTo(node.path, copyScope(node)); break;
       default: break;
     }
+  };
+
+  const onRowDragStart = (e, row) => {
+    if (row.node.kind !== 'project') {
+      e.preventDefault();
+      return;
+    }
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', row.node.path);
+    setDrag({ path: row.node.path, over: null });
+  };
+  const onRowDragEnd = () => setDrag({ path: '', over: null });
+  const onRowDragOver = (e, row) => {
+    if (!drag.path) return;
+    const { allowed, groupId } = resolveDrop(groupState, drag.path, row.node);
+    e.dataTransfer.dropEffect = allowed ? 'move' : 'none';
+    if (allowed) e.preventDefault();
+    const over = allowed ? groupId : null;
+    if (over !== drag.over) setDrag({ path: drag.path, over });
+  };
+  const onRowDrop = (e, row) => {
+    if (!drag.path) return;
+    const { allowed, groupId } = resolveDrop(groupState, drag.path, row.node);
+    e.preventDefault();
+    if (allowed) changeGroups(moveProject(groupState, drag.path, groupId));
+    setDrag({ path: '', over: null });
+  };
+  const isDropTarget = (node) => {
+    if (drag.over === null) return false;
+    if (node.kind === 'group') return node.id === drag.over;
+    return node.kind === 'ungrouped' && drag.over === '';
   };
 
   const onRowClick = (e, row) => {
@@ -254,12 +342,21 @@ export default React.memo(({
     <div
       className={`${currentPrefix}-project-explorer-tree`}
       onContextMenu={e => showMenu(e, [menuItem('newGroup', 'fa-plus')], null)}
+      onDragLeave={(e) => {
+        if (drag.over !== null && !e.currentTarget.contains(e.relatedTarget)) setDrag({ path: drag.path, over: null });
+      }}
     >
       {rows.map(row => <TreeRow
         key={row.id}
         currentPrefix={currentPrefix}
         row={row}
         selected={row.node.kind === 'item' && isSelected(selection, row.node.path, row.node.category, row.node.id)}
+        dragging={row.node.kind === 'project' && row.node.path === drag.path}
+        dropTarget={isDropTarget(row.node)}
+        onDragStart={onRowDragStart}
+        onDragEnd={onRowDragEnd}
+        onDragOver={onRowDragOver}
+        onDrop={onRowDrop}
         onToggle={toggle}
         onClick={onRowClick}
         onDoubleClick={onRowDoubleClick}

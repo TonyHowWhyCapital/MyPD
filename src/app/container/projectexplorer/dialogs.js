@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
 import { Button, FormatMessage, Input, Message, Select, openModal } from 'components';
-import { validateGroupName } from '../../../lib/project_explorer';
+import { validateGroupName, validateProjectName } from '../../../lib/project_explorer';
+import { fileExists } from '../../../lib/middle';
 
 const t = (id, data) => FormatMessage.string({ id: `projectExplorer.${id}`, data });
 
-const GroupNameForm = ({ initial, onChange, onEnter }) => {
+const NameForm = ({ label, initial, onChange, onEnter }) => {
   const [value, setValue] = useState(initial);
   return <div>
-    <div style={{ marginBottom: 6 }}>{t('groupName')}</div>
+    <div style={{ marginBottom: 6 }}>{label}</div>
     <Input
       style={{ width: '100%' }}
       value={value}
@@ -30,7 +31,7 @@ export const askGroupName = (state, id, initial, title, done) => {
     modal && modal.close();
     done(name.trim());
   };
-  modal = openModal(<GroupNameForm initial={initial} onChange={(v) => { name = v; }} onEnter={ok} />, {
+  modal = openModal(<NameForm label={t('groupName')} initial={initial} onChange={(v) => { name = v; }} onEnter={ok} />, {
     title,
     small: true,
     buttons: [
@@ -67,6 +68,38 @@ export const askGroup = (groups, current, done) => {
   };
   modal = openModal(<Form />, {
     title: t('moveTitle'),
+    small: true,
+    buttons: [
+      <Button type='primary' key='ok' onClick={ok}><FormatMessage id='button.ok' /></Button>,
+      <Button key='cancel' onClick={() => modal && modal.close()}><FormatMessage id='button.cancel' /></Button>,
+    ],
+  });
+};
+
+// `fileOf(name)` is the project file the name would give. Calls `done(name)` with a name that is a
+// valid file name and does not hit another file; the unchanged name just closes the dialog.
+export const askProjectName = (initial, fileOf, done) => {
+  let modal;
+  let name = initial;
+  const ok = () => {
+    const problem = validateProjectName(name);
+    if (problem) {
+      Message.error({ title: t(problem === 'empty' ? 'projectNameEmpty' : 'projectNameInvalid') });
+      return;
+    }
+    if (name === initial) {
+      modal && modal.close();
+      return;
+    }
+    if (fileExists(fileOf(name))) {
+      Message.error({ title: t('projectFileExists') });
+      return;
+    }
+    modal && modal.close();
+    done(name);
+  };
+  modal = openModal(<NameForm label={t('projectName')} initial={initial} onChange={(v) => { name = v; }} onEnter={ok} />, {
+    title: t('renameProjectTitle'),
     small: true,
     buttons: [
       <Button type='primary' key='ok' onClick={ok}><FormatMessage id='button.ok' /></Button>,

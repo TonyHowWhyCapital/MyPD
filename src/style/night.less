@@ -215,6 +215,10 @@ body[theme='themeNigh'] {
     color: @n-accent !important;
     background-color: @n-selected !important;
   }
+  :where(.@{prefix}-project-explorer-row-drop-target),
+  :where(.@{prefix}-project-explorer-row-drop-target *) {
+    background-color: @n-selected !important;
+  }
   :where(.@{prefix}-project-explorer-row-note),
   :where(.@{prefix}-project-explorer-row-note:hover) {
     color: @n-dim !important;

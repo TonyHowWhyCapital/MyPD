@@ -72,6 +72,50 @@ export const moveProject = (state, path, groupId) => {
   return { ...state, membership: { ...state.membership, [path]: groupId } };
 };
 
+// Moves the membership of a project to its new file path, as after a rename
+export const renameMembership = (state, oldPath, newPath) => {
+  if (oldPath === newPath || !state.membership[oldPath]) return state;
+  const { [oldPath]: groupId, ...rest } = state.membership;
+  return { ...state, membership: { ...rest, [newPath]: groupId } };
+};
+
+// The group a project path belongs to, '' for ungrouped
+export const groupOfPath = (state, path) => {
+  const id = state.membership[path];
+  return state.groups.some(g => g.id === id) ? id : '';
+};
+
+// What dropping a dragged project on the row of `node` does. `node` is a typed key of the
+// explorer rows; rows that belong to a project count as that project's group.
+// -> { allowed, groupId }; `allowed` is false for a target without a group, or the group the
+// project is already in.
+export const resolveDrop = (state, dragPath, node) => {
+  const none = { allowed: false, groupId: '' };
+  if (!node || !dragPath) return none;
+  let groupId;
+  if (node.kind === 'group') {
+    if (!state.groups.some(g => g.id === node.id)) return none;
+    groupId = node.id;
+  } else if (node.kind === 'ungrouped') {
+    groupId = '';
+  } else if (node.path) {
+    groupId = groupOfPath(state, node.path);
+  } else {
+    return none;
+  }
+  return { allowed: groupId !== groupOfPath(state, dragPath), groupId };
+};
+
+// A project file is named `<name>.pdma.json`, so the name has to be a valid file name.
+// -> '' | 'empty' | 'invalid'
+export const validateProjectName = (name) => {
+  const value = name || '';
+  if (!value.trim()) return 'empty';
+  // eslint-disable-next-line no-control-regex
+  if (/[\\/:*?"<>|\u0000-\u001f]/.test(value) || value !== value.trim() || /^\.|\.$/.test(value)) return 'invalid';
+  return '';
+};
+
 // Groups in stored order, projects in recent-list order. The ungrouped node is left out when it is
 // empty, unless there are no groups at all.
 export const explorerTree = (histories, state) => {

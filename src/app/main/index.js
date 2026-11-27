@@ -2413,6 +2413,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
                 openItem={openExplorerItem}
                 openCover={openHome}
                 onCopy={mode === READING ? undefined : copyFromProject}
+                onRename={mode === READING ? undefined : restProps.rename}
                 openCompare={filePath => openExtTool('modelCompare', {
                   initialSides: {A: {kind: 'current'}, B: {kind: 'file', filePath}},
                   // the current project is the side that can take the merge

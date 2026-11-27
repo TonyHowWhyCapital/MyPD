@@ -47,3 +47,39 @@ export const joinRemark = (defName, comment, separator = DEFAULT_SEPARATOR) => {
   // of several separators the first one is written
   return blank(defName) ? comment : `${defName}${Array.from(separator || DEFAULT_SEPARATOR)[0]}${comment}`;
 };
+
+// One row per checkbox in the settings page. A preset may cover several characters.
+export const SEPARATOR_PRESETS = [
+  { key: 'semicolon', chars: ';' },
+  { key: 'comma', chars: ',' },
+  { key: 'bar', chars: '|' },
+  { key: 'colon', chars: ':' },
+  // half-width and full-width space
+  { key: 'space', chars: ' \u3000' },
+];
+
+const isBlankChar = c => /\s/.test(c);
+
+// A preset is checked when the string holds any of its characters. Custom keeps the other
+// non-whitespace characters. join is the first character, the one a DDL writes.
+export const parseSeparator = (separator) => {
+  const chars = Array.from(separator || DEFAULT_SEPARATOR);
+  const covered = SEPARATOR_PRESETS.reduce((all, p) => all.concat(Array.from(p.chars)), []);
+  return {
+    presets: SEPARATOR_PRESETS.filter(p => Array.from(p.chars).some(c => chars.includes(c))).map(p => p.key),
+    custom: Array.from(new Set(chars.filter(c => !covered.includes(c) && !isBlankChar(c)))).join(''),
+    join: chars[0],
+  };
+};
+
+export const buildSeparator = ({ presets = [], custom = '', join } = {}) => {
+  const fromPresets = SEPARATOR_PRESETS.filter(p => presets.includes(p.key))
+    .reduce((all, p) => all.concat(Array.from(p.chars)), []);
+  const extra = Array.from(custom || '').filter(c => !isBlankChar(c));
+  const chars = Array.from(new Set(fromPresets.concat(extra)));
+  if (chars.length === 0) {
+    return DEFAULT_SEPARATOR;
+  }
+  const first = chars.includes(join) ? join : chars[0];
+  return [first].concat(chars.filter(c => c !== first)).join('');
+};

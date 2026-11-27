@@ -128,6 +128,28 @@
   }
 }
 
+.@{prefix}-setting-remark-split {
+  &-separators {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 16px;
+  }
+  &-other {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    input {
+      width: 80px;
+    }
+  }
+  &-tip {
+    margin-top: 4px;
+    color: @third-font-color;
+  }
+}
+
 .@{prefix}-setting-system-dbconnect {
   padding: 5px;
   height: 60vh;

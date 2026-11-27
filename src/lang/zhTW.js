@@ -901,7 +901,17 @@ export default {
     "remarkSplitLabel": "拆解備註欄",
     "remarkSplitTip": "從資料庫逆向時，將備註依分隔符號拆成名稱與說明",
     "remarkSeparatorLabel": "備註分隔符號",
-    "remarkSeparatorTip": "可填多個字元，每個字元都是分隔符號，例如 ,| 與空白；產生DDL合併備註時使用第一個",
+    "remarkSeparatorOther": "其他字元",
+    "remarkSeparatorOtherPlaceholder": "如 ；，",
+    "remarkSeparatorPreset": {
+      "semicolon": "分號 ;",
+      "comma": "逗號 ,",
+      "bar": "直線 |",
+      "colon": "冒號 :",
+      "space": "空白（半形、全形）"
+    },
+    "remarkJoinLabel": "合併備註時使用",
+    "remarkJoinTip": "產生DDL時，用這個符號把顯示名稱與說明合併成備註",
     "DocTemplatePlaceholder": "預設為系統自帶的範本，如需修改，請先下載文件範本，再指定範本檔案",
     "DocTemplateSaveAs": "下載文件範本",
     "PreviewModal": "資料模型",

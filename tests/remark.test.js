@@ -1,4 +1,6 @@
-const { remarkSetting, splitRemark, namedByRemark, joinRemark } = require('../src/lib/remark');
+const {
+  remarkSetting, splitRemark, namedByRemark, joinRemark, parseSeparator, buildSeparator,
+} = require('../src/lib/remark');
 const { _getTemplateString } = require('../src/lib/utils');
 
 const project = (sql) => ({ profile: { sql } });
@@ -87,5 +89,56 @@ describe('name and comment to database remark', () => {
     expect(ddl('|')).toContain("'MS_Description', '案件|案件主檔'");
     expect(ddl('|')).toContain("'MS_Description', '案件編號|為主要鍵值,前兩碼為年月'");
     expect(ddl(undefined)).toContain("'MS_Description', '案件編號;為主要鍵值,前兩碼為年月'");
+  });
+});
+
+describe('separator setting as checkboxes', () => {
+  const sorted = (s) => Array.from(s).sort().join('');
+
+  test('parses a string into checked presets, custom characters and the join character', () => {
+    expect(parseSeparator(';')).toEqual({ presets: ['semicolon'], custom: '', join: ';' });
+    expect(parseSeparator(',| ')).toEqual({ presets: ['comma', 'bar', 'space'], custom: '', join: ',' });
+    expect(parseSeparator('；,')).toEqual({ presets: ['comma'], custom: '；', join: '；' });
+    expect(parseSeparator('\u3000').presets).toEqual(['space']);
+  });
+
+  test('empty or missing setting is the default semicolon', () => {
+    expect(parseSeparator(undefined)).toEqual({ presets: ['semicolon'], custom: '', join: ';' });
+    expect(parseSeparator('')).toEqual({ presets: ['semicolon'], custom: '', join: ';' });
+  });
+
+  test('builds presets in table order, then custom, with the join character first', () => {
+    expect(buildSeparator({ presets: ['bar', 'semicolon'], custom: '；', join: ';' })).toBe(';|；');
+    expect(buildSeparator({ presets: ['bar', 'semicolon'], custom: '；', join: '；' })).toBe('；;|');
+    expect(buildSeparator({ presets: ['space'], custom: '', join: ' ' })).toBe(' \u3000');
+  });
+
+  test('nothing chosen gives the default', () => {
+    expect(buildSeparator({ presets: [], custom: '', join: ',' })).toBe(';');
+    expect(buildSeparator({ presets: [], custom: ' \t', join: ' ' })).toBe(';');
+  });
+
+  test('a join character that is not chosen falls to the first one', () => {
+    expect(buildSeparator({ presets: ['comma', 'bar'], custom: '', join: ';' })).toBe(',|');
+  });
+
+  test('whitespace and characters a checked preset covers are dropped from custom', () => {
+    expect(buildSeparator({ presets: ['comma'], custom: ' ；\t,；', join: ',' })).toBe(',；');
+  });
+
+  test('round trip keeps the first character and the set of characters (space covers both widths)', () => {
+    ['|', ',| \u3000', '；,', ' \u3000', '\u3000 ;', ':；，|'].forEach((s) => {
+      const back = buildSeparator(parseSeparator(s));
+      expect(Array.from(back)[0]).toBe(Array.from(s)[0]);
+      expect(sorted(back)).toBe(sorted(s));
+    });
+  });
+
+  test('a setting built from only the space preset splits on both spaces and joins with a half-width one', () => {
+    const separator = buildSeparator({ presets: ['space'], custom: '', join: ' ' });
+    const setting = { split: true, separator };
+    expect(splitRemark('案件編號 說明', setting)).toEqual({ defName: '案件編號', comment: '說明' });
+    expect(splitRemark('案件編號\u3000說明', setting)).toEqual({ defName: '案件編號', comment: '說明' });
+    expect(joinRemark('案件編號', '說明', separator)).toBe('案件編號 說明');
   });
 });

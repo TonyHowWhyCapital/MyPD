@@ -80,6 +80,7 @@ const glossaryRows = (ds, ctx) => {
     examples: str(t.examples),
     status: labelOf(`glossary.status.${t.status || 'draft'}`, ctx.lang),
     source: str(t.source),
+    scope: labelOf(`glossary.scope.${t.shared ? 'shared' : 'project'}`, ctx.lang),
     usageCount: str((usage.get(t.id) || []).length),
   }));
 };
@@ -157,8 +158,8 @@ const tableTypes = {
       refEntities: (v.refEntities || []).map(id => findName(ds, id)).join(', '),
     }))),
   dictList: flat(['dictDefKey', 'dictDefName', 'itemKey', 'itemName', 'itemIntro'], ['dictDefKey', 'dictDefName', 'itemKey', 'itemName', 'itemIntro'], dictRows),
-  glossaryList: flat(['defName', 'english', 'synonyms', 'definition', 'examples', 'status', 'source', 'usageCount'],
-    ['defName', 'english', 'synonyms', 'definition', 'examples', 'status', 'source', 'usageCount'], glossaryRows),
+  glossaryList: flat(['defName', 'english', 'synonyms', 'definition', 'examples', 'status', 'source', 'scope', 'usageCount'],
+    ['defName', 'english', 'synonyms', 'definition', 'examples', 'status', 'source', 'scope', 'usageCount'], glossaryRows),
   domainList: flat(['defKey', 'defName', 'baseType', 'len', 'scale'], ['defKey', 'defName', 'baseType', 'len', 'scale'],
     ds => (ds.domains || []).map(d => ({
       defKey: str(d.defKey), defName: str(d.defName), len: str(d.len), scale: str(d.scale),

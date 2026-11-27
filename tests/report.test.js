@@ -61,9 +61,9 @@ describe('section registry', () => {
   test('glossaryList has a row per term with the status in words and the columns using it', () => {
     const doc = buildReport({ defName: 't', kind: 'list', sections: [sectionOf('glossaryList')] }, [ds], { lang: 'zhTW' });
     const [table] = tables(doc);
-    expect(table.headers).toEqual(['名稱', '英文／縮寫', '同義詞', '定義', '範例', '狀態', '來源／負責人', '使用欄位數']);
+    expect(table.headers).toEqual(['名稱', '英文／縮寫', '同義詞', '定義', '範例', '狀態', '來源／負責人', '範圍', '使用欄位數']);
     expect(table.rows).toHaveLength(2);
-    expect(table.rows[0]).toEqual(['專用詞ZZ', 'Rich, R', '', '業務定義', '例', '已核定', '財務部', '1']);
+    expect(table.rows[0]).toEqual(['專用詞ZZ', 'Rich, R', '', '業務定義', '例', '已核定', '財務部', '專案專用', '1']);
     expect(table.rows[1][5]).toBe('停用');
     const en = buildReport({ defName: 't', kind: 'list', sections: [sectionOf('glossaryList')] }, [ds], { lang: 'en' });
     expect(tables(en)[0].rows[0][5]).toBe('Approved');

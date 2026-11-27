@@ -59,6 +59,7 @@ export default React.memo(({prefix, open, create, rename, updateHistory, openTem
       isChildWindow={childPath}
       mode={restProps?.mode}
       openTemplate={_openTemplate}
+      updateHistory={updateHistory}
       prefix={currentPrefix}
       open={open}
     />}

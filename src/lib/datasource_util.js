@@ -2194,6 +2194,8 @@ export const reduceProject = (emptyProject, type) => {
     };
   });
   const db = (dataTypeSupports || []).filter(d => d[type] === emptyProject.profile?.default?.db)[0]?.id || ''
+  const baseTypeOf = f => (mappings || []).find(m => m.old === f.baseType)?.id
+    || getFieldBaseType(f, domains, mappings, db);
   return {
     ...emptyProject,
     profile: {
@@ -2216,12 +2218,13 @@ export const reduceProject = (emptyProject, type) => {
         ..._.omit(d, ['old', 'nameTemplate']),
         type: d.type || 'P',
         sysProps: {
-          nameTemplate: d.nameTemplate
+          ...d.sysProps,
+          nameTemplate: d.nameTemplate === undefined ? d.sysProps?.nameTemplate : d.nameTemplate,
         },
         fields: (d.fields || []).map(f => {
           return {
             ..._.omit(f, 'old'),
-            baseType: getFieldBaseType(f, domains, mappings, db)
+            baseType: baseTypeOf(f)
           }
         })
       };
@@ -2230,12 +2233,13 @@ export const reduceProject = (emptyProject, type) => {
       return {
         ..._.omit(v, ['old', 'nameTemplate']),
         sysProps: {
-          nameTemplate: v.nameTemplate
+          ...v.sysProps,
+          nameTemplate: v.nameTemplate === undefined ? v.sysProps?.nameTemplate : v.nameTemplate,
         },
         fields: (v.fields || []).map(f => {
           return {
             ..._.omit(f, 'old'),
-            baseType: getFieldBaseType(f, domains, mappings, db)
+            baseType: baseTypeOf(f)
           }
         })
       };

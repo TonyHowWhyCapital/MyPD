@@ -38,7 +38,7 @@ const TABLE_ATTRS = ['defKey', 'defName', 'comment'];
 // 字段比较中由其他属性派生、或不是使用者可见设定的属性
 const HIDDEN_FIELD_ATTRS = ['id', 'dbType', 'originDefKey', 'originType', 'index',
   'beforeFieldKey', 'afterFieldKey', 'baseType', 'baseTypeData', 'domainData',
-  'refDictData', 'uiHintData', 'extProps', 'notes', 'testData',
+  'refDictData', 'uiHintData', 'extProps', 'notes', 'testData', 'glossaryRefs', 'glossaryIgnore',
   // 外键引用以 id 保存，被引用的表删除后无法转成代码，只会显示成 id
   'refEntity', 'refEntityField'];
 

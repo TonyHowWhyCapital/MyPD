@@ -195,3 +195,26 @@ test('adding and deleting terms keeps the rest of the project', () => {
   expect(next.glossary[0].related).toEqual([]);
   expect(next.entities).toEqual(src.entities);
 });
+
+describe('the term links of a column are no change of the table', () => {
+  /* eslint-disable global-require */
+  jest.mock('../src/lib/dbobject_util', () => ({ getDbObjectDDL: () => '' }), { virtual: true });
+  const demo = require('../src/lib/template/教学管理系统.pdma.json');
+  const { packageChanges } = require('../src/lib/datasource_version_util');
+  /* eslint-enable global-require */
+  const linked = (refs, ignore) => {
+    const next = JSON.parse(JSON.stringify(demo));
+    Object.assign(next.entities[0].fields[1], { glossaryRefs: refs, glossaryIgnore: ignore });
+    return next;
+  };
+
+  test('linking, excluding and unlinking terms gives no version change, a rename does', () => {
+    const before = linked(undefined, undefined);
+    const after = linked(['t1', 't2'], ['t3']);
+    expect(packageChanges(after, before)).toEqual([]);
+    expect(packageChanges(before, after)).toEqual([]);
+    const renamed = linked(['t1'], []);
+    renamed.entities[0].fields[1].defName = 'renamed';
+    expect(packageChanges(renamed, before)).not.toEqual([]);
+  });
+});

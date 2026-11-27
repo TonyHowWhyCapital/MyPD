@@ -1620,6 +1620,7 @@ export default {
       "unknownStatus": "第 {row} 行的狀態「{name}」無法辨識，已設為草稿",
       "emptyName": "名稱為空",
       "duplicate": "檔案內已有同名詞彙",
+      "unchanged": "沒有變更",
       "close": "關閉",
       "templateName": "業務詞彙表範本",
       "saved": "已下載範本"

@@ -1,13 +1,17 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 
 import {
-  Input, Text, Select, MultipleSelect, Button, Icon, Modal, FormatMessage,
+  Input, Text, Select, MultipleSelect, Button, Icon, Modal, FormatMessage, Upload, Download,
+  Message,
 } from 'components';
 import { getPrefix } from '../../../lib/prefixUtil';
 import {
   emptyTerm, TERM_STATUS, aliasesOf, buildMatcher, termUsage, termsOf, validateTermName,
   uniqueTermName, addTerm, deleteTerms,
 } from '../../../lib/glossary';
+import { readTable } from '../../../lib/xlsx_read';
+import { importTerms, templateMatrix } from '../../../lib/glossary_import';
+import { toXlsx } from '../../../lib/grid_export';
 import './style/index.less';
 
 const noTerms = [];
@@ -164,7 +168,6 @@ const TermForm = ({
 
 export default React.memo(({
   prefix, dataSource, getDataSource, updateDataSource, param, hasRender, hasDestory, openField,
-  extraButtons,
 }) => {
   const currentPrefix = getPrefix(prefix);
   const glossary = dataSource?.glossary;
@@ -218,6 +221,67 @@ export default React.memo(({
       },
     });
   };
+  const noteText = ({ code, row, name }) => {
+    if (code === 'emptyName' || code === 'duplicate' || code === 'unchanged') {
+      return FormatMessage.string({
+        id: 'glossary.import.skipped',
+        data: { row, reason: FormatMessage.string({ id: `glossary.import.${code}` }) },
+      });
+    }
+    return FormatMessage.string({ id: `glossary.import.${code}`, data: { row, name } });
+  };
+  const showSummary = (result) => {
+    const modal = Modal.info({
+      title: FormatMessage.string({ id: 'glossary.import.title' }),
+      bodyStyle: { width: 520 },
+      message: <div style={{ maxHeight: 320, overflow: 'auto' }}>
+        <div>
+          <b>{FormatMessage.string({ id: 'glossary.import.summary', data: result })}</b>
+        </div>
+        {result.notes.map((n, i) => <div key={i}>{noteText(n)}</div>)}
+      </div>,
+      buttons: [
+        <Button type='primary' key='close' onClick={() => modal.close()}>
+          <FormatMessage id='glossary.import.close'/>
+        </Button>,
+      ],
+    });
+  };
+  const failure = message => Modal.error({
+    title: FormatMessage.string({ id: 'glossary.import.title' }),
+    message,
+  });
+  const importFile = () => {
+    Upload('.xlsx,.csv', (file) => {
+      const reader = new FileReader();
+      reader.onerror = () => failure(FormatMessage.string({
+        id: 'glossary.import.failed', data: { message: file.name },
+      }));
+      reader.onload = (event) => {
+        let result;
+        try {
+          result = importTerms(readTable(new Uint8Array(event.target.result), file.name), latest());
+        } catch (err) {
+          failure(FormatMessage.string({ id: 'glossary.import.failed', data: { message: err.message } }));
+          return;
+        }
+        if (result.error) {
+          failure(FormatMessage.string({ id: 'glossary.import.noHeader' }));
+          return;
+        }
+        updateDataSource({ ...latest(), glossary: result.glossary });
+        showSummary(result);
+      };
+      reader.readAsArrayBuffer(file);
+    }, () => true, false);
+  };
+  const downloadTemplate = () => {
+    const name = FormatMessage.string({ id: 'glossary.import.templateName' });
+    const matrix = templateMatrix(c => FormatMessage.string({ id: `glossary.field.${c}` }));
+    Download([toXlsx(matrix, name)],
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', `${name}.xlsx`);
+    Message.success({ title: FormatMessage.string({ id: 'glossary.import.saved' }) });
+  };
   const keyword = search.trim().toLowerCase();
   const matches = t => aliasesOf(t).some(a => a.toLowerCase().includes(keyword))
     || (t.definition || '').toLowerCase().includes(keyword);
@@ -236,7 +300,8 @@ export default React.memo(({
       <div className={`${currentPrefix}-glossary-buttons`}>
         <Button type='primary' onClick={add}><FormatMessage id='glossary.add'/></Button>
         <Button disable={!current} onClick={remove}><FormatMessage id='glossary.delete'/></Button>
-        {extraButtons}
+        <Button onClick={importFile}><FormatMessage id='glossary.importExcel'/></Button>
+        <Button onClick={downloadTemplate}><FormatMessage id='glossary.template'/></Button>
       </div>
       <div className={`${currentPrefix}-glossary-count`}>
         <FormatMessage id='glossary.count' data={{ count: terms.length }}/>

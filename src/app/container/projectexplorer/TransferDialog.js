@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Button, FormatMessage, Message, Radio, openModal } from 'components';
-import { planTransfer } from '../../../lib/project_transfer';
+import { Button, FormatMessage, Message, Modal, Radio, openModal } from 'components';
+import { planTransfer, applyTransfer } from '../../../lib/project_transfer';
 import { transferSummary, openEditConflicts } from '../../../lib/project_transfer_summary';
 import { getAllTabData } from '../../../lib/cache';
 import { getPrefix } from '../../../lib/prefixUtil';
@@ -112,9 +112,34 @@ const ConfirmButton = ({ gate, onClick }) => {
   return <Button type='primary' disable={!canCopy} onClick={onClick}>{t('copy')}</Button>;
 };
 
-// Asks before anything is copied. `onApply({ onExisting })` runs after the dialog closes.
+// Applies the copy to the current project. The timer lets the loading overlay paint first, the
+// copy itself is synchronous and can take a moment on a big project.
+const runTransfer = ({ target, source, selection, lang, onExisting, host }) => {
+  const { totals } = transferSummary(planTransfer(target, source, selection, { onExisting, lang }));
+  host.openLoading();
+  setTimeout(() => {
+    try {
+      const next = applyTransfer(target, source, selection, { onExisting, lang });
+      host.update(next);
+      host.closeLoading();
+      Message.success({
+        title: t('success', {
+          added: totals.added + totals.renamed,
+          replaced: onExisting === 'replace' ? totals.existing : 0,
+        }),
+        time: 5,
+      });
+    } catch (error) {
+      host.closeLoading();
+      Modal.error({ title: t('failed', { message: error.message }), message: error.message });
+    }
+  }, 50);
+};
+
+// Asks before anything is copied. `host = { openLoading, closeLoading, update }` is the workspace's
+// own; the project stays as it was when the copy throws.
 export const openTransfer = ({
-  prefix, target, source, sourceName, targetName, selection, lang, onApply,
+  prefix, target, source, sourceName, targetName, selection, lang, host,
 }) => {
   if (!source || planTransfer(target, source, selection, { lang }).empty) {
     Message.error({ title: t('nothing') });
@@ -127,6 +152,12 @@ export const openTransfer = ({
   };
   let modal;
   const close = () => modal && modal.close();
+  const confirm = () => {
+    close();
+    runTransfer({
+      target, source, selection, lang, host, onExisting: gate.current.onExisting,
+    });
+  };
   modal = openModal(<TransferBody
     prefix={prefix}
     target={target}
@@ -140,7 +171,7 @@ export const openTransfer = ({
   />, {
     title: t('title'),
     buttons: [
-      <ConfirmButton key='ok' gate={gate} onClick={() => { close(); onApply({ onExisting: gate.current.onExisting }); }} />,
+      <ConfirmButton key='ok' gate={gate} onClick={confirm} />,
       <Button key='cancel' onClick={close}><FormatMessage id='button.cancel' /></Button>,
     ],
   });

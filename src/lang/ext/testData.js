@@ -345,6 +345,7 @@ export default {
         TOOL_FAILED: '数据库工具无法执行',
         TOOL_ERROR: '数据库工具发生内部错误',
         BAD_PARAMS: '数据库工具收到不正确的参数',
+        TOO_MANY_ERRORS: '这个批次的错误太多，已经停止执行',
         BAD_NAME: '数据表或字段的名称无法使用',
         DRIVER_MISSING: '找不到数据库驱动程序，请检查连接设置',
         CONNECT_FAILED: '连不上数据库，请检查地址以及数据库是否已启动',

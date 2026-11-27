@@ -2661,6 +2661,7 @@ export default {
       "TOOL_FAILED": "資料庫工具無法執行",
       "TOOL_ERROR": "資料庫工具發生內部錯誤",
       "BAD_PARAMS": "資料庫工具收到不正確的參數",
+      "TOO_MANY_ERRORS": "這個批次的錯誤太多，已經停止執行",
       "BAD_NAME": "資料表或欄位的名稱無法使用",
       "DRIVER_MISSING": "找不到資料庫驅動程式，請檢查連線設定",
       "CONNECT_FAILED": "連不上資料庫，請檢查地址以及資料庫是否已啟動",

@@ -1,4 +1,6 @@
-import { syncGlossary, applyRemap, sharedFileTerm, reportCount } from '../src/lib/glossary_sync';
+import {
+  syncGlossary, applyRemap, sharedFileTerm, reportCount, reportSummary,
+} from '../src/lib/glossary_sync';
 import { touchTerm } from '../src/lib/glossary';
 
 const T1 = '2026-01-01T00:00:00.000Z';
@@ -347,5 +349,18 @@ describe('touchTerm', () => {
     expect(touchTerm(t, { ...t, definition: 'x' }, T2).updatedAt).toBe(T2);
     expect(touchTerm(t, { ...t, shared: false }, T2).updatedAt).toBe(T2);
     expect(touchTerm(t, { ...t, related: ['q'] }, T2).updatedAt).toBe(T2);
+  });
+});
+
+describe('reportSummary', () => {
+  const text = (id, data) => (id.endsWith('summary') ? `[${data.parts}]` : `${id.split('.').pop()} ${data.count}`);
+  const empty = {
+    pulled: [], updated: [], pushed: [], removed: [], demoted: [], adopted: [],
+  };
+
+  test('names each non-empty part and is empty when nothing happened', () => {
+    expect(reportSummary(empty, text)).toBe('');
+    const out = reportSummary({ ...empty, updated: ['a', 'b'], demoted: ['c'] }, text);
+    expect(out).toBe('[updated 2、demoted 1]');
   });
 });

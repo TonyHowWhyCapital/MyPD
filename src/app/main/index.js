@@ -101,6 +101,7 @@ import LogicEntity from '../container/logicentity';
 import {
   emptyTerm, termsOf, uniqueTermName, addTerm, deleteTerms,
 } from '../../lib/glossary';
+import { syncProject, notifySync } from '../../lib/glossary_session';
 
 const TabItem = Tab.TabItem;
 const GLOSSARY_TAB = 'glossary';
@@ -222,10 +223,16 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     }
     const newData = updateAllData(dataSourceRef.current);
     if (newData.result.status) {
-      restProps.save(newData.dataSource, FormatMessage.string({id: 'saveProject'}), isSaveAs, (err) => {
+      let toSave = newData.dataSource;
+      if (toSave.glossaryLink && !isPdmFile(projectInfoRef.current)) {
+        const glossarySync = syncProject(toSave, projectInfoRef.current);
+        toSave = glossarySync.dataSource;
+        notifySync(glossarySync, true);
+      }
+      restProps.save(toSave, FormatMessage.string({id: 'saveProject'}), isSaveAs, (err) => {
         if (!err) {
           if (!isSaveAs) {
-            restProps?.update(newData.dataSource);
+            restProps?.update(toSave);
           }
           Message.success({title: FormatMessage.string({id: 'saveSuccess'})});
           clearAllTabData();

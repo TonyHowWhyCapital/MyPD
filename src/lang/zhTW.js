@@ -1565,7 +1565,8 @@ export default {
       "source": "來源／負責人",
       "status": "狀態",
       "groups": "所屬主題領域",
-      "related": "相關詞彙"
+      "related": "相關詞彙",
+      "scope": "範圍"
     },
     "listHint": "多個以逗號、頓號、分號或換行分隔",
     "search": "搜尋名稱、英文、同義詞或定義",
@@ -1609,6 +1610,46 @@ export default {
       "manualLink": "手動連結",
       "empty": "尚無業務詞彙"
     },
+    "scope": {
+      "project": "專案專用",
+      "shared": "共用",
+      "hint": "請先連結共用詞彙檔，才能設為共用"
+    },
+    "filter": {
+      "all": "全部",
+      "shared": "共用",
+      "project": "專案專用"
+    },
+    "deleteSharedConfirm": "確定刪除所選的 {count} 個詞彙？欄位上對這些詞彙的連結會一併移除。所選詞彙含共用詞彙，它們也會從共用詞彙檔中移除，連結該檔的其他專案會保留它們，改為專案專用。",
+    "link": {
+      "none": "尚未連結共用詞彙檔",
+      "linkExisting": "連結現有檔案…",
+      "createNew": "建立新的共用詞彙檔…",
+      "linkLast": "連結上次使用的：{name}",
+      "linked": "共用詞彙檔：{name}",
+      "syncNow": "立即同步",
+      "unlink": "中斷連結",
+      "unlinkConfirm": "確定中斷與共用詞彙檔的連結？共用詞彙會留在此專案中，改為專案專用；共用詞彙檔不會被更改。",
+      "missing": "找不到共用詞彙檔 {path}，目前使用專案內的副本",
+      "invalid": "{path} 不是共用詞彙檔，不會同步",
+      "unreadable": "無法讀取共用詞彙檔 {path}，目前使用專案內的副本",
+      "relink": "重新連結",
+      "notGlossary": "所選檔案不是共用詞彙檔，未做任何更改",
+      "failed": "無法連結共用詞彙檔：{message}",
+      "upToDate": "共用詞彙已是最新",
+      "dialogName": "共用詞彙檔"
+    },
+    "sync": {
+      "summary": "共用詞彙：{parts}",
+      "updated": "更新 {count}",
+      "pulled": "新增 {count}",
+      "pushed": "寫入共用詞彙檔 {count}",
+      "removed": "從共用詞彙檔移除 {count}",
+      "demoted": "{count} 個改為專案專用",
+      "adopted": "{count} 個併入同名共用詞彙",
+      "failed": "同步失敗：{message}",
+      "saveFailed": "共用詞彙檔寫入失敗：{message}。專案已儲存，請稍後再同步"
+    },
     "import": {
       "title": "匯入業務詞彙",
       "pick": "選擇 Excel 或 CSV 檔案",
@@ -1619,6 +1660,8 @@ export default {
       "unknownGroup": "第 {row} 行的主題領域「{name}」不存在，已忽略",
       "unknownRelated": "第 {row} 行的相關詞彙「{name}」不存在，已忽略",
       "unknownStatus": "第 {row} 行的狀態「{name}」無法辨識，已設為草稿",
+      "unknownScope": "第 {row} 行的範圍「{name}」無法辨識，已忽略",
+      "needLink": "第 {row} 行要設為共用，但尚未連結共用詞彙檔，已改為專案專用",
       "emptyName": "名稱為空",
       "duplicate": "檔案內已有同名詞彙",
       "unchanged": "沒有變更",

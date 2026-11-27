@@ -221,3 +221,12 @@ export const applyRemap = (dataSource, remap) => {
   }
   return next;
 };
+
+const SUMMARY_PARTS = ['updated', 'pulled', 'pushed', 'removed', 'demoted', 'adopted'];
+
+// `text(id, data)` renders a message of the language pack
+export const reportSummary = (report, text) => {
+  const parts = SUMMARY_PARTS.filter(k => report[k].length)
+    .map(k => text(`glossary.sync.${k}`, { count: report[k].length }));
+  return parts.length ? text('glossary.sync.summary', { parts: parts.join('、') }) : '';
+};

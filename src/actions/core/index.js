@@ -22,6 +22,7 @@ import {localizeProject, getEmptyProject} from '../../lib/locale/project';
 import {setMemoryCache} from '../../lib/cache';
 import * as template from '../../lib/template';
 import {compareVersion} from '../../lib/update';
+import {syncProject, notifySync} from '../../lib/glossary_session';
 import {EDIT, READING} from '../../lib/variable';
 
 // 保存到项目文件中的是数据格式版本（迁移用），与产品版本号无关
@@ -259,6 +260,10 @@ export const readProject = (path, title, getState, type, isDemoProject, mode = E
         } else if (!isDemoProject && mode !== READING) {
           // built-in names, and for Traditional Chinese the texts of the model, follow the language
           const newData = localizeProject(transformationData(data), config.lang);
+          // the shared glossary is pulled once, here: the project then shows as modified
+          const glossarySync = newData.glossaryLink && !isPdmFile(path)
+            ? syncProject(newData, path) : null;
+          const openedData = glossarySync ? glossarySync.dataSource : newData;
           // 将打开的项目记录存储到用户信息中
           addHistory({
             describe: newData.describe || '',
@@ -268,8 +273,9 @@ export const readProject = (path, title, getState, type, isDemoProject, mode = E
           }, (err) => {
             if (!err) {
               setMemoryCache('data', newData);
-              dispatch(readProjectSuccess(newData, path, isDemoProject, mode));
+              dispatch(readProjectSuccess(openedData, path, isDemoProject, mode));
               dispatch(closeLoading(STATUS[1], null, '', type));
+              glossarySync && notifySync(glossarySync);
             } else {
               dispatch(readProjectFail(err));
               dispatch(closeLoading(STATUS[2], err));

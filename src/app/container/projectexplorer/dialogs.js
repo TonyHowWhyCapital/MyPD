@@ -43,22 +43,25 @@ export const askGroupName = (state, id, initial, title, done) => {
 // `current` is the id of the group the project is in, '' for none. Calls `done(groupId)`.
 export const askGroup = (groups, current, done) => {
   let modal;
-  let picked = current;
+  // Select reads its options from a flat list and treats '' as no choice
+  const NONE = '__ungrouped';
+  let picked = current || NONE;
   const ok = () => {
     modal && modal.close();
-    done(picked);
+    done(picked === NONE ? '' : picked);
   };
+  const options = [{ id: NONE, name: t('ungrouped') }].concat(groups);
   const Form = () => {
-    const [value, setValue] = useState(current);
+    const [value, setValue] = useState(picked);
     return <div>
       <div style={{ marginBottom: 6 }}>{t('moveLabel')}</div>
       <Select
+        allowClear={false}
         notAllowEmpty
         value={value}
-        onChange={(e) => { picked = e.target.value; setValue(e.target.value); }}
+        onChange={(e) => { picked = e.target.value || NONE; setValue(picked); }}
       >
-        <Select.Option value=''>{t('ungrouped')}</Select.Option>
-        {groups.map(g => <Select.Option key={g.id} value={g.id}>{g.name}</Select.Option>)}
+        {options.map(g => <Select.Option key={g.id} value={g.id}>{g.name}</Select.Option>)}
       </Select>
     </div>;
   };

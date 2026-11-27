@@ -5,6 +5,14 @@ import { validateNeedSave } from '../../../lib/datasource_util';
 
 const t = (id, data) => FormatMessage.string({ id: `projectExplorer.${id}`, data });
 
+// A switch remounts the workspace; the new one opens on the explorer it was started from.
+let stayInExplorer = false;
+export const takeStayInExplorer = () => {
+  const stay = stayInExplorer;
+  stayInExplorer = false;
+  return stay;
+};
+
 // Leaves the current project for the one in `path`. A project that is open is replaced by closing it
 // first, because the workspace keeps tabs, caches and version lists of the project it was mounted for.
 export const switchProject = ({ path, dataSource, saveProject, close, open }) => {
@@ -13,6 +21,7 @@ export const switchProject = ({ path, dataSource, saveProject, close, open }) =>
     return;
   }
   const go = () => {
+    stayInExplorer = true;
     close();
     open(FormatMessage.string({ id: 'readProject' }), path);
   };

@@ -107,6 +107,8 @@ const ConfirmButton = ({ gate, onClick }) => {
   const [canCopy, setCanCopy] = useState(gate.current.canCopy);
   useEffect(() => {
     gate.listener = setCanCopy;
+    // the body may have reported before this button was listening
+    setCanCopy(gate.current.canCopy);
     return () => { gate.listener = null; };
   }, []);
   return <Button type='primary' disable={!canCopy} onClick={onClick}>{t('copy')}</Button>;

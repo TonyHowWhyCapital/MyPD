@@ -76,11 +76,13 @@ export const moveProject = (state, path, groupId) => {
 // empty, unless there are no groups at all.
 export const explorerTree = (histories, state) => {
   const seen = new Set();
+  // by name, not by the recent order: that one changes with every project that is opened
   const list = (histories || []).filter((h) => {
     if (!h || !h.path || seen.has(h.path)) return false;
     seen.add(h.path);
     return true;
-  });
+  }).sort((x, y) => `${x.name || ''}`.localeCompare(`${y.name || ''}`, 'zh-Hant')
+    || x.path.localeCompare(y.path));
   const known = new Set(state.groups.map(g => g.id));
   const groupOf = h => (known.has(state.membership[h.path]) ? state.membership[h.path] : '');
   const nodes = state.groups.map(g => ({

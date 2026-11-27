@@ -45,6 +45,7 @@ import EntityTemplate from '../container/tools/entitytemplate';
 import History from '../container/tools/operationshistory';
 import CheckRule from '../container/checkrule';
 import ProjectExplorer from '../container/projectexplorer';
+import { takeStayInExplorer } from '../container/projectexplorer/switchProject';
 import { openTransfer } from '../container/projectexplorer/TransferDialog';
 import { categoryOf } from '../../lib/project_explorer';
 import { separator } from '../../../profile';
@@ -156,7 +157,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   const cavRefArray = useRef([]);
   const headerToolRef = useRef(null);
   //const [menus, setMenus] = useState([]);
-  const [menuType, setMenuType] = useState('1');
+  const [menuType, setMenuType] = useState(() => (takeStayInExplorer() ? '6' : '1'));
   const [ruleConfigOpen, openCheckRuleConfig] = useState(false);
   const [versionType, setVersionType] = useState('1');
   const currentVersionRef = useRef(null);
@@ -2607,6 +2608,8 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
                 onCopy={mode === READING ? undefined : copyFromProject}
                 openCompare={filePath => openExtTool('modelCompare', {
                   initialSides: {A: {kind: 'current'}, B: {kind: 'file', filePath}},
+                  // the current project is the side that can take the merge
+                  initialTargetSide: 'A',
                 })}
               />
             </div>

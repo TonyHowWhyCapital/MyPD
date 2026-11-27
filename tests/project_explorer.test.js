@@ -69,7 +69,14 @@ describe('group state', () => {
 describe('explorerTree', () => {
   const list = [h('/1'), h('/2'), h('/3'), h('/4')];
 
-  test('groups keep their order, projects keep the recent order', () => {
+  test('projects are listed by name, whatever the recent order is', () => {
+    const recent = [{ path: '/b', name: '乙' }, { path: '/c', name: 'Alpha' }, { path: '/a', name: '甲' }];
+    const names = explorerTree(recent, emptyGroupState())[0].projects.map(p => p.name);
+    expect(names).toEqual([...names].sort((x, y) => x.localeCompare(y, 'zh-Hant')));
+    expect(explorerTree([...recent].reverse(), emptyGroupState())[0].projects.map(p => p.name)).toEqual(names);
+  });
+
+  test('groups keep their order', () => {
     let s = withGroups();
     s = moveProject(s, '/3', 'a');
     s = moveProject(s, '/1', 'a');

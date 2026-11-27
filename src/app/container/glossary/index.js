@@ -7,8 +7,9 @@ import {
 import { getPrefix } from '../../../lib/prefixUtil';
 import {
   emptyTerm, TERM_STATUS, aliasesOf, buildMatcher, termUsage, termsOf, validateTermName,
-  uniqueTermName, addTerm, deleteTerms,
+  uniqueTermName, addTerm, deleteTerms, touchTerm,
 } from '../../../lib/glossary';
+import SharedBar from './SharedBar';
 import { readTable } from '../../../lib/xlsx_read';
 import { importTerms, templateMatrix } from '../../../lib/glossary_import';
 import { toXlsx } from '../../../lib/grid_export';
@@ -45,7 +46,7 @@ const Row = ({ label, hint, error, children, prefix }) => (
 );
 
 const TermForm = ({
-  term, terms, groups, usageRows, prefix, onChange, onSelect, openField,
+  term, terms, groups, usageRows, prefix, onChange, onSelect, openField, linked,
 }) => {
   const [draft, setDraft] = useState(term);
   useEffect(() => {
@@ -109,6 +110,24 @@ const TermForm = ({
         ))}
       </Select>
     </Row>
+    <Row
+      prefix={prefix}
+      label={FormatMessage.string({ id: 'glossary.field.scope' })}
+      hint={linked || term.shared ? '' : FormatMessage.string({ id: 'glossary.scope.hint' })}
+    >
+      <Select
+        notAllowEmpty
+        disable={!linked && !term.shared}
+        value={term.shared ? 'shared' : 'project'}
+        onChange={e => onChange({ shared: e.target.value === 'shared' })}
+      >
+        {['project', 'shared'].map(s => (
+          <Select.Option key={s} value={s}>
+            {FormatMessage.string({ id: `glossary.scope.${s}` })}
+          </Select.Option>
+        ))}
+      </Select>
+    </Row>
     <Row prefix={prefix} label={FormatMessage.string({ id: 'glossary.field.groups' })}>
       <MultipleSelect
         checkValue={(term.groups || []).filter(g => groups.some(v => v.id === g))}
@@ -168,12 +187,14 @@ const TermForm = ({
 
 export default React.memo(({
   prefix, dataSource, getDataSource, updateDataSource, param, hasRender, hasDestory, openField,
+  projectPath,
 }) => {
   const currentPrefix = getPrefix(prefix);
   const glossary = dataSource?.glossary;
   const terms = useMemo(() => glossary || noTerms, [glossary]);
   const [selectedId, setSelectedId] = useState(param?.defKey || '');
   const [search, setSearch] = useState('');
+  const [scopeFilter, setScopeFilter] = useState('all');
   const listRef = useRef(null);
   const matcher = useMemo(() => buildMatcher(terms), [terms]);
   const usage = useMemo(() => termUsage(dataSource, matcher),
@@ -198,7 +219,7 @@ export default React.memo(({
     const ds = latest();
     updateDataSource({
       ...ds,
-      glossary: termsOf(ds).map(t => (t.id === id ? { ...t, ...patch } : t)),
+      glossary: termsOf(ds).map(t => (t.id === id ? touchTerm(t, { ...t, ...patch }) : t)),
     });
   };
   const add = () => {
@@ -212,9 +233,13 @@ export default React.memo(({
     setSelectedId(term.id);
   };
   const remove = () => {
+    const sharedTerm = terms.find(t => t.id === selectedId)?.shared;
     Modal.confirm({
       title: FormatMessage.string({ id: 'deleteConfirmTitle' }),
-      message: FormatMessage.string({ id: 'glossary.deleteConfirm', data: { count: 1 } }),
+      message: FormatMessage.string({
+        id: sharedTerm ? 'glossary.deleteSharedConfirm' : 'glossary.deleteConfirm',
+        data: { count: 1 },
+      }),
       onOk: () => {
         updateDataSource(deleteTerms(latest(), [selectedId]));
         setSelectedId('');
@@ -285,71 +310,97 @@ export default React.memo(({
   const keyword = search.trim().toLowerCase();
   const matches = t => aliasesOf(t).some(a => a.toLowerCase().includes(keyword))
     || (t.definition || '').toLowerCase().includes(keyword);
-  const shown = keyword ? terms.filter(matches) : terms;
+  const inScope = t => scopeFilter === 'all' || !!t.shared === (scopeFilter === 'shared');
+  const shown = terms.filter(t => inScope(t) && (!keyword || matches(t)));
   const current = terms.find(t => t.id === selectedId);
   return <div className={`${currentPrefix}-glossary`}>
-    <div className={`${currentPrefix}-glossary-left`}>
-      <div className={`${currentPrefix}-glossary-search`}>
-        <Input
-          value={search}
-          placeholder={FormatMessage.string({ id: 'glossary.search' })}
-          onChange={e => setSearch(e.target.value)}
-          keepSpaces
-        />
-      </div>
-      <div className={`${currentPrefix}-glossary-buttons`}>
-        <Button type='primary' onClick={add}><FormatMessage id='glossary.add'/></Button>
-        <Button disable={!current} onClick={remove}><FormatMessage id='glossary.delete'/></Button>
-        <Button onClick={importFile}><FormatMessage id='glossary.importExcel'/></Button>
-        <Button onClick={downloadTemplate}><FormatMessage id='glossary.template'/></Button>
-      </div>
-      <div className={`${currentPrefix}-glossary-count`}>
-        <FormatMessage id='glossary.count' data={{ count: terms.length }}/>
-      </div>
-      <div className={`${currentPrefix}-glossary-list`} ref={listRef}>
-        {terms.length === 0 && <div className={`${currentPrefix}-glossary-empty`}>
-          <FormatMessage id='glossary.empty'/>
-        </div>}
-        {terms.length > 0 && shown.length === 0 && <div className={`${currentPrefix}-glossary-empty`}>
-          <FormatMessage id='glossary.noMatch'/>
-        </div>}
-        {shown.map(t => (
-          <div
-            key={t.id}
-            data-term={t.id}
-            className={`${currentPrefix}-glossary-item${t.id === selectedId ? ' selected' : ''}`}
-            onClick={() => setSelectedId(t.id)}
-          >
-            <div className={`${currentPrefix}-glossary-item-main`}>
-              <span className={`${currentPrefix}-glossary-item-name`}>{t.defName}</span>
-              <span className={`${currentPrefix}-glossary-status ${t.status || 'draft'}`}>
-                {FormatMessage.string({ id: `glossary.status.${t.status || 'draft'}` })}
-              </span>
+    <SharedBar
+      prefix={currentPrefix}
+      link={dataSource?.glossaryLink}
+      projectName={dataSource?.name}
+      projectPath={projectPath}
+      latest={latest}
+      updateDataSource={updateDataSource}
+    />
+    <div className={`${currentPrefix}-glossary-body`}>
+      <div className={`${currentPrefix}-glossary-left`}>
+        <div className={`${currentPrefix}-glossary-search`}>
+          <Input
+            value={search}
+            placeholder={FormatMessage.string({ id: 'glossary.search' })}
+            onChange={e => setSearch(e.target.value)}
+            keepSpaces
+          />
+        </div>
+        <div className={`${currentPrefix}-glossary-buttons`}>
+          <Button type='primary' onClick={add}><FormatMessage id='glossary.add'/></Button>
+          <Button disable={!current} onClick={remove}><FormatMessage id='glossary.delete'/></Button>
+          <Button onClick={importFile}><FormatMessage id='glossary.importExcel'/></Button>
+          <Button onClick={downloadTemplate}><FormatMessage id='glossary.template'/></Button>
+        </div>
+        <div className={`${currentPrefix}-glossary-filter`}>
+          {['all', 'shared', 'project'].map(f => (
+            <span
+              key={f}
+              className={scopeFilter === f ? 'active' : ''}
+              onClick={() => setScopeFilter(f)}
+            >
+              {FormatMessage.string({ id: `glossary.filter.${f}` })}
+            </span>
+          ))}
+        </div>
+        <div className={`${currentPrefix}-glossary-count`}>
+          <FormatMessage id='glossary.count' data={{ count: terms.length }}/>
+        </div>
+        <div className={`${currentPrefix}-glossary-list`} ref={listRef}>
+          {terms.length === 0 && <div className={`${currentPrefix}-glossary-empty`}>
+            <FormatMessage id='glossary.empty'/>
+          </div>}
+          {terms.length > 0 && shown.length === 0 && <div className={`${currentPrefix}-glossary-empty`}>
+            <FormatMessage id='glossary.noMatch'/>
+          </div>}
+          {shown.map(t => (
+            <div
+              key={t.id}
+              data-term={t.id}
+              className={`${currentPrefix}-glossary-item${t.id === selectedId ? ' selected' : ''}`}
+              onClick={() => setSelectedId(t.id)}
+            >
+              <div className={`${currentPrefix}-glossary-item-main`}>
+                <span className={`${currentPrefix}-glossary-item-name`}>{t.defName}</span>
+                {t.shared && <span className={`${currentPrefix}-glossary-shared`}>
+                  {FormatMessage.string({ id: 'glossary.scope.shared' })}
+                </span>}
+                <span className={`${currentPrefix}-glossary-status ${t.status || 'draft'}`}>
+                  {FormatMessage.string({ id: `glossary.status.${t.status || 'draft'}` })}
+                </span>
+              </div>
+              <div className={`${currentPrefix}-glossary-item-sub`}>
+                <span>{t.english}</span>
+                <span>
+                  <FormatMessage id='glossary.linked' data={{ count: (usage.get(t.id) || noTerms).length }}/>
+                </span>
+              </div>
             </div>
-            <div className={`${currentPrefix}-glossary-item-sub`}>
-              <span>{t.english}</span>
-              <span>
-                <FormatMessage id='glossary.linked' data={{ count: (usage.get(t.id) || noTerms).length }}/>
-              </span>
-            </div>
-          </div>
-        ))}
+          ))}
+        </div>
       </div>
-    </div>
-    <div className={`${currentPrefix}-glossary-right`}>
-      {current ? <TermForm
-        key={current.id}
-        prefix={currentPrefix}
-        term={current}
-        terms={terms}
-        groups={dataSource?.viewGroups || noTerms}
-        usageRows={usage.get(current.id) || noTerms}
-        onChange={patchTerm(current.id)}
-        onSelect={setSelectedId}
-        openField={openField}
-      /> : <div className={`${currentPrefix}-glossary-empty`}>
-        <FormatMessage id='glossary.selectOne'/>
-      </div>}
+      <div className={`${currentPrefix}-glossary-right`}>
+        {current ? <TermForm
+          key={current.id}
+          prefix={currentPrefix}
+          term={current}
+          terms={terms}
+          groups={dataSource?.viewGroups || noTerms}
+          usageRows={usage.get(current.id) || noTerms}
+          onChange={patchTerm(current.id)}
+          onSelect={setSelectedId}
+          openField={openField}
+          linked={!!dataSource?.glossaryLink}
+        /> : <div className={`${currentPrefix}-glossary-empty`}>
+          <FormatMessage id='glossary.selectOne'/>
+        </div>}
+      </div>
     </div>
   </div>;
 });

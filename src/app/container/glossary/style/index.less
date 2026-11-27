@@ -2,8 +2,63 @@
 
 .@{prefix}-glossary {
   display: flex;
+  flex-direction: column;
   height: 100%;
   background: #FFFFFF;
+  &-body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  &-linkbar {
+    flex: none;
+    padding: 8px;
+    border-bottom: 1px solid @primary-border-color;
+    &-main {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      > * {
+        margin-right: 8px;
+      }
+    }
+    &-name {
+      font-weight: bold;
+    }
+    &-notice {
+      display: flex;
+      align-items: center;
+      margin-top: 6px;
+      color: #B26A00;
+      > * {
+        margin-right: 8px;
+      }
+    }
+  }
+  &-filter {
+    display: flex;
+    margin-bottom: 4px;
+    font-size: 12px;
+    > span {
+      margin-right: 12px;
+      cursor: pointer;
+      opacity: 0.6;
+      &.active {
+        font-weight: bold;
+        opacity: 1;
+        border-bottom: 2px solid @primary-color;
+      }
+    }
+  }
+  &-shared {
+    flex: none;
+    margin-left: 6px;
+    padding: 0 6px;
+    border: 1px solid #4C8DF6;
+    border-radius: 8px;
+    font-size: 11px;
+    color: #4C8DF6;
+  }
   &-left {
     display: flex;
     flex-direction: column;

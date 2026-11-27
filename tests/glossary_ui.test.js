@@ -34,6 +34,13 @@ jest.mock('components', () => {
   };
 }, { virtual: true });
 jest.mock('../src/app/container/glossary/style/index.less', () => ({}));
+jest.mock('../src/lib/middle', () => ({
+  openFileOrDirPath: () => {},
+  saveFile: () => {},
+  getUiState: (key, fallback) => fallback,
+  setUiState: () => {},
+  fileExists: () => false,
+}));
 
 const term = (id, defName, extra = {}) => ({ ...emptyTerm(), id, defName, ...extra });
 const terms = [
@@ -98,5 +105,29 @@ describe('the glossary page', () => {
 
   test('says so when there are no terms', () => {
     expect(page(undefined, { entities: [] })).toContain('尚無詞彙');
+  });
+
+  test('offers to link a shared file when none is linked, and the scope hint', () => {
+    const html = page({ defKey: 'a' });
+    expect(html).toContain('尚未連結共用詞彙檔');
+    expect(html).toContain('連結現有檔案…');
+    expect(html).toContain('建立新的共用詞彙檔…');
+    expect(html).toContain('請先連結共用詞彙檔，才能設為共用');
+    expect(html).toContain('<option selected="" value="project">專案專用</option>');
+  });
+
+  test('marks shared terms and says so when the linked file is missing', () => {
+    const ds = {
+      ...dataSource,
+      glossary: [term('a', '交易所', { shared: true }), terms[1]],
+      glossaryLink: { path: '/nowhere/team.glossary.json', synced: ['a'] },
+    };
+    const html = page({ defKey: 'a' }, ds);
+    expect(html).not.toContain('MISSING');
+    expect(html).toContain('chiner-glossary-shared');
+    expect(html).toContain('找不到共用詞彙檔 /nowhere/team.glossary.json，目前使用專案內的副本');
+    expect(html).toContain('重新連結');
+    expect(html).toContain('<option selected="" value="shared">共用</option>');
+    expect(html).toContain('title="/nowhere/team.glossary.json"');
   });
 });

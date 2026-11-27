@@ -401,7 +401,11 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       const ids = selected.includes(m.dataKey) ? selected : [m.dataKey];
       Modal.confirm({
         title: FormatMessage.string({id: 'deleteConfirmTitle'}),
-        message: FormatMessage.string({id: 'glossary.deleteConfirm', data: {count: ids.length}}),
+        message: FormatMessage.string({
+          id: termsOf(dataSourceRef.current).some(t => ids.includes(t.id) && t.shared)
+              ? 'glossary.deleteSharedConfirm' : 'glossary.deleteConfirm',
+          data: {count: ids.length},
+        }),
         onOk: () => {
           restProps.update(deleteTerms(dataSourceRef.current, ids));
           Message.success({title: FormatMessage.string({id: 'deleteSuccess'})});
@@ -1949,6 +1953,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         getDataSource={getDataSource}
         dataSource={restProps?.dataSource}
         updateDataSource={restProps?.update}
+        projectPath={projectInfo}
         openField={openGlossaryField}
       />;
     } else if (type === 'dict') {

@@ -267,7 +267,7 @@ describe('dropping a project on a row', () => {
 
   test('the group the project is already in is not a target', () => {
     expect(drop('/p/in-a.json', { kind: 'group', id: 'a' }).allowed).toBe(false);
-    expect(drop('/p/in-a.json', { kind: 'project', path: '/p/other-in-a.json' }).allowed).toBe(false);
+    expect(drop('/p/in-a.json', { kind: 'item', path: '/p/in-a.json', category: 'entities', id: 'e1' }).allowed).toBe(false);
     expect(drop('/p/loose.json', { kind: 'ungrouped' }).allowed).toBe(false);
   });
 

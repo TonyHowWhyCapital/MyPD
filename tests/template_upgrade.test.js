@@ -1,12 +1,12 @@
 import crypto from 'crypto';
 import isEqual from 'lodash/isEqual';
-import { execFileSync } from 'child_process';
 import { upgradeTemplates } from '../src/lib/template_upgrade';
 import { localizeProject } from '../src/lib/locale/project';
 import { toTW } from '../src/lib/locale/zhtw';
 import builtinProject from '../src/lib/template/empty.json';
 import samples from '../src/lib/template/index';
 import builtinHashes from './fixtures/builtin_templates.json';
+import released from './fixtures/sqlserver_templates_1.2.5.json';
 
 const clone = value => JSON.parse(JSON.stringify(value));
 const supportOf = (ds, defKey) => ds.profile.dataTypeSupports
@@ -17,10 +17,10 @@ const builtin = defKey => templateOf(builtinProject, defKey);
 const SQL_SERVER = ['createTable', 'deleteIndex', 'update'];
 const pick = (template, names) => names.reduce((p, n) => ({ ...p, [n]: template[n] }), {});
 
-// the built-in project as the release before this one wrote it, with ids of its own
+// the built-in project as release 1.2.5 wrote it, with ids of its own
 const releasedProject = () => {
-  const ds = JSON.parse(execFileSync('git', ['show', '5d36a77:src/lib/template/empty.json'])
-    .toString());
+  const ds = clone(builtinProject);
+  Object.assign(templateOf(ds, 'SQLServer'), released);
   const ids = Object.fromEntries(ds.profile.dataTypeSupports.map(s => [s.id, `id-${s.defKey}`]));
   ds.profile.dataTypeSupports = ds.profile.dataTypeSupports
     .map(s => ({ ...s, id: ids[s.id], defKey: s.defKey.toUpperCase() }));

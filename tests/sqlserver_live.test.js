@@ -163,26 +163,32 @@ const description = (database, columnName) => rows(database, `SELECT CAST(value 
     expect(indexes(database)).toEqual([['IX_ORDER_NAME', '0', 'NAME']]);
   });
 
-  test('the script also works sent statement by statement, the way the app applies it', () => {
-    migrate((e) => {
-      e.fields[4].defaultValue = '1';
-      e.fields[4].type = 'bigint';
-      e.fields[3].defName = '最後看到的時間';
-      e.fields = e.fields.filter(f => f.defKey !== 'NAME' && f.defKey !== 'NOTE');
-      e.fields.push(field('FLAG', 'char', { len: 1, defaultValue: "'N'", notNull: true, defName: '旗標' }));
-      e.indexes = [index('IX_ORDER_FLAG', ['FLAG'])];
-      e.defName = '委託單';
-    }, runSplit);
-    expect(column(database, 'QTY')).toEqual(['bigint', '8', '0', '0', '((1))']);
-    expect(column(database, 'NAME')).toBeUndefined();
-    expect(column(database, 'NOTE')).toBeUndefined();
-    expect(description(database, 'FLAG')).toBe('旗標');
-    expect(description(database, 'SEEN_AT')).toBe('最後看到的時間');
-    expect(description(database)).toBe('委託單;每筆委託一列');
-    expect(indexes(database)).toEqual([['IX_ORDER_FLAG', '0', 'FLAG']]);
-  });
+  // statement by statement is the way the app applies a script, in one piece the way it is
+  // pasted into a query window
+  test.each([['sent statement by statement', runSplit], ['run in one piece', sqlcmd]])(
+    'columns, defaults, descriptions and indexes change together, %s', (name, run) => {
+      migrate((e) => {
+        e.fields[4].defaultValue = '1';
+        e.fields[4].type = 'bigint';
+        e.fields[3].defName = '最後看到的時間';
+        e.fields = e.fields.filter(f => f.defKey !== 'NAME' && f.defKey !== 'NOTE');
+        e.fields.push(field('FLAG', 'char', {
+          len: 1, defaultValue: "'N'", notNull: true, defName: '旗標',
+        }));
+        e.indexes = [index('IX_ORDER_FLAG', ['FLAG'])];
+        e.defName = '委託單';
+      }, run);
+      expect(column(database, 'QTY')).toEqual(['bigint', '8', '0', '0', '((1))']);
+      expect(column(database, 'NAME')).toBeUndefined();
+      expect(column(database, 'NOTE')).toBeUndefined();
+      expect(description(database, 'FLAG')).toBe('旗標');
+      expect(description(database, 'SEEN_AT')).toBe('最後看到的時間');
+      expect(description(database)).toBe('委託單;每筆委託一列');
+      expect(indexes(database)).toEqual([['IX_ORDER_FLAG', '0', 'FLAG']]);
+    },
+  );
 
-  test('the same changes run as one script, the way it is pasted into a query window', () => {
+  test('several defaults change in one piece', () => {
     migrate((e) => {
       e.fields[4].defaultValue = '1';
       e.fields[5].defaultValue = "'-'";

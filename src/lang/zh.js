@@ -1099,6 +1099,7 @@ export default {
             dicts: '数据字典定义',
             dictItems: '数据字典条目',
             standardFields: '字段库',
+            glossary: '业务词汇',
             empty: '暂无数据',
             detail: '详情',
             position: '定位',

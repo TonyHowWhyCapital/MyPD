@@ -1104,6 +1104,7 @@ export default {
       "dicts": "資料字典定義",
       "dictItems": "資料字典條目",
       "standardFields": "欄位庫",
+      "glossary": "業務詞彙",
       "empty": "尚無資料",
       "detail": "詳細資料",
       "position": "定位",

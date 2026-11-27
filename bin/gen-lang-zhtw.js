@@ -73,4 +73,6 @@ var zhTW = fs.readdirSync(path.join(root, extDir)).filter(function (f) { return 
     }, deepConvert(merged));
 zhTW.config.language = Object.assign({}, zhTW.config.language, { zh: '簡體中文', zhTW: '繁體中文', en: 'English' });
 write('src/lang/zhTW.js', zhTW);
-write('src/lib/report/labels.zhTW.js', deepConvert(load('src/lib/report/labels.js').zh));
+// 通用词库把“同义词”转成数据库的“同義字”（Oracle SYNONYM），业务词汇表要的是“同義詞”
+var labelsZhTW = Object.assign(deepConvert(load('src/lib/report/labels.js').zh), { synonyms: '同義詞' });
+write('src/lib/report/labels.zhTW.js', labelsZhTW);

@@ -4,6 +4,7 @@ import { labelOf } from './labels';
 import { resolveAligns } from './align';
 import { resolveStyles } from './style';
 import { columnLabel, originalLabel } from './rename';
+import { buildMatcher, termUsage, termsOf } from '../glossary';
 
 const yes = v => (v ? 'Y' : '');
 const str = v => (v === undefined || v === null ? '' : String(v));
@@ -68,6 +69,21 @@ const dictRows = (ds) => _.flatMap(ds.dicts || [], d => {
   return items.map(i => ({ ...base, itemKey: str(i.defKey), itemName: str(i.defName), itemIntro: str(i.intro) }));
 });
 
+const glossaryRows = (ds, ctx) => {
+  const terms = termsOf(ds);
+  const usage = termUsage(ds, buildMatcher(terms));
+  return terms.map(t => ({
+    defName: str(t.defName),
+    english: str(t.english),
+    synonyms: str(t.synonyms),
+    definition: str(t.definition),
+    examples: str(t.examples),
+    status: labelOf(`glossary.status.${t.status || 'draft'}`, ctx.lang),
+    source: str(t.source),
+    usageCount: str((usage.get(t.id) || []).length),
+  }));
+};
+
 const dbObjectRows = (ds) => (ds.dbObjects || []).map(o => ({
   objectType: str(o.type),
   defKey: str(o.defKey),
@@ -102,6 +118,7 @@ const countOf = (ds) => {
     indexCount: _.sumBy(entities, e => (e.indexes || []).length),
     viewCount: (ds.views || []).length,
     dictCount: (ds.dicts || []).length,
+    glossaryCount: termsOf(ds).length,
     domainCount: (ds.domains || []).length,
     relationCount: _.sumBy(entities, e => (e.correlations || []).length),
   };
@@ -121,7 +138,7 @@ const flat = (columns, defaultColumns, rows) => ({
 const tableTypes = {
   modelSummary: {
     flat: true,
-    columns: keys(['name', 'describe', 'version', 'entityCount', 'fieldCount', 'indexCount', 'viewCount', 'dictCount', 'domainCount', 'relationCount']),
+    columns: keys(['name', 'describe', 'version', 'entityCount', 'fieldCount', 'indexCount', 'viewCount', 'dictCount', 'glossaryCount', 'domainCount', 'relationCount']),
     defaultColumns: ['name', 'describe', 'entityCount', 'fieldCount', 'viewCount', 'dictCount', 'domainCount'],
     summary: true,
   },
@@ -140,6 +157,8 @@ const tableTypes = {
       refEntities: (v.refEntities || []).map(id => findName(ds, id)).join(', '),
     }))),
   dictList: flat(['dictDefKey', 'dictDefName', 'itemKey', 'itemName', 'itemIntro'], ['dictDefKey', 'dictDefName', 'itemKey', 'itemName', 'itemIntro'], dictRows),
+  glossaryList: flat(['defName', 'english', 'synonyms', 'definition', 'examples', 'status', 'source', 'usageCount'],
+    ['defName', 'english', 'synonyms', 'definition', 'examples', 'status', 'source', 'usageCount'], glossaryRows),
   domainList: flat(['defKey', 'defName', 'baseType', 'len', 'scale'], ['defKey', 'defName', 'baseType', 'len', 'scale'],
     ds => (ds.domains || []).map(d => ({
       defKey: str(d.defKey), defName: str(d.defName), len: str(d.len), scale: str(d.scale),
@@ -216,7 +235,7 @@ const heading = (section, ctx, fallbackKey) => {
 const tableBuild = (def, type) => (ds, section, ctx) => {
   const cols = resolveColumns(def, section);
   const headers = cols.map(c => columnLabel(section, c, ctx.lang));
-  const source = def.summary ? [countOf(ds)] : def.rows(ds);
+  const source = def.summary ? [countOf(ds)] : def.rows(ds, ctx);
   const rows = def.summary
     ? cols.map(c => [columnLabel(section, c, ctx.lang), str(source[0][c])])
     : source.map((r, n) => cells(cols, r, n));

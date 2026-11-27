@@ -23,6 +23,14 @@ const rich = () => {
     action: { type: 'dropField', entityDefKey: a.defKey, fieldDefKey: a.fields[0].defKey },
     items: [{ objectType: 'view', objectDefKey: 'V1', parentDefKey: '', reason: 'uses', severity: 'high', detail: 'd' }],
   }];
+  a.fields[1].comment = '含專用詞ZZ的欄位';
+  ds.glossary = [{
+    id: 't1', defName: '專用詞ZZ', english: 'Rich, R', synonyms: '', definition: '業務定義', examples: '例',
+    status: 'approved', source: '財務部', groups: [], related: [],
+  }, {
+    id: 't2', defName: '未使用詞彙QQ', english: '', synonyms: '', definition: '', examples: '', status: 'retired', source: '',
+    groups: [], related: [],
+  }];
   return ds;
 };
 
@@ -31,7 +39,7 @@ const sectionOf = (type, extra) => ({ id: type, type, title: '', columns: [], op
 describe('section registry', () => {
   const ds = rich();
   const required = ['text', 'toc', 'modelSummary', 'entityList', 'entityDetail', 'fieldList', 'indexList', 'viewList',
-    'dictList', 'domainList', 'relationList', 'dbObjectList', 'impactAnalysisList'];
+    'dictList', 'glossaryList', 'domainList', 'relationList', 'dbObjectList', 'impactAnalysisList'];
   test('declares every required type', () => {
     expect(Object.keys(sectionTypes).sort()).toEqual(required.slice().sort());
   });
@@ -49,6 +57,23 @@ describe('section registry', () => {
     expect(rows('impactAnalysisList')[0]).toContain('high');
     expect(rows('viewList')).toHaveLength(ds.views.length);
     expect(rows('dictList').length).toBeGreaterThan(0);
+  });
+  test('glossaryList has a row per term with the status in words and the columns using it', () => {
+    const doc = buildReport({ defName: 't', kind: 'list', sections: [sectionOf('glossaryList')] }, [ds], { lang: 'zhTW' });
+    const [table] = tables(doc);
+    expect(table.headers).toEqual(['名稱', '英文／縮寫', '同義詞', '定義', '範例', '狀態', '來源／負責人', '使用欄位數']);
+    expect(table.rows).toHaveLength(2);
+    expect(table.rows[0]).toEqual(['專用詞ZZ', 'Rich, R', '', '業務定義', '例', '已核定', '財務部', '1']);
+    expect(table.rows[1][5]).toBe('停用');
+    const en = buildReport({ defName: 't', kind: 'list', sections: [sectionOf('glossaryList')] }, [ds], { lang: 'en' });
+    expect(tables(en)[0].rows[0][5]).toBe('Approved');
+  });
+  test('an empty glossary gives an empty table, and the summary counts the terms', () => {
+    const none = clone(ds);
+    delete none.glossary;
+    expect(tables(buildReport({ defName: 't', kind: 'list', sections: [sectionOf('glossaryList')] }, [none]))[0].rows).toEqual([]);
+    const summary = buildReport({ defName: 't', kind: 'document', sections: [sectionOf('modelSummary', { columns: ['glossaryCount'] })] }, [ds], { lang: 'en' });
+    expect(tables(summary)[0].rows).toEqual([['Glossary terms', '2']]);
   });
   test('entityDetail makes a heading and column table per entity with resolved types', () => {
     const doc = buildReport({ defName: 't', kind: 'document', sections: [sectionOf('entityDetail', { columns: ['defKey', 'type', 'len'] })] }, [ds]);

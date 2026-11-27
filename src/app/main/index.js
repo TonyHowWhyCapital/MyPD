@@ -1815,6 +1815,8 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   const _jumpDetail = (d, key) => {
     if (key === 'standardFields') {
       standardFieldRef.current?.openEdit(d);
+    } else if (key === 'glossary') {
+      _onMenuClick(GLOSSARY_TAB, GLOSSARY_TAB, null, GLOSSARY_ICON, {defKey: d.id});
     } else {
       let type = groupTypeRef.current;
       if (!d.groups || d.groups.length === 0) {

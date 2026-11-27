@@ -1105,6 +1105,7 @@ components: {
         dicts: 'Data dictionary definitions',
         dictItems: 'Data dictionary entries',
         standardFields: 'Field library',
+        glossary: 'Business terms',
         empty: 'Empty data',
         detail: 'Detail',
         position: 'Position',

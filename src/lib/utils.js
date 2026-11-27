@@ -1444,6 +1444,15 @@ export const getAllData = (params) => {
             }, []),
         },
         {
+            key: 'glossary',
+            data: (data.glossary || []).map(t => ({
+                ...t,
+                // the search looks at the code and the name: the aliases stand in for the code
+                defKey: [t.english, t.synonyms].filter(Boolean).join(' '),
+                suggest: `${t.defName}${t.english ? `-${t.english}` : ''}`,
+            })),
+        },
+        {
             key: 'standardFields',
             data: (data.standardFields || []).reduce((a, b) => {
                 return a.concat(b.fields.map((f) => {

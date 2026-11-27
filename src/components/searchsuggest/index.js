@@ -61,7 +61,7 @@ export default React.memo(({placeholder, prefix, dataSource,
   useEffect(() => {
     sourceChangeRef.current = true;
   }, [dataSource.entities, dataSource.views,
-    dataSource.dicts, dataSource.viewGroups, dataSource.standardFields]);
+    dataSource.dicts, dataSource.viewGroups, dataSource.standardFields, dataSource.glossary]);
   const calcSuggest = (suggest, search) => {
     const finalData = highlightHtml(suggest, search, `${currentPrefix}-search-suggest-list-search`);
     // eslint-disable-next-line react/no-danger,react/no-danger-with-children
@@ -111,6 +111,7 @@ export default React.memo(({placeholder, prefix, dataSource,
         onClick={() => _jumpDetail(d, key)}
       ><FormatMessage id='components.searchSuggest.detail'/></a>]</>;
         break;
+      case 'glossary':
       case 'standardFields': opt = <>[<a
         onClick={() => _jumpDetail(d, key)}
       ><FormatMessage id='components.searchSuggest.detail'/></a>]</>;

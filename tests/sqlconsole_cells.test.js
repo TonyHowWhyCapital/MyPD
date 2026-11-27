@@ -100,12 +100,12 @@ describe('column widths', () => {
 
   test('a wide character counts double', () => {
     const [latin, cjk] = measureColumns([col('x'), col('y')], [['a'.repeat(10), '字'.repeat(10)]]);
-    expect(latin).toBe(10 * 7 + 16);
-    expect(cjk).toBe(20 * 7 + 16);
+    expect(latin).toBe(10 * 7.5 + 26);
+    expect(cjk).toBe(20 * 7.5 + 26);
   });
 
   test('the header counts, and so does NULL', () => {
-    expect(measureColumns([col('a_long_column_name')], [])[0]).toBe(18 * 7 + 16);
+    expect(measureColumns([col('a_long_column_name')], [])[0]).toBe(18 * 7.5 + 26);
     expect(measureColumns([col('a')], [[null]])[0]).toBe(60);
   });
 

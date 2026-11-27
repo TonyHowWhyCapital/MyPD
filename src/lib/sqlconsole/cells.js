@@ -13,8 +13,8 @@
 export const MIN_WIDTH = 60;
 export const MAX_WIDTH = 420;
 export const MEASURED_ROWS = 200;
-const CHAR_WIDTH = 7;
-const PADDING = 16;
+const CHAR_WIDTH = 7.5;
+const PADDING = 26;
 
 // BIGINT, TINYINT, SMALLINT, INTEGER, NUMERIC, DECIMAL, FLOAT, REAL, DOUBLE: the driver sends
 // large ones as text, they still read as numbers
@@ -182,7 +182,7 @@ export const measureColumns = (columns, rows) => {
       (most, row) => Math.max(most, widthOf(displayCell(row[at], column).text)),
       widthOf(column.name),
     );
-    return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, units * CHAR_WIDTH + PADDING));
+    return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.ceil(units * CHAR_WIDTH) + PADDING));
   });
 };
 

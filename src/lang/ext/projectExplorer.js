@@ -141,7 +141,7 @@ export default {
         existing: '{n} already exist',
         renamed: '{n} renamed',
         none: 'None',
-        more: '… and {n} more',
+        more: '… {n} in all',
         expand: 'Show all',
         collapse: 'Collapse',
         dependencies: 'Brought along',

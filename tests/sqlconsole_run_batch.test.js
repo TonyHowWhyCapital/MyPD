@@ -102,17 +102,30 @@ afterAll(() => {
     expect(kinds(outcome.units[0])).toEqual(['message', 'error', 'rows']);
   });
 
-  test('at most 20 errors of one batch are told', async () => {
-    const outcome = await run(`${repeat('ERROR # failure #', 25)}|ROWS 1`);
+  test('after 20 errors a batch is stopped on the server and says so', async () => {
+    const outcome = await run(`${repeat('ERROR # failure #', 25)}|ROWS 1\nGO\nCANCELS`);
     const [unit] = outcome.units;
-    expect(kinds(unit)).toEqual(Array(20).fill('error'));
+    expect(kinds(unit)).toEqual(Array(21).fill('error'));
     expect(unit.items[19].message).toBe('failure 20');
+    expect(unit.items[20].code).toBe('TOO_MANY_ERRORS');
+    expect(outcome.stop).toEqual({ reason: 'failed', unit: 0 });
   });
 
-  test('a driver that throws the same error at every step is not asked for ever', async () => {
+  test('the same error twice in a batch does not end the walk: what follows is still told', async () => {
+    const outcome = await run('ERROR 515 cannot insert NULL|COUNT 1|ERROR 515 cannot insert NULL|COUNT 7');
+    expect(kinds(outcome.units[0])).toEqual(['error', 'count', 'error', 'count']);
+    expect(outcome.units[0].items[3].count).toBe(7);
+  });
+
+  test('a driver that throws the same error at every step is asked 20 times and no more', async () => {
     const outcome = await run('ROWS 1|STUCK 4002 cannot go on|ROWS 1');
     expect(outcome.stop).toEqual({ reason: 'failed', unit: 0 });
-    expect(kinds(outcome.units[0])).toEqual(['rows', 'error', 'error']);
+    expect(kinds(outcome.units[0])).toEqual(['rows', ...Array(21).fill('error')]);
+  });
+
+  test('a batch that ends by itself is not cancelled; one that is left early is', async () => {
+    const ended = await run('COUNT 1|ROWS 2\nGO\nCANCELS');
+    expect(ended.units[1].items).toEqual([{ kind: 'count', count: 0 }]);
   });
 
   test('an error that closes the connection ends the walk', async () => {

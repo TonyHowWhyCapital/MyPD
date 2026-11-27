@@ -9,7 +9,7 @@
 import fs from 'fs';
 import path from 'path';
 import { privateDir, removeDir, runSqlUnits } from '../testdata/db';
-import { withDatabase } from '../db_database';
+import { canChooseDatabase, withDatabase } from '../db_database';
 import { TOOL_FAILED, closeRun, parseUnitFile } from './model';
 
 const unitFile = (spool, index) => path.join(spool, `unit-${index}.json`);
@@ -41,6 +41,11 @@ export const startRun = (plan, {
   const failure = error => ({ error: { code: error.code || TOOL_FAILED, message: error.message } });
   let spool;
   try {
+    // a run asked for one database must not quietly run in another
+    if (plan.database && !canChooseDatabase(((conn || {}).properties || {}).url)) {
+      throw Object.assign(new Error('The database of this connection cannot be chosen'),
+        { code: 'BAD_PARAMS' });
+    }
     spool = privateDir('mypd-sql-');
   } catch (error) {
     const { stop } = closeRun(plan, units, failure(error), null);

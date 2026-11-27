@@ -14,32 +14,47 @@
 
 import { batchRanges, splitRanges, tokensOf } from '../ddl_statements';
 
-// A word that writes, or runs something that may: with one of these the unit is not only a query
-const NOT_ONLY_READING = ['INTO', 'INSERT', 'UPDATE', 'DELETE', 'MERGE', 'EXEC', 'EXECUTE', 'CALL',
-  'TRUNCATE', 'DROP', 'CREATE', 'ALTER'];
+// Reading a unit may end at the row limit only when nothing can come after its one query: on
+// SQL Server the batch is then cancelled, and a COMMIT after the SELECT would never run. T-SQL
+// needs no `;` between statements, but every statement after the first starts with a keyword,
+// so the unit must hold none of the words a statement starts with. A column that is named like
+// one of them, unquoted, only makes the unit read to its end, which is the safe side.
+const STARTS_A_STATEMENT = ['ALTER', 'BACKUP', 'BEGIN', 'BREAK', 'BULK', 'CALL', 'CHECKPOINT',
+  'CLOSE', 'COMMIT', 'CONTINUE', 'CONVERSATION', 'CREATE', 'DBCC', 'DEALLOCATE', 'DECLARE',
+  'DELETE', 'DENY', 'DISABLE', 'DROP', 'DUMP', 'ENABLE', 'EXEC', 'EXECUTE', 'GOTO', 'GRANT', 'IF',
+  'INSERT', 'INTO', 'KILL', 'LOAD', 'MERGE', 'OPEN', 'PRINT', 'RAISERROR', 'READTEXT', 'RECEIVE',
+  'RECONFIGURE', 'RENAME', 'RESTORE', 'RETURN', 'REVERT', 'REVOKE', 'ROLLBACK', 'SAVE', 'SEND',
+  'SET', 'SETUSER', 'SHUTDOWN', 'SIGNATURE', 'THROW', 'TRUNCATE', 'UPDATE', 'UPDATETEXT', 'USE',
+  'WAITFOR', 'WHILE', 'WRITETEXT'];
 // a SELECT after one of these goes on with the query before it
 const SET_OPERATORS = ['UNION', 'ALL', 'EXCEPT', 'INTERSECT', 'MINUS'];
 
-// T-SQL needs no `;` between statements, so the SELECTs outside parentheses are counted
 const isOneSelect = (sql, dialect) => {
   const tokens = tokensOf(sql, dialect);
   const words = tokens.filter(t => t.type === 'word').map(t => t.word);
-  if (!['SELECT', 'WITH'].includes(words[0]) || words.some(w => NOT_ONLY_READING.includes(w))) {
+  if (!['SELECT', 'WITH'].includes(words[0]) || words.some(w => STARTS_A_STATEMENT.includes(w))) {
+    return false;
+  }
+  // FETCH belongs to a query only as OFFSET ... FETCH; otherwise it moves a cursor
+  if (words.includes('FETCH') && !words.includes('OFFSET')) {
     return false;
   }
   let depth = 0;
   let selects = 0;
+  let split = false;
   tokens.forEach((t, i) => {
     if (t.type === 'open') {
       depth += 1;
     } else if (t.type === 'close') {
       depth -= 1;
+    } else if (t.type === 'semi' && words.length > 0 && i > 0 && i < tokens.length - 1) {
+      split = true;
     } else if (depth === 0 && t.word === 'SELECT'
       && !SET_OPERATORS.includes((tokens[i - 1] || {}).word)) {
       selects += 1;
     }
   });
-  return selects === 1;
+  return selects === 1 && !split;
 };
 
 // Line breaks in `text` between two offsets

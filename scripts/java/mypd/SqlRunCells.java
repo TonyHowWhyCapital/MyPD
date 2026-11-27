@@ -5,7 +5,11 @@ import java.io.InputStream;
 import java.io.Reader;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.sql.Types;
+import java.text.SimpleDateFormat;
+import java.util.Calendar;
+import java.util.TimeZone;
 
 /**
  * A value of a sql run as JSON, kept small enough to show.
@@ -18,7 +22,10 @@ import java.sql.Types;
  *       "length":&lt;all bytes&gt;,"binary":true}; nothing was cut when the hex is twice as long
  *       as the length</li>
  * </ul>
- * The large types are read as streams, so a value of a gigabyte is counted, not held.
+ * The large types are read as streams where the driver streams them; a driver that reads a
+ * whole result into memory (PostgreSQL and MySQL do by default) holds every value first.
+ * Dates and times come in full, with their fraction of a second and their zone: TestDataDb
+ * cuts them to the second, which generated test data wants and a query result must not show.
  */
 final class SqlRunCells {
   static final int MAX_CHARS = 32768;
@@ -36,11 +43,41 @@ final class SqlRunCells {
           return streamedText(db, rs, column, jdbcType);
         case Types.LONGVARBINARY: case Types.BLOB:
           return streamedBytes(db, rs, column, jdbcType);
+        case Types.TIME: case Types.TIME_WITH_TIMEZONE: case Types.TIMESTAMP:
+        case Types.TIMESTAMP_WITH_TIMEZONE: case -101: case -102: case -155:
+          return temporal(db, rs, column, jdbcType);
         default:
           break;
       }
     }
     return whole(db, rs, column, jdbcType);
+  }
+
+  private static String temporal(TestDataDb db, ResultSet rs, int column, int jdbcType)
+      throws SQLException {
+    boolean throughDate = ("mssql".equals(db.dialect) || "oracle".equals(db.dialect))
+        && (jdbcType == Types.TIMESTAMP || jdbcType == Types.TIME);
+    if (!throughDate) {
+      String text = rs.getString(column);
+      if (text == null) {
+        return "null";
+      }
+      text = text.trim();
+      // java.sql.Timestamp prints a whole second as ".0"
+      return Tool.json(text.endsWith(".0") ? text.substring(0, text.length() - 2) : text);
+    }
+    // these drivers build their text through java.util.Date in the local zone: read with a UTC
+    // calendar and printed in UTC the wall clock value comes out untouched (see TestDataDb)
+    TimeZone zone = TimeZone.getTimeZone("UTC");
+    Timestamp t = rs.getTimestamp(column, Calendar.getInstance(zone));
+    if (t == null) {
+      return "null";
+    }
+    SimpleDateFormat f = new SimpleDateFormat(
+        jdbcType == Types.TIME ? "HH:mm:ss" : "yyyy-MM-dd HH:mm:ss");
+    f.setTimeZone(zone);
+    String fraction = String.format("%09d", t.getNanos()).replaceAll("0+$", "");
+    return Tool.json(f.format(t) + (fraction.isEmpty() ? "" : "." + fraction));
   }
 
   private static String whole(TestDataDb db, ResultSet rs, int column, int jdbcType)

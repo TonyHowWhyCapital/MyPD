@@ -46,12 +46,17 @@ describe('statements a run asks about', () => {
     ['mssql', 'UPDATE t SET a = CASE WHEN b = 1 THEN 2 ELSE 3 END WHERE id = 5'],
     ['mssql', 'UPDATE t WITH (ROWLOCK) SET a = 1 FROM t INNER MERGE JOIN u ON u.id = t.id WHERE u.x = 1'],
     ['mssql', 'MERGE t USING u ON t.id = u.id\nWHEN MATCHED THEN UPDATE SET a = u.a\n'
-      + 'WHEN NOT MATCHED BY SOURCE THEN DELETE;'],
+      + 'WHEN NOT MATCHED THEN INSERT (id) VALUES (u.id);'],
     ['mssql', 'ALTER TABLE t ADD "DROP" INT, [truncate] INT'],
     ['generic', "COMMENT ON COLUMN t.c IS 'DROP me'"],
     ['generic', ''],
   ])('%s: %j is not', (dialect, text) => {
     expect(found(text, dialect)).toEqual([]);
+  });
+
+  test('a MERGE that deletes what the source does not hold asks', () => {
+    expect(found('MERGE t USING u ON t.id = u.id\nWHEN MATCHED THEN UPDATE SET a = u.a\n'
+      + 'WHEN NOT MATCHED BY SOURCE THEN DELETE;', 'mssql').map(([reason]) => reason)).toEqual(['deleteAll']);
   });
 
   test('a WHERE of the statement after does not count where no semicolon is needed', () => {

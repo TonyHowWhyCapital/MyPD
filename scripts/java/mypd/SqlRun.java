@@ -60,6 +60,8 @@ final class SqlRun {
   private int results;
   /** The unit at work was one SELECT whose result was cut: it was cancelled, there is no more. */
   private boolean cutShort;
+  /** The database has nothing more to tell of the unit at work. */
+  private boolean over;
 
   private SqlRun(TestDataDb db, int maxRows, Path spool) {
     this.db = db;
@@ -161,6 +163,11 @@ final class SqlRun {
       } catch (SQLException | RuntimeException e) {
         file.error(failure(e, unit.sql));
       } finally {
+        if (!over) {
+          // closing a statement only reads past what is left of a SQL Server batch, which the
+          // server then runs to its end with nobody told: a walk that left early ends it
+          cancelAtWork();
+        }
         atWork = null;
         close(st);
       }
@@ -184,8 +191,8 @@ final class SqlRun {
   /**
    * One execute and everything it returns, in the order it arrives: result sets, update counts,
    * and the warnings (PRINT, NOTICE) that came with each step. SQL Server goes on with a batch
-   * after a statement fails, so its walk goes on too and tells all the batch did; every other
-   * database ends the unit at its first error.
+   * after a statement fails, so its walk goes on too and tells all the batch did, up to
+   * MAX_ERRORS errors; every other database ends the unit at its first error.
    *
    * @return whether a stop ended the walk before the unit did
    */
@@ -194,7 +201,7 @@ final class SqlRun {
     boolean batch = "mssql".equals(db.dialect);
     boolean first = true;
     cutShort = false;
-    TestDataFailure last = null;
+    over = false;
     while (!stopped) {
       try {
         boolean rows = first ? st.execute(sql) : st.getMoreResults();
@@ -208,6 +215,7 @@ final class SqlRun {
         } else {
           int count = st.getUpdateCount();
           if (count < 0) {
+            over = true;
             return false;
           }
           file.count(count);
@@ -221,12 +229,16 @@ final class SqlRun {
         if (cutShort) {
           return false;
         }
-        TestDataFailure f = failure(e, sql);
-        file.error(f);
-        if (!batch || file.errors() >= MAX_ERRORS || same(last, f) || closed()) {
+        file.error(failure(e, sql));
+        if (!batch || closed()) {
+          over = true;
           return false;
         }
-        last = f;
+        if (file.errors() >= MAX_ERRORS) {
+          file.error(new TestDataFailure("TOO_MANY_ERRORS",
+              "This batch had " + MAX_ERRORS + " errors and was stopped."));
+          return false;
+        }
       }
     }
     return true;
@@ -280,6 +292,7 @@ final class SqlRun {
         if (cut != null && oneSelect && !driverLimits) {
           cutShort = true;
           cancelAtWork();
+          over = true;
         }
       } finally {
         file.endRows(cut);
@@ -305,12 +318,6 @@ final class SqlRun {
 
   private TestDataFailure failure(Exception e, String sql) {
     return TestDataDiagnose.failure(e, db.dialect, TestDataSqlCheck.Checked.verbatim(sql), null);
-  }
-
-  /** A driver that cannot move on throws the same thing at every step. */
-  private static boolean same(TestDataFailure a, TestDataFailure b) {
-    return a != null && a.dbCode == b.dbCode && a.line == b.line
-        && String.valueOf(a.getMessage()).equals(String.valueOf(b.getMessage()));
   }
 
   private boolean closed() {

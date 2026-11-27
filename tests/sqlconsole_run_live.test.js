@@ -222,7 +222,11 @@ const FIFTY = 'SELECT TOP (50) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) FROM s
       + "  CAST(REPLICATE(CAST('a' AS VARCHAR(MAX)), 5000) AS VARBINARY(MAX)) AS bytes,\n"
       + "  CAST('2024-03-10 02:30:00' AS DATETIME) AS at_time, CAST(1 AS BIT) AS flag,\n"
       + '  CAST(9007199254740993 AS BIGINT) AS wide, CAST(1.50 AS DECIMAL(5, 2)) AS amount,\n'
-      + '  CAST(NULL AS INT) AS none, CAST(0x00FF10 AS VARBINARY(8)) AS few');
+      + '  CAST(NULL AS INT) AS none, CAST(0x00FF10 AS VARBINARY(8)) AS few,\n'
+      + "  CAST('2024-05-01 10:00:00.1234567' AS DATETIME2(7)) AS fine,\n"
+      + "  CAST('2024-05-01 10:00:00.1234567 +08:00' AS DATETIMEOFFSET) AS zoned,\n"
+      + "  CAST('10:00:00.25' AS TIME(2)) AS clock, CAST('09:30:00' AS TIME(0)) AS whole,\n"
+      + "  CAST('2024-05-01' AS DATE) AS day, CAST('2024-05-01 10:00:00.123' AS DATETIME) AS old");
     expect(outcome.units[0].items[0].rows).toEqual([[
       { clipped: 'x'.repeat(32768), length: 40000, binary: false },
       { clipped: '61'.repeat(4096), length: 5000, binary: true },
@@ -232,6 +236,12 @@ const FIFTY = 'SELECT TOP (50) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) FROM s
       1.5,
       null,
       { clipped: '00ff10', length: 3, binary: true },
+      '2024-05-01 10:00:00.1234567',
+      '2024-05-01 10:00:00.1234567 +08:00',
+      '10:00:00.25',
+      '09:30:00',
+      '2024-05-01',
+      '2024-05-01 10:00:00.123',
     ]]);
   });
 
@@ -249,6 +259,16 @@ const FIFTY = 'SELECT TOP (50) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) FROM s
     expect(plan.units[0].oneSelect).toBe(true);
     const outcome = await run(plan);
     expect(outcome.units[0].items[0].rows).toEqual([[50]]);
+  });
+
+  test('a SELECT followed by COMMIT in one batch is read past the limit, and the COMMIT runs', async () => {
+    const outcome = await run(planOf('BEGIN TRAN;\nUPDATE sq_rows SET v = 5;\nGO\n'
+      + 'SELECT id FROM sq_rows ORDER BY id\nCOMMIT\nGO\nSELECT @@TRANCOUNT AS open_tran;', { maxRows: 10 }));
+    expect(outcome.stop).toEqual({ reason: 'completed' });
+    expect(outcome.units[1].items[0].cut).toBe('rows');
+    expect(outcome.units[2].items[0].rows).toEqual([[0]]);
+    const after = await sql('SELECT COUNT(*) AS n FROM sq_rows WHERE v = 5;');
+    expect(after.units[0].items[0].rows).toEqual([[50]]);
   });
 
   test('a wrong password is refused, and the password is in nothing that comes back', async () => {

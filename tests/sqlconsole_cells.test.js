@@ -76,12 +76,19 @@ describe('the export matrix', () => {
   test('headers first, numbers stay numbers, the rest is text', () => {
     const matrix = exportMatrix([col('id', 4), col('b'), col('c')],
       [[1, null, { clipped: 'xy', length: 9, binary: false }], [2, true, hex(1, 1)]]);
-    expect(matrix).toEqual([['id', 'b', 'c'], [1, '', 'xy'], [2, 'true', '0xab']]);
+    expect(matrix).toEqual([['id', 'b', 'c'], [1, '', 'xy…'], [2, 'true', '0xab']]);
   });
 
   test('it is what toCsv takes, and a quote or a line break is escaped there', () => {
     const csv = toCsv(exportMatrix([col('t')], [['a,"b"'], ['x\ny']]));
     expect(csv).toBe('﻿t\r\n"a,""b"""\r\n"x\ny"\r\n');
+  });
+
+  test('a value that was cut says so in the file, a whole one does not', () => {
+    expect(exportMatrix([col('t'), col('b')], [
+      [{ clipped: 'abc', length: 5, binary: false }, { clipped: '00ff', length: 2, binary: true }],
+      [{ clipped: 'abc', length: 3, binary: false }, { clipped: '00', length: 2, binary: true }],
+    ]).slice(1)).toEqual([['abc…', '0x00ff'], ['abc', '0x00…']]);
   });
 });
 

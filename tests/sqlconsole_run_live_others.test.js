@@ -40,6 +40,8 @@ const DBS = {
       + '  SELECT COUNT(*) INTO n FROM sq_rows;\n  RETURN n;\nEND',
     sleep: 'SELECT SLEEP(60)',
     missing: 'TABLE_MISSING',
+    moment: "SELECT CAST('2024-05-01 10:00:00.123456' AS DATETIME(6)) AS fine, CAST('09:30:00' AS TIME) AS clock",
+    moments: ['2024-05-01 10:00:00.123456', '09:30:00'],
   },
   postgresql: {
     container: 'mypd-td-pg',
@@ -53,6 +55,8 @@ const DBS = {
       + '$$ LANGUAGE plpgsql',
     sleep: 'SELECT pg_sleep(60)',
     missing: 'TABLE_MISSING',
+    moment: "SELECT TIMESTAMP '2024-05-01 10:00:00.123456' AS fine, TIME '09:30:00' AS clock",
+    moments: ['2024-05-01 10:00:00.123456', '09:30:00'],
   },
 };
 
@@ -126,6 +130,11 @@ Object.keys(DBS).forEach((dialect) => {
       expect(outcome.units[1].items[0]).toMatchObject({ kind: 'error', code: db.missing });
       const after = await run('SELECT v FROM sq_rows WHERE id IN (1, 2) ORDER BY id;');
       expect(after.units[0].items[0].rows).toEqual([[7], [0]]);
+    });
+
+    test('a time comes with its fraction of a second', async () => {
+      const outcome = await run(db.moment);
+      expect(outcome.units[0].items[0].rows).toEqual([db.moments]);
     });
 
     test('Stop ends a statement at work and keeps the unit before it', async () => {

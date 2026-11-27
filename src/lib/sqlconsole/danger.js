@@ -126,6 +126,10 @@ const reasonsOf = (sql, tokens, depths, statement, dialect) => {
       && !isClause(sql, tokens, i, dialect) && !hasOwnWhere(tokens, depths, i, statement.to)) {
       reason = word === 'DELETE' ? 'deleteAll' : 'updateAll';
     }
+    // WHEN NOT MATCHED BY SOURCE THEN DELETE empties a table when the source is empty
+    if (word === 'DELETE' && statement.merge && at(tokens, i - 1).word === 'THEN') {
+      reason = 'deleteAll';
+    }
     if (reason && !reasons.includes(reason)) {
       reasons.push(reason);
     }

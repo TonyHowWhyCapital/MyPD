@@ -124,16 +124,20 @@ export const selectionText = (selection, columns, rows) => {
   return cellText(rows[selection.row][selection.col]);
 };
 
+// A file is read without the grid beside it: a value that is not all there says so
+const exportText = cell => `${cellText(cell)}${isPartial(cell) ? '…' : ''}`;
+
 /**
  * The matrix `toCsv` and `toXlsx` of lib/grid_export.js take: the column names, then the rows.
- * A number stays a number, so Excel computes with it; everything else is text.
+ * A number stays a number, so Excel computes with it; everything else is text. A value that
+ * was cut ends in "…".
  * @param {Column[]} columns
  * @param {Cell[][]} rows
  * @returns {Array<Array<string|number>>}
  */
 export const exportMatrix = (columns, rows) => [
   columns.map(c => c.name),
-  ...rows.map(row => row.map(cell => (typeof cell === 'number' ? cell : cellText(cell)))),
+  ...rows.map(row => row.map(cell => (typeof cell === 'number' ? cell : exportText(cell)))),
 ];
 
 const isWide = (code) => {

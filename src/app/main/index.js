@@ -374,10 +374,15 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       return;
     }
     if (m.key === 'addTerm') {
+      // added under a subject area, the term belongs to it and shows where it was added
+      const group = (dataSourceRef.current?.viewGroups || []).find(g => [m.dataKey, m.parentKey]
+          .some(k => typeof k === 'string'
+              && (k === g.id || k.split(separator)[0] === g.defKey)));
       const term = {
         ...emptyTerm(),
         defName: uniqueTermName(termsOf(dataSourceRef.current),
             FormatMessage.string({id: 'glossary.newName'})),
+        ...(group ? {groups: [group.id]} : {}),
       };
       restProps.update(addTerm(dataSourceRef.current, term));
       callback && callback('glossary');

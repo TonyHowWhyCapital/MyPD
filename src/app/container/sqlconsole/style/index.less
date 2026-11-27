@@ -17,7 +17,7 @@
   background: @background-color;
   // the tab body of the workspace has its own padding, so the tab fills what is left of it
   &-editor {
-    flex: 3 1 0;
+    flex: 1 1 0;
     min-height: 80px;
     overflow: hidden;
     border: 1px solid @primary-border-color;
@@ -25,7 +25,7 @@
   }
   &-response {
     display: flex;
-    flex: 2 1 0;
+    flex: 1 1 0;
     flex-direction: column;
     min-height: 120px;
   }
@@ -87,6 +87,11 @@
   }
   &-select {
     display: inline-block;
+    // the select has a width of its own (200px); here the box around it decides
+    .@{prefix}-multiple-select, .@{prefix}-multiple-select-data {
+      width: 100%;
+      box-sizing: border-box;
+    }
     &-conn {
       width: 170px;
     }

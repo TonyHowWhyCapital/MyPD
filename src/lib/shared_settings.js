@@ -80,15 +80,17 @@ const clearUiHints = (ds) => {
   };
 };
 
+// `place` is where the 設定 dialog shows the setting (ids under `config.` of the language pack).
 // `read` gives the value of a project in the form two projects compare in, `apply` writes such
 // a value into a project. Ids never take part: the same value reads the same in every project.
 const setIn = (object, [name, ...rest], value) => ({
   ...object,
   [name]: rest.length > 0 ? setIn(object?.[name], rest, value) : value,
 });
-const plain = (key, path, normalize) => ({
+const plain = (key, path, place, normalize) => ({
   key,
   path,
+  place,
   read: ds => normalize(_.get(ds, path)),
   apply: (ds, value) => setIn(ds, path.split('.'), value),
 });
@@ -97,6 +99,7 @@ const plain = (key, path, normalize) => ({
 export const SHARED_FIELDS = [
   {
     key: 'uiHint',
+    place: ['FieldConfig', 'UiHint'],
     path: 'profile.uiHint',
     read: ds => (ds.profile?.uiHint || []).map(u => ({defKey: u.defKey, defName: u.defName})),
     apply: (ds, value) => {
@@ -112,6 +115,7 @@ export const SHARED_FIELDS = [
   },
   {
     key: 'entityInitFields',
+    place: ['EntityInit', 'EntityInitFields'],
     path: 'profile.default.entityInitFields',
     read: ds => (ds.profile?.default?.entityInitFields || []).map(portableField(ds)),
     apply: (ds, value) => ({
@@ -125,9 +129,10 @@ export const SHARED_FIELDS = [
       },
     }),
   },
-  plain('entityInitProperties', 'profile.default.entityInitProperties', v => v || {}),
+  plain('entityInitProperties', 'profile.default.entityInitProperties', ['EntityInit', 'EntityBasePropertiesList'], v => v || {}),
   {
     key: 'headers',
+    place: ['EntityInit', 'EntityInitColumn'],
     path: 'profile.headers',
     read: ds => portableHeaders(ds.profile?.headers),
     apply: (ds, value) => {
@@ -142,16 +147,17 @@ export const SHARED_FIELDS = [
       };
     },
   },
-  plain('extAttrProps', 'profile.extAttrProps', compactProps),
-  plain('extProps', 'profile.extProps', v => v || {}),
+  plain('extAttrProps', 'profile.extAttrProps', ['EntityInit', 'EntityInitColumn', 'attr.editType'], compactProps),
+  plain('extProps', 'profile.extProps', ['FieldConfig', 'FieldInitProp'], v => v || {}),
   // a project without a value uses the one each consumer defaults to
-  plain('delimiter', 'profile.sql.delimiter', v => (v === undefined ? ';' : v)),
-  plain('remarkSplit', 'profile.sql.remarkSplit', v => v !== false),
-  plain('remarkSeparator', 'profile.sql.remarkSeparator', v => v || DEFAULT_SEPARATOR),
-  plain('domainInDdl', 'profile.sql.domainInDdl', v => v === true),
-  plain('relationType', 'profile.relationType', v => v || 'field'),
+  plain('delimiter', 'profile.sql.delimiter', ['SystemParameter', 'SqlDelimiterLabel'], v => (v === undefined ? ';' : v)),
+  plain('remarkSplit', 'profile.sql.remarkSplit', ['SystemParameter', 'remarkSplitLabel'], v => v !== false),
+  plain('remarkSeparator', 'profile.sql.remarkSeparator', ['SystemParameter', 'remarkSeparatorLabel'], v => v || DEFAULT_SEPARATOR),
+  plain('domainInDdl', 'profile.sql.domainInDdl', ['SystemParameter', 'domainInDdlLabel'], v => v === true),
+  plain('relationType', 'profile.relationType', ['SystemParameter', 'relationType'], v => v || 'field'),
   {
     key: 'dictSQLTemplate',
+    place: ['DictSQLTemplate'],
     path: 'dictSQLTemplate',
     read: ds => dictTemplate(ds)?.content || '',
     apply: (ds, content) => {

@@ -230,6 +230,13 @@ describe('shared settings', () => {
     expect(danglingOf(next)).toEqual([]);
   });
 
+  test('every setting names its place in the 設定 dialog', () => {
+    const { zhTW, en } = require('../src/lang').default;
+    SHARED_FIELDS.forEach(f => [zhTW, en].forEach((lang) => {
+      f.place.forEach(id => expect(typeof id.split('.').reduce((o, k) => o && o[k], lang.config)).toBe('string'));
+    }));
+  });
+
   test('every setting has one key', () => {
     const keys = SHARED_FIELDS.map(f => f.key);
     expect(new Set(keys).size).toBe(keys.length);

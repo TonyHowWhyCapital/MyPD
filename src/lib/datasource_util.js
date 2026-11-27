@@ -1,5 +1,6 @@
 import { ensureTestDataHeader } from './testdata_header';
 import { ensureGlossaryHeader } from './glossary_header';
+import { upgradeTemplates } from './template_upgrade';
 import { GLOSSARY_KEY, GLOSSARY_IGNORE_KEY } from './glossary';
 import * as _ from 'lodash/object';
 import moment from 'moment';
@@ -1976,7 +1977,7 @@ export const transformationData = (oldDataSource) => {
       namingRules: tempDataSource.namingRules || getEmptyProject(currentLang()).namingRules,
     }
   }
-    return ensureGlossaryHeader(ensureTestDataHeader(tempDataSource));
+    return ensureGlossaryHeader(ensureTestDataHeader(upgradeTemplates(tempDataSource)));
 };
 
 export const validateNeedSave = (dataSource) => {

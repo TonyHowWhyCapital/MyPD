@@ -43,7 +43,7 @@ import {
 } from './datasource_util';
 // 专门处理左侧菜单 右键菜单数据
 import { separator } from '../../profile';
-import demoProject from './template/教学管理系统.pdma.json';
+import builtinProject from './template/empty.json';
 import * as Component from 'components';
 import Note from '../app/container/tools/note';
 import {saveImages} from './middle';
@@ -430,9 +430,9 @@ const resetOpt = (dataSource, menu, updateDataSource) => {
               // 匹配查找
               const dataType = dataSource.profile?.dataTypeSupports?.filter(d => d.id === c.applyFor)[0];
               if (dataType) {
-                const emptyDataType = demoProject.profile.dataTypeSupports.filter(d => d.defKey?.toLocaleLowerCase()
+                const emptyDataType = builtinProject.profile.dataTypeSupports.filter(d => d.defKey?.toLocaleLowerCase()
                     === dataType.defKey?.toLocaleLowerCase())[0];
-                const emptyTemplate = demoProject.profile.codeTemplates.filter(c => c.applyFor === emptyDataType?.id)[0];
+                const emptyTemplate = builtinProject.profile.codeTemplates.filter(c => c.applyFor === emptyDataType?.id)[0];
                 if (emptyTemplate) {
                   Message.success({title: FormatMessage.string({id: 'optSuccess'})});
                   return {

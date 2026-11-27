@@ -1,7 +1,7 @@
 // 不依赖其他文件[react相关/样式相关] 方便后续使用worker线程 此处方法皆为影子方法 所有方法都使用_开头
 // 此文件中禁止引入dom/css/localStorage相关
 import {withUniqueKeys} from './key_ddl';
-import demoProject from './template/教学管理系统.pdma.json';
+import builtinProject from './template/empty.json';
 import allLangData from '../lang';
 import _ from 'lodash';
 import doT from 'dot';
@@ -593,9 +593,9 @@ export const demoTable = {
 export const _getDefaultTemplate = (db, template, dataSource, lang = 'zh') => {
     const dataType = dataSource.profile?.dataTypeSupports?.filter(d => d.id === db)[0];
     if (dataType) {
-        const emptyDataType = demoProject.profile.dataTypeSupports.filter(d => d.defKey?.toLocaleLowerCase()
+        const emptyDataType = builtinProject.profile.dataTypeSupports.filter(d => d.defKey?.toLocaleLowerCase()
             === dataType.defKey?.toLocaleLowerCase())[0];
-        const emptyTemplate = demoProject.profile.codeTemplates.filter(c => c.applyFor === emptyDataType?.id)[0];
+        const emptyTemplate = builtinProject.profile.codeTemplates.filter(c => c.applyFor === emptyDataType?.id)[0];
         return emptyTemplate?.[template] || `# ${allLangData[lang].emptyDefaultTemplate}`;
     }
     return `# ${allLangData[lang].emptyDefaultTemplate}`;

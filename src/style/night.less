@@ -63,7 +63,9 @@ body[theme='themeNigh'] {
   :where(.@{prefix}-tab-header-left .@{prefix}-tab-header-item-hidden),
   :where(.@{prefix}-tab-header-sidebar .@{prefix}-tab-header-item-hidden),
   :where(.@{prefix}-tab-header-left .@{prefix}-tab-header-item-hidden *),
-  :where(.@{prefix}-tab-header-sidebar .@{prefix}-tab-header-item-hidden *) {
+  :where(.@{prefix}-tab-header-sidebar .@{prefix}-tab-header-item-hidden *),
+  :where(.@{prefix}-tab-header-sidebar .@{prefix}-home-fold),
+  :where(.@{prefix}-tab-header-sidebar .@{prefix}-home-fold *) {
     background-color: @n-chrome !important;
   }
   :where(.@{prefix}-toolbar) {

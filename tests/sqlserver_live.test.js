@@ -4,6 +4,7 @@
 // Every test works in a database of its own and drops it afterwards.
 const { execFileSync } = require('child_process');
 const { splitStatements } = require('../src/lib/ddl_statements');
+const { compareModels, generateAlterScript, allSelectableKeys } = require('../src/lib/model_compare_util');
 const {
   field, index, order, project, createScript, alterScript, edit,
 } = require('./fixtures/sqlserver_order');
@@ -211,4 +212,13 @@ const description = (database, columnName) => rows(database, `SELECT CAST(value 
     expect(description(database)).toBe('訂單');
   });
 
+  test('a model compare drops a ticked index and retypes a column under another', () => {
+    const target = project([edit(order(), (e) => { e.indexes.push(index('IX_ORDER_QTY', ['QTY'])); })]);
+    const source = project([edit(order(), (e) => { e.fields[1].type = 'varchar'; e.fields[1].len = 30; })]);
+    runSplit(database, createScript(target));
+    const result = compareModels(source, target);
+    runSplit(database, generateAlterScript(result, allSelectableKeys(result), target));
+    expect(column(database, 'NAME').slice(0, 4)).toEqual(['varchar', '30', '0', '0']);
+    expect(indexes(database)).toEqual([['IX_ORDER_NAME', '0', 'NAME']]);
+  });
 });

@@ -2,6 +2,10 @@ import demo from '../src/lib/template/教学管理系统.pdma.json';
 import {
   compareModels, selectChanges, generateAlterScript, mergeSelected, allSelectableKeys,
 } from '../src/lib/model_compare_util';
+import {splitStatements} from '../src/lib/ddl_statements';
+import {
+  index as orderIndex, order, project, edit,
+} from './fixtures/sqlserver_order';
 
 jest.mock('../src/lib/dbobject_util', () => ({
   getDbObjectDDL: (obj, ds, dbId, kind) => `-- ${kind} ${obj.type} ${obj.defKey}`,
@@ -10,7 +14,7 @@ jest.mock('../src/lib/dbobject_util', () => ({
 const clone = () => JSON.parse(JSON.stringify(demo));
 const find = (ds, key) => ds.entities.find(e => e.defKey === key);
 const item = (r, key) => r.items.find(i => i.key === key);
-const all = (r) => allSelectableKeys(r);
+const all = r => allSelectableKeys(r);
 
 describe('compareModels', () => {
   test('identical models yield no items', () => {
@@ -197,5 +201,31 @@ describe('dbObjects', () => {
     expect(merged.dbObjects.map(o => o.defKey).sort()).toEqual(['P1', 'P2']);
     expect(merged.dbObjects.find(o => o.defKey === 'P2').id).toBe('t2');
     expect(compareModels(source, merged).dbObjectChanges).toEqual([]);
+  });
+});
+
+describe('SQL Server indexes', () => {
+  const statements = sql => splitStatements(sql, 'mssql');
+  const at = (list, pattern) => list.findIndex(s => pattern.test(s));
+
+  test('a ticked deleted index is dropped', () => {
+    const target = project([edit(order(), (e) => { e.indexes.push(orderIndex('IX_ORDER_QTY', ['QTY'])); })]);
+    const r = compareModels(project([order()]), target);
+    const removed = item(r, 'entity:t_order').children.find(c => c.part === 'index');
+    expect(removed).toMatchObject({opt: 'delete', defKey: 'IX_ORDER_QTY'});
+    const list = statements(generateAlterScript(r, [removed.key], target));
+    expect(list).toContain("IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ORDER_QTY' "
+      + "AND object_id = OBJECT_ID(N'[dbo].[T_ORDER]')) DROP INDEX [IX_ORDER_QTY] ON [dbo].[T_ORDER]");
+    expect(list).toContain('CREATE INDEX IX_ORDER_NAME ON T_ORDER(NAME)');
+    expect(list.filter(s => /CREATE INDEX IX_ORDER_QTY/.test(s))).toEqual([]);
+  });
+
+  test('a retyped column under an index that does not differ has the index built again', () => {
+    const target = project([order()]);
+    const r = compareModels(project([edit(order(), (e) => { e.fields[1].type = 'varchar'; })]), target);
+    const list = statements(generateAlterScript(r, all(r), target));
+    expect(at(list, /DROP INDEX \[IX_ORDER_NAME\]/)).toBeGreaterThanOrEqual(0);
+    expect(at(list, /DROP INDEX \[IX_ORDER_NAME\]/)).toBeLessThan(at(list, /ALTER COLUMN \[NAME\] varchar\(20\)/));
+    expect(at(list, /ALTER COLUMN \[NAME\]/)).toBeLessThan(at(list, /^CREATE INDEX IX_ORDER_NAME/i));
   });
 });

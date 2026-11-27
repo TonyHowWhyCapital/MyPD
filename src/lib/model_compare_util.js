@@ -208,10 +208,11 @@ export const compareModels = (source, target, options = {}) => {
 
 const childSelected = (selected, item, child) => selected.has(child.key) || selected.has(item.key);
 
-const applyIndexSelection = (info, selected, item) => {
+// current: the indexes of a table whose indexes do not differ
+const applyIndexSelection = (info, selected, item, current) => {
   const picked = (info?.diffs || []).filter(i => item.children
     .some(c => c.part === 'index' && lower(c.defKey) === lower(i.defKey) && childSelected(selected, item, c)));
-  let list = (info?.targetIndexes || []).slice();
+  let list = (info ? info.targetIndexes : current || []).slice();
   picked.forEach((i) => {
     const at = list.findIndex(x => lower(x.defKey) === lower(i.defKey));
     if (i.opt === 'delete') list = list.filter((x, n) => n !== at);
@@ -241,10 +242,12 @@ export const selectChanges = (result, selectedKeys) => {
     const fieldAdded = keep(d.fieldAdded, f => f.defKey);
     const fieldRemoved = keep(d.fieldRemoved, f => f.defKey);
     const fieldModified = keep(d.fieldModified, f => f.defKey);
-    const {picked, list} = applyIndexSelection(result.indexInfo?.[item.key], selected, item);
+    const {picked, list} = applyIndexSelection(result.indexInfo?.[item.key], selected, item,
+      d.newIndexes);
     if (!baseChanged && !fieldAdded && !fieldRemoved && !fieldModified && picked.length === 0) {
       return out;
     }
+    const indexRemoved = picked.filter(i => i.opt === 'delete').map(i => i.target);
     return out.concat({
       ...change,
       data: {
@@ -254,6 +257,7 @@ export const selectChanges = (result, selectedKeys) => {
         fieldRemoved,
         fieldModified,
         indexChanged: picked.length > 0,
+        indexRemoved: indexRemoved.length > 0 ? indexRemoved : null,
         newIndexes: list,
       },
     });

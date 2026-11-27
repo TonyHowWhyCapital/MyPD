@@ -30,7 +30,8 @@
     &:nth-child(2) { width: 26%; }
     &:nth-child(3) { width: 176px; }
     &:nth-child(4) { width: 84px; }
-    &:nth-child(6) { width: 140px; }
+    // six actions of 22px and the padding of the cell
+    &:nth-child(6) { width: 156px; }
   }
   tbody tr {
     &:hover {
@@ -72,6 +73,10 @@
       direction: ltr;
       unicode-bidi: embed;
     }
+  }
+  // an action that does not fit is cut, never turned into an ellipsis
+  td.actions {
+    text-overflow: clip;
   }
   .actions > a {
     cursor: pointer;

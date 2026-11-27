@@ -1,0 +1,389 @@
+// The query tab.
+@import "~style";
+@import "./night.less";
+
+@sql-bad-bg: fade(@danger-color, 10%);
+@sql-ok-bg: fade(@success-color, 12%);
+@sql-warn-bg: fade(@warring-color, 14%);
+
+.@{prefix}-sqlconsole {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 6px 8px 8px;
+  box-sizing: border-box;
+  color: @font-color;
+  background: @background-color;
+  // the tab body of the workspace has its own padding, so the tab fills what is left of it
+  &-editor {
+    flex: 3 1 0;
+    min-height: 80px;
+    overflow: hidden;
+    border: 1px solid @primary-border-color;
+    border-radius: @radius-field;
+  }
+  &-response {
+    display: flex;
+    flex: 2 1 0;
+    flex-direction: column;
+    min-height: 120px;
+  }
+  // where the database said a statement failed
+  .ace_marker-layer &-mark {
+    position: absolute;
+    border-bottom: 2px solid @danger-color;
+    background: fade(@danger-color, 28%);
+  }
+  .ace_marker-layer &-mark-line {
+    position: absolute;
+    background: fade(@danger-color, 20%);
+  }
+  &-noconn {
+    margin: auto;
+    padding: 40px 20px;
+    text-align: center;
+    &-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: @main-font-color;
+    }
+    &-hint {
+      margin: 8px 0 16px;
+      color: @second-font-color;
+    }
+  }
+}
+
+// run button on the left, the choices on the right
+.@{prefix}-sqlconsole-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding-bottom: 8px;
+  .@{prefix}-button {
+    margin: 0;
+    min-width: 0;
+    height: 28px;
+    padding: 0 14px;
+    > .fa {
+      margin-right: 6px;
+    }
+  }
+  &-space {
+    flex: 1;
+  }
+  &-field {
+    display: inline-flex;
+    align-items: center;
+    > i {
+      margin-right: 6px;
+      font-style: normal;
+      font-size: 12px;
+      color: @second-font-color;
+    }
+  }
+  &-select {
+    display: inline-block;
+    &-conn {
+      width: 170px;
+    }
+    &-db {
+      width: 160px;
+    }
+    &-rows {
+      width: 100px;
+    }
+  }
+}
+
+// the lower block
+.@{prefix}-sqlconsole-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid @primary-border-color;
+  border-radius: @radius-field;
+  &-tabs {
+    display: flex;
+    flex: none;
+    overflow-x: auto;
+    background: @tr-background;
+    border-bottom: 1px solid @primary-border-color;
+  }
+  &-tab {
+    flex: none;
+    padding: 0 14px;
+    line-height: 30px;
+    font-size: 13px;
+    color: @second-font-color;
+    white-space: nowrap;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    &:hover {
+      color: @primary-color;
+    }
+    &-on {
+      color: @primary-color;
+      font-weight: 600;
+      border-bottom-color: @primary-color;
+    }
+  }
+  &-body {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+  &-empty {
+    padding: 24px;
+    text-align: center;
+    color: @third-font-color;
+  }
+}
+
+// one result set: a bar above its grid
+.@{prefix}-sqlconsole-result {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  &-bar {
+    display: flex;
+    flex: none;
+    align-items: center;
+    padding: 4px 8px;
+    gap: 8px;
+    .@{prefix}-button {
+      margin: 0;
+      min-width: 0;
+      height: 24px;
+      padding: 0 10px;
+      font-size: 12px;
+      line-height: 22px;
+      > .fa {
+        margin-right: 5px;
+      }
+    }
+  }
+  &-count {
+    font-size: 12px;
+    color: @second-font-color;
+  }
+  &-space {
+    flex: 1;
+  }
+  &-grid {
+    flex: 1;
+    min-height: 0;
+    padding: 0 8px 8px;
+  }
+}
+
+// the execution summary
+.@{prefix}-sqlconsole-summary {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  font-size: 13px;
+  &-head {
+    flex: none;
+    padding: 6px 12px;
+    font-size: 12px;
+    color: @second-font-color;
+    > em {
+      margin-left: 10px;
+      font-style: normal;
+      color: @warring-color;
+    }
+  }
+  &-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th {
+      position: sticky;
+      top: 0;
+      z-index: 1;
+      padding: 5px 10px;
+      text-align: left;
+      font-weight: 600;
+      color: @second-font-color;
+      background: @tr-background;
+      border-bottom: 1px solid @primary-border-color;
+    }
+    td {
+      padding: 6px 10px;
+      vertical-align: top;
+      border-bottom: 1px solid @primary-border-color-simple;
+    }
+  }
+  &-no {
+    width: 44px;
+    color: @third-font-color;
+    white-space: nowrap;
+  }
+  &-status {
+    width: 92px;
+    white-space: nowrap;
+  }
+  &-num {
+    width: 84px;
+    text-align: right !important;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  &-row-link:hover > td {
+    cursor: pointer;
+    background: fade(@primary-color, 6%);
+  }
+  &-text {
+    word-break: break-word;
+    a {
+      cursor: pointer;
+      color: @primary-color;
+    }
+  }
+  &-message {
+    white-space: pre-wrap;
+    user-select: text;
+  }
+  &-note {
+    margin-left: 8px;
+    font-size: 12px;
+    color: @third-font-color;
+  }
+  &-row-failed &-message {
+    color: @danger-color;
+  }
+  &-badge {
+    display: inline-block;
+    padding: 0 8px;
+    line-height: 20px;
+    font-size: 12px;
+    border-radius: 10px;
+    color: @second-font-color;
+    background: @four-font-color;
+    > .fa {
+      margin-right: 4px;
+    }
+    &-done {
+      color: @success-color;
+      background: @sql-ok-bg;
+    }
+    &-failed {
+      color: @danger-color;
+      background: @sql-bad-bg;
+    }
+    &-cancelled {
+      color: @warring-color;
+      background: @sql-warn-bg;
+    }
+    &-running {
+      color: @primary-color;
+      background: fade(@primary-color, 12%);
+      > .fa {
+        animation: chiner-sqlconsole-spin 1s infinite linear;
+      }
+    }
+  }
+  &-refused {
+    padding: 16px;
+    &-head {
+      color: @danger-color;
+      > .fa {
+        margin-right: 6px;
+      }
+    }
+    &-text {
+      margin-top: 8px;
+      user-select: text;
+    }
+    &-raw {
+      margin: 8px 0 0;
+      padding: 8px 10px;
+      overflow: auto;
+      white-space: pre-wrap;
+      font-size: 12px;
+      user-select: text;
+      background: @tr-background;
+      border-radius: @radius-field;
+    }
+  }
+}
+@keyframes chiner-sqlconsole-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// the question before DROP, TRUNCATE, DELETE and UPDATE with no WHERE
+.@{prefix}-sqlconsole-danger {
+  max-height: 60vh;
+  overflow: auto;
+  font-size: 13px;
+  &-lead {
+    color: @warring-color;
+    > .fa {
+      margin-right: 6px;
+    }
+  }
+  &-target {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    margin: 10px 0;
+    padding: 8px 10px;
+    background: @tr-background;
+    border-radius: @radius-field;
+    dt {
+      color: @second-font-color;
+    }
+    dd {
+      margin: 0;
+      font-weight: 600;
+      word-break: break-all;
+    }
+  }
+  &-title {
+    margin-bottom: 4px;
+    color: @second-font-color;
+  }
+  &-list {
+    margin: 0;
+    padding-left: 20px;
+    li {
+      margin-bottom: 8px;
+    }
+    code {
+      display: block;
+      padding: 4px 8px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      font-size: 12px;
+      user-select: text;
+      background: @tr-background;
+      border-radius: @radius-field;
+    }
+  }
+  &-reason {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 2px;
+    > b {
+      color: @danger-color;
+    }
+    > span {
+      color: @third-font-color;
+    }
+  }
+  &-more {
+    color: @third-font-color;
+  }
+}

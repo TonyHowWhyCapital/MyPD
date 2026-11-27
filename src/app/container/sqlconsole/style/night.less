@@ -1,0 +1,82 @@
+@import "~style";
+// the tones of the night theme (only the variables are taken, no rule is repeated)
+@import (reference) "../../../../style/night.less";
+
+@n-bad: #ff7b86;
+@n-warn: #ffa45c;
+@n-good: #5fd08f;
+
+// The theme turns every element dark with rules of no weight and !important; what must keep a
+// meaning of its own here (the badges, the failure, the tab strip, the question) is given back.
+body[theme='themeNigh'] {
+  .@{prefix}-sqlconsole-editor, .@{prefix}-sqlconsole-panel {
+    border-color: @n-border !important;
+  }
+  .@{prefix}-sqlconsole-toolbar-field > i, .@{prefix}-sqlconsole-summary-head,
+  .@{prefix}-sqlconsole-panel-tab, .@{prefix}-sqlconsole-result-count,
+  .@{prefix}-sqlconsole-summary-scroll th, .@{prefix}-sqlconsole-noconn-hint,
+  .@{prefix}-sqlconsole-danger-title, .@{prefix}-sqlconsole-danger-target dt {
+    color: @n-dim !important;
+  }
+  .@{prefix}-sqlconsole-summary-no, .@{prefix}-sqlconsole-summary-note,
+  .@{prefix}-sqlconsole-panel-empty, .@{prefix}-sqlconsole-danger-more,
+  .@{prefix}-sqlconsole-danger-reason > span {
+    color: @n-dim !important;
+  }
+  .@{prefix}-sqlconsole-panel-tabs, .@{prefix}-sqlconsole-summary-scroll th {
+    background-color: @n-raised !important;
+  }
+  .@{prefix}-sqlconsole-panel-tab-on, .@{prefix}-sqlconsole-summary-text a {
+    color: @n-accent !important;
+  }
+  .@{prefix}-sqlconsole-panel-tab-on {
+    border-bottom-color: @n-accent !important;
+  }
+  .@{prefix}-sqlconsole-summary-head > em, .@{prefix}-sqlconsole-danger-lead,
+  .@{prefix}-sqlconsole-danger-lead > .fa {
+    color: @n-warn !important;
+  }
+  .@{prefix}-sqlconsole-summary-row-failed .@{prefix}-sqlconsole-summary-message,
+  .@{prefix}-sqlconsole-summary-refused-head, .@{prefix}-sqlconsole-summary-refused-head > .fa,
+  .@{prefix}-sqlconsole-danger-reason > b {
+    color: @n-bad !important;
+  }
+  .@{prefix}-sqlconsole-summary-badge-done, .@{prefix}-sqlconsole-summary-badge-done > .fa {
+    color: @n-good !important;
+  }
+  .@{prefix}-sqlconsole-summary-badge-done {
+    background-color: fade(@n-good, 14%) !important;
+  }
+  .@{prefix}-sqlconsole-summary-badge-failed, .@{prefix}-sqlconsole-summary-badge-failed > .fa {
+    color: @n-bad !important;
+  }
+  .@{prefix}-sqlconsole-summary-badge-failed {
+    background-color: fade(@n-bad, 14%) !important;
+  }
+  .@{prefix}-sqlconsole-summary-badge-cancelled, .@{prefix}-sqlconsole-summary-badge-cancelled > .fa {
+    color: @n-warn !important;
+  }
+  .@{prefix}-sqlconsole-summary-badge-cancelled {
+    background-color: fade(@n-warn, 14%) !important;
+  }
+  .@{prefix}-sqlconsole-summary-badge-running, .@{prefix}-sqlconsole-summary-badge-running > .fa {
+    color: @n-accent !important;
+  }
+  .@{prefix}-sqlconsole-summary-badge-running {
+    background-color: fade(@n-accent, 14%) !important;
+  }
+  .@{prefix}-sqlconsole-summary-badge-waiting, .@{prefix}-sqlconsole-summary-badge-notRun,
+  .@{prefix}-sqlconsole-summary-badge-info {
+    background-color: @n-raised !important;
+  }
+  .@{prefix}-sqlconsole-summary-scroll td {
+    border-bottom-color: @n-border !important;
+  }
+  .@{prefix}-sqlconsole-summary-row-link:hover > td {
+    background-color: @n-hover !important;
+  }
+  .@{prefix}-sqlconsole-summary-refused-raw, .@{prefix}-sqlconsole-danger-target,
+  .@{prefix}-sqlconsole-danger-list code {
+    background-color: @n-field !important;
+  }
+}

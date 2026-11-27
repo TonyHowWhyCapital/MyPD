@@ -1,0 +1,55 @@
+// The draft of one query tab: read once when the tab opens, held in state, written back a moment
+// after the last change, at once when a run starts and when the tab goes. This tab is the only
+// writer of its draft.
+import {
+  useCallback, useEffect, useRef, useState,
+} from 'react';
+import { userDataDir } from '../../../lib/middle';
+import { draftDir, openDrafts } from '../../../lib/sqlconsole/drafts';
+
+export const SAVE_AFTER = 800;
+
+/**
+ * @param {string} projectFile  '' before the first save: the draft then lasts as long as the window
+ * @param {string} draftId
+ * @returns {{draft: Object, update: (patch: Object) => void, flush: () => void}}
+ *   draft: {id, text, connKey, database, maxRows} of lib/sqlconsole/drafts.js
+ *   update merges a patch; flush writes what there is now, without waiting
+ */
+const useDraft = (projectFile, draftId) => {
+  const fileRef = useRef(projectFile);
+  fileRef.current = projectFile;
+  const storeOf = () => openDrafts(draftDir(userDataDir(), fileRef.current));
+  const [draft, setDraft] = useState(() => storeOf().read(draftId));
+  const latest = useRef(draft);
+  const timer = useRef(null);
+  const dirty = useRef(false);
+  const flush = useCallback(() => {
+    clearTimeout(timer.current);
+    timer.current = null;
+    if (dirty.current) {
+      dirty.current = false;
+      storeOf().write(latest.current);
+    }
+  }, []);
+  const update = useCallback((patch) => {
+    latest.current = { ...latest.current, ...patch };
+    dirty.current = true;
+    setDraft(latest.current);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, SAVE_AFTER);
+  }, []);
+  // a project saved for the first time moves the drafts to its own directory
+  const movedFrom = useRef(projectFile);
+  useEffect(() => {
+    if (movedFrom.current !== projectFile && latest.current.text.trim()) {
+      dirty.current = true;
+      flush();
+    }
+    movedFrom.current = projectFile;
+  }, [projectFile]);
+  useEffect(() => flush, []);
+  return { draft, update, flush };
+};
+
+export default useDraft;

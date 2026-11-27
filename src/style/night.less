@@ -17,6 +17,11 @@
 @n-text: #d5dbe7;
 @n-dim: #8d99ad;
 @n-accent: #7ba6ff;
+// Tree levels, the night tints of @level-*-color
+@n-level-group: #8fb2f5;
+@n-level-project: #f0f3f9;
+@n-level-category: #5cc9bd;
+@n-level-item: @n-text;
 
 body[theme='themeNigh'] {
   color-scheme: dark;
@@ -166,6 +171,54 @@ body[theme='themeNigh'] {
 
   [class*='-listselect-opt-normal'], [class*='-listselect-opt-ind'] {
     border-color: @n-dim !important;
+  }
+
+  // Tree levels. They sit before the states below, so a hover, a selection or a missing file wins.
+  :where(.@{prefix}-project-explorer-row-group),
+  :where(.@{prefix}-project-explorer-row-group *),
+  :where(.@{prefix}-project-explorer-row-ungrouped),
+  :where(.@{prefix}-project-explorer-row-ungrouped *),
+  :where(.@{prefix}-menu-container-fold-item-name-parent-groups) {
+    color: @n-level-group !important;
+  }
+  :where(.@{prefix}-project-explorer-row-project),
+  :where(.@{prefix}-project-explorer-row-project *),
+  :where(.@{prefix}-home-root),
+  :where(.@{prefix}-home-root *) {
+    color: @n-level-project !important;
+  }
+  :where(.@{prefix}-project-explorer-row-category),
+  :where(.@{prefix}-project-explorer-row-category *),
+  :where(.@{prefix}-project-explorer-row-cover),
+  :where(.@{prefix}-project-explorer-row-cover *),
+  :where(.@{prefix}-menu-container-fold-item-name-parent:not(.@{prefix}-menu-container-fold-item-name-parent-groups)),
+  :where(.@{prefix}-home-cover),
+  :where(.@{prefix}-home-cover *) {
+    color: @n-level-category !important;
+  }
+  // the counts and badges stay muted
+  :where(.@{prefix}-project-explorer-row-count),
+  :where(.@{prefix}-project-explorer-row-badge-missing),
+  :where(.@{prefix}-project-explorer-row-missing),
+  :where(.@{prefix}-project-explorer-row-missing *) {
+    color: @n-dim !important;
+  }
+  :where(.@{prefix}-project-explorer-row-badge:not(.@{prefix}-project-explorer-row-badge-missing)) {
+    color: @n-accent !important;
+  }
+  :where(.@{prefix}-project-explorer-row:hover),
+  :where(.@{prefix}-project-explorer-row:hover *) {
+    background-color: @n-hover !important;
+  }
+  :where(.@{prefix}-project-explorer-row-selected),
+  :where(.@{prefix}-project-explorer-row-selected *) {
+    color: @n-accent !important;
+    background-color: @n-selected !important;
+  }
+  :where(.@{prefix}-project-explorer-row-note),
+  :where(.@{prefix}-project-explorer-row-note:hover) {
+    color: @n-dim !important;
+    background-color: @n-surface !important;
   }
 
   // Model tree

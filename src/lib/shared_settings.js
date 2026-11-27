@@ -49,37 +49,6 @@ const compactProps = props => Object.keys(props || {}).reduce((p, k) => {
 const isDictTemplate = t => t.applyFor === 'dictSQLTemplate' && t.type === 'dbDDL';
 const dictTemplate = ds => (ds.profile?.codeTemplates || []).find(isDictTemplate);
 
-// removing a UI hint leaves no field pointing at it
-const clearUiHints = (ds) => {
-  const ids = new Set((ds.profile?.uiHint || []).map(u => u.id));
-  const clear = f => (f.uiHint && !ids.has(f.uiHint) ? {...f, uiHint: ''} : f);
-  // -> the same list when nothing in it changed
-  const mapList = (list, fn) => {
-    const next = list && list.map(fn);
-    return next && next.some((item, i) => item !== list[i]) ? next : list;
-  };
-  const sheet = (e) => {
-    const fields = mapList(e.fields, clear);
-    return fields === e.fields ? e : {...e, fields};
-  };
-  const initFields = ds.profile?.default?.entityInitFields;
-  const nextInit = mapList(initFields, clear);
-  return {
-    ...ds,
-    ..._.pickBy({
-      entities: mapList(ds.entities, sheet),
-      views: mapList(ds.views, sheet),
-      logicEntities: mapList(ds.logicEntities, sheet),
-      standardFields: mapList(ds.standardFields, sheet),
-      domains: mapList(ds.domains, clear),
-    }, v => v !== undefined),
-    profile: nextInit === initFields ? ds.profile : {
-      ...ds.profile,
-      default: {...ds.profile.default, entityInitFields: nextInit},
-    },
-  };
-};
-
 // `place` is where the 設定 dialog shows the setting (ids under `config.` of the language pack).
 // `read` gives the value of a project in the form two projects compare in, `apply` writes such
 // a value into a project. Ids never take part: the same value reads the same in every project.
@@ -104,13 +73,10 @@ export const SHARED_FIELDS = [
     read: ds => (ds.profile?.uiHint || []).map(u => ({defKey: u.defKey, defName: u.defName})),
     apply: (ds, value) => {
       const current = ds.profile?.uiHint || [];
-      return clearUiHints({
-        ...ds,
-        profile: {
-          ...ds.profile,
-          uiHint: value.map(u => ({...byKey(current, u.defKey), ...u, id: byKey(current, u.defKey)?.id || Math.uuid()})),
-        },
-      });
+      const shared = value.map(u => ({...byKey(current, u.defKey), ...u, id: byKey(current, u.defKey)?.id || Math.uuid()}));
+      // fields of the model point at the hints, so one only this project has is kept
+      const own = current.filter(u => !byKey(value, u.defKey));
+      return {...ds, profile: {...ds.profile, uiHint: shared.concat(own)}};
     },
   },
   {

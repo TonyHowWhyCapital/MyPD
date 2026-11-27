@@ -179,20 +179,23 @@ describe('shared settings', () => {
     expect(diffSettings(next, portable)).toEqual([]);
   });
 
-  test('a UI hint that is no longer shared leaves no field pointing at it', () => {
+  test('a UI hint only this project has is kept, with the fields that point at it', () => {
     const a = clone(shop());
     const select = a.profile.uiHint.find(u => u.defKey === 'Select').id;
     a.entities[0].fields[0].uiHint = select;
     a.domains[0].uiHint = select;
     deepFreeze(a);
     const portable = clone(portableSettings(a));
-    portable.profile.uiHint = portable.profile.uiHint.filter(u => u.defKey !== 'Select');
+    portable.profile.uiHint = portable.profile.uiHint.filter(u => u.defKey !== 'Select')
+      .concat({ defKey: 'Slider', defName: '滑桿' });
     expect(diffSettings(a, portable)).toEqual(['uiHint']);
     const next = applySettings(a, portable);
-    expect(next.profile.uiHint.map(u => u.defKey)).not.toContain('Select');
-    expect(next.entities[0].fields[0].uiHint).toBe('');
-    expect(next.domains[0].uiHint).toBe('');
+    expect(next.profile.uiHint.map(u => u.defKey)).toEqual(expect.arrayContaining(['Select', 'Slider']));
+    expect(next.entities[0].fields[0].uiHint).toBe(select);
+    expect(next.domains[0].uiHint).toBe(select);
     expect(danglingOf(next)).toEqual([]);
+    // the project now has every shared hint, its own extra one does not make it differ again
+    expect(diffSettings(next, portable)).toEqual([]);
   });
 
   test('settings a copy does not have stay as they are', () => {
@@ -220,7 +223,8 @@ describe('shared settings', () => {
     };
     const next = applySettings(a, exported);
     expect(next.profile.relationType).toBe('entity');
-    expect(next.profile.uiHint.map(u => [u.defKey, u.defName])).toEqual([['Input', '輸入框'], ['Slider', '滑桿']]);
+    expect(next.profile.uiHint.slice(0, 2).map(u => [u.defKey, u.defName])).toEqual([['Input', '輸入框'], ['Slider', '滑桿']]);
+    expect(next.profile.uiHint.length).toBe(a.profile.uiHint.length + 1);
     expect(next.profile.uiHint[0].id).toBe(a.profile.uiHint.find(u => u.defKey === 'Input').id);
     const tenant = next.profile.default.entityInitFields[0];
     expect(tenant.uiHint).toBe(next.profile.uiHint[1].id);

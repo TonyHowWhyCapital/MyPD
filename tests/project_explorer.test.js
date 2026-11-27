@@ -3,6 +3,7 @@ import {
   moveProject, explorerTree, projectContents, itemLabel, emptySelection, selectItem, isSelected,
   copySelection, hasCopySelection,
 } from '../src/lib/project_explorer';
+import { visibleRows, nodeId } from '../src/app/container/projectexplorer/rows';
 
 const h = (path, name = path) => ({ path, name, describe: '', avatar: '', openedTime: 1 });
 const withGroups = () => {
@@ -191,5 +192,51 @@ describe('selection inside another project', () => {
     expect(all).toMatchObject({ entities: ['e1', 'e2'], dicts: ['c1'], terms: ['t1', 't2'], reportTemplates: ['r1'] });
     expect(hasCopySelection(all)).toBe(true);
     expect(hasCopySelection(copySelection(contents, emptySelection(), '/p', { kind: 'selection' }))).toBe(false);
+  });
+
+  test('the cover is never part of a copy selection', () => {
+    const contents = projectContents({ entities: [{ id: 'e1' }], profile: {} });
+    const all = copySelection(contents, emptySelection(), '/p', { kind: 'project' });
+    expect(JSON.stringify(all)).not.toMatch(/cover/i);
+    expect(hasCopySelection(copySelection(contents, emptySelection(), '/p', { kind: 'selection' }))).toBe(false);
+  });
+});
+
+describe('the rows of the explorer', () => {
+  const contents = projectContents({ entities: [{ id: 'e1', defKey: 'T' }], profile: {} });
+  const rowsOf = (extra) => visibleRows({
+    histories: [h('/now'), h('/other'), h('/gone'), h('/loading')], groupState: emptyGroupState(),
+    expanded: {
+      [nodeId({ kind: 'ungrouped' })]: { kind: 'ungrouped' },
+      [nodeId({ kind: 'project', path: '/now' })]: { kind: 'project', path: '/now' },
+      [nodeId({ kind: 'project', path: '/other' })]: { kind: 'project', path: '/other' },
+      [nodeId({ kind: 'project', path: '/gone' })]: { kind: 'project', path: '/gone' },
+      [nodeId({ kind: 'project', path: '/loading' })]: { kind: 'project', path: '/loading' },
+    },
+    loaded: { '/other': { status: 'ready', contents } },
+    currentPath: '/now', currentContents: contents, missing: { '/gone': true }, ...extra,
+  });
+  const childrenOf = (rows, path) => rows.filter(r => r.node.path === path && r.node.kind !== 'project');
+
+  test('every ready project has the cover as its first child, before the categories', () => {
+    const rows = rowsOf();
+    ['/now', '/other'].forEach((path) => {
+      const kids = childrenOf(rows, path);
+      expect(kids[0].node).toEqual({ kind: 'cover', path });
+      expect(kids[0].level).toBe(kids[1].level);
+      expect(kids[1].node.kind).toBe('category');
+    });
+  });
+
+  test('a cover row is a leaf and has no selection order', () => {
+    const cover = childrenOf(rowsOf(), '/other')[0];
+    expect(cover.expandable).toBe(false);
+    expect(cover.order).toBeUndefined();
+  });
+
+  test('a project that is missing or still loading has no cover', () => {
+    const rows = rowsOf();
+    expect(childrenOf(rows, '/gone')).toEqual([]);
+    expect(childrenOf(rows, '/loading').map(r => r.node.kind)).toEqual(['note']);
   });
 });

@@ -2411,6 +2411,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
                 updateHistory={restProps.updateHistory}
                 showModel={() => _menuTypeChange('1')}
                 openItem={openExplorerItem}
+                openCover={openHome}
                 onCopy={mode === READING ? undefined : copyFromProject}
                 openCompare={filePath => openExtTool('modelCompare', {
                   initialSides: {A: {kind: 'current'}, B: {kind: 'file', filePath}},

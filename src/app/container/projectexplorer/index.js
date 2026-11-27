@@ -32,7 +32,7 @@ const initialExpanded = (histories, groupState, currentPath) => {
 // current one. Without it the copy entries stay out of the menus.
 export default React.memo(({
   prefix, config, dataSource, projectInfo, saveProject, close, open, updateHistory, showModel,
-  openItem, openCompare, onCopy, active = true,
+  openItem, openCover, openCompare, onCopy, active = true,
 }) => {
   const currentPrefix = getPrefix(prefix);
   const histories = config?.data?.[0]?.projectHistories || [];
@@ -149,6 +149,8 @@ export default React.memo(({
         if (!row.current) entries.push(menuItem('removeFromList', 'fa-trash-o'));
         return entries;
       }
+      case 'cover':
+        return node.path === projectInfo ? [] : [menuItem('switchHere', 'fa-external-link')];
       case 'category':
       case 'item':
         return node.path === projectInfo ? [] : [menuItem('switchHere', 'fa-external-link'), ...copyEntry];
@@ -229,6 +231,8 @@ export default React.memo(({
     if (node.kind === 'project') {
       if (row.current) showModel();
       else doSwitch(node.path);
+    } else if (node.kind === 'cover' && node.path === projectInfo) {
+      openCover();
     } else if (node.kind === 'item' && node.path === projectInfo) {
       openItem(node.category, node.id);
     }

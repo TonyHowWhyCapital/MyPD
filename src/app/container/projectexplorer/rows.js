@@ -7,6 +7,7 @@ export const nodeId = (n) => {
     case 'group': return `group:${n.id}`;
     case 'ungrouped': return 'ungrouped';
     case 'project': return `project:${n.path}`;
+    case 'cover': return `cover:${n.path}`;
     case 'category': return `category:${n.path}\u0000${n.key}`;
     case 'item': return `item:${n.path}\u0000${n.category}\u0000${n.id}`;
     default: return `note:${n.path}`;
@@ -47,6 +48,8 @@ export const visibleRows = ({ histories, groupState, expanded, loaded, currentPa
       });
       return;
     }
+    // the cover belongs to the project, so it comes before the categories
+    push({ kind: 'cover', path: h.path }, level + 1, { expandable: false });
     state.contents.forEach((category) => {
       const catNode = { kind: 'category', path: h.path, key: category.key };
       const catOpen = push(catNode, level + 1, {

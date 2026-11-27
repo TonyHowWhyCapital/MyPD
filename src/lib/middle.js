@@ -23,6 +23,8 @@ const fileExists = json.fileExists;
 const fileStat = json.fileStat;
 const getUiState = json.getUiState;
 const setUiState = json.setUiState;
+const getSharedSettings = json.getSharedSettings;
+const setSharedSettings = json.setSharedSettings;
 const showFileInFolder = json.showFileInFolder;
 const deleteFile = json.deleteFile;
 const dirname = json.dirname;
@@ -77,6 +79,8 @@ export {
   fileStat,
   getUiState,
   setUiState,
+  getSharedSettings,
+  setSharedSettings,
   showFileInFolder,
   deleteFile,
   dirname,

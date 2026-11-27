@@ -175,6 +175,27 @@
     align-items: center;
     //width: 210px;
     width: 264px;
+    &-home {
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 0 14px;
+      font-size: 14px;
+      line-height: 32px;
+      color: @font-color;
+      border: 1px solid @primary-border-color;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      & > i {
+        font-size: 16px;
+        margin-right: 8px;
+      }
+      &:hover {
+        color: @primary-color;
+        border-color: @primary-color;
+      }
+    }
     &-opt {
       font-weight: bold;
       width: 100%;
@@ -224,24 +245,75 @@
       margin-right: 10px;
     }
   }
+  // the project is the root of the model tree, so everything under it steps in
+  &-root {
+    display: flex;
+    align-items: center;
+    padding: 6px 10px 2px;
+    font-size: 14px;
+    font-weight: bold;
+    color: @main-font-color;
+    cursor: default;
+    & > i {
+      font-size: 16px;
+      margin-right: 8px;
+    }
+    & > img {
+      width: 18px;
+      height: 18px;
+      margin-right: 8px;
+      border-radius: 3px;
+      object-fit: cover;
+      flex-shrink: 0;
+    }
+    & > span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  &-rooted {
+    display: contents;
+    .@{prefix}-home-cover {
+      padding-left: 21px;
+    }
+    .@{prefix}-menu-container-fold-container {
+      margin-left: 16px;
+    }
+  }
   &-fold {
-    position: absolute;
-    right: 20px;
-    top: 10px;
-    z-index: 1;
+    margin-left: auto;
+    padding: 0 4px;
     cursor: pointer;
+  }
+  &-rail {
+    width: 100%;
+    height: 100%;
+    padding-top: 12px;
+    box-sizing: border-box;
+    text-align: center;
+    cursor: pointer;
+    background: @background-color;
+    border-right: 1px solid @primary-border-color;
+  }
+  &-menu-note {
+    padding: 24px 16px;
+    text-align: center;
+    color: @third-font-color;
+    font-size: 12px;
   }
   &-menu-search {
     color: @success-color;
   };
   &-resize-other {
-    width: calc(100% - (@menu-width + @left-tab-width));
     background: @home-background;
-    flex-grow: 1;
+    flex: 1 1 0;
+    min-width: 0;
   }
   &-resize-container {
     width: @menu-width + @left-tab-width;
     height: 100%;
+    flex: none;
     min-width: @menu-width + @left-tab-width;
     position: relative;
     &-line {
@@ -292,7 +364,7 @@
       flex-direction: row;
       justify-content: center;
       align-items: center;
-      right: 36px;
+      right: 12px;
       &-title {
         max-width: 300px;
         padding: 5px 10px;

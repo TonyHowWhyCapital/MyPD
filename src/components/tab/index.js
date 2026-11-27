@@ -17,9 +17,10 @@ const Header = React.memo(({
                              menuClick,
                              activeKey,
                              closeTab,
+                             headerExtra,
                            }) => {
   const calcTitle = (c) => {
-    if (position === 'left') {
+    if (position === 'left' || position === 'sidebar') {
       return <div className={`${currentPrefix}-tab-header-left-title`}>
         <span>{c.props.title}</span></div>;
     }
@@ -59,12 +60,13 @@ const Header = React.memo(({
           </Tooltip>
         </span>
       </DropDown>)}
+    {headerExtra}
   </div>;
 });
 
 const Tab = React.memo((
   {prefix, defaultActiveKey, onChange, closeTab, excess, dropDownMenus, menuClick, empty,
-    children = [], position, forwardRef, style, ...restProps}) => {
+    children = [], position, forwardRef, style, headerExtra, ...restProps}) => {
   const [activeKey, updateActiveKey] = useState();
   const _headerItemClick = (key) => {
     updateActiveKey(key);
@@ -101,6 +103,7 @@ const Tab = React.memo((
               dropDownMenus={dropDownMenus}
               menuClick={menuClick}
               activeKey={key}
+              headerExtra={headerExtra}
             />
           }
           <div className={`${prefix}-tab-content`}>

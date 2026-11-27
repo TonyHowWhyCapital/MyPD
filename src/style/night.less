@@ -32,7 +32,7 @@ body[theme='themeNigh'] {
     opacity: 0.7;
   }
 
-  :where(*:not(.@{prefix}-multiple-select-data-item-simple):not(.@{prefix}-er-comments):not(.sketch-picker > div:first-child *):not(.x6-graph-scroller *):not(.@{prefix}-home-container-body-right-list-tab-item-title):not(.@{prefix}-home-container-body-left-opt-item-icon-bg *):not(.ace_editor *):not(.@{prefix}-code-highlight *):not(.@{prefix}-node-tooltip-content-font-circle):not(.@{prefix}-tab-header-left .@{prefix}-tab-header-item-show):not(.@{prefix}-tab-header-left .@{prefix}-tab-header-item-show *):not(.@{prefix}-modal):not(.@{prefix}-loading):not(.@{prefix}-node-tooltip-content-color-edit-container-list *):not(.@{prefix}-report-design-paper *):not(.@{prefix}-report-preview-paper *):not(.@{prefix}-report-sample *):not(.@{prefix}-report-design-colour *)) {
+  :where(*:not(.@{prefix}-multiple-select-data-item-simple):not(.@{prefix}-er-comments):not(.sketch-picker > div:first-child *):not(.x6-graph-scroller *):not(.@{prefix}-home-container-body-right-list-tab-item-title):not(.@{prefix}-home-container-body-left-opt-item-icon-bg *):not(.ace_editor *):not(.@{prefix}-code-highlight *):not(.@{prefix}-node-tooltip-content-font-circle):not(.@{prefix}-tab-header-left .@{prefix}-tab-header-item-show):not(.@{prefix}-tab-header-left .@{prefix}-tab-header-item-show *):not(.@{prefix}-tab-header-sidebar .@{prefix}-tab-header-item-show):not(.@{prefix}-tab-header-sidebar .@{prefix}-tab-header-item-show *):not(.@{prefix}-modal):not(.@{prefix}-loading):not(.@{prefix}-node-tooltip-content-color-edit-container-list *):not(.@{prefix}-report-design-paper *):not(.@{prefix}-report-preview-paper *):not(.@{prefix}-report-sample *):not(.@{prefix}-report-design-colour *)) {
     color: @n-text !important;
     background-color: @n-surface !important;
   }
@@ -59,8 +59,13 @@ body[theme='themeNigh'] {
   :where(.@{prefix}-head),
   :where(.@{prefix}-head *),
   :where(.@{prefix}-tab-header-left),
+  :where(.@{prefix}-tab-header-sidebar),
   :where(.@{prefix}-tab-header-left .@{prefix}-tab-header-item-hidden),
-  :where(.@{prefix}-tab-header-left .@{prefix}-tab-header-item-hidden *) {
+  :where(.@{prefix}-tab-header-sidebar .@{prefix}-tab-header-item-hidden),
+  :where(.@{prefix}-tab-header-left .@{prefix}-tab-header-item-hidden *),
+  :where(.@{prefix}-tab-header-sidebar .@{prefix}-tab-header-item-hidden *),
+  :where(.@{prefix}-tab-header-sidebar .@{prefix}-home-fold),
+  :where(.@{prefix}-tab-header-sidebar .@{prefix}-home-fold *) {
     background-color: @n-chrome !important;
   }
   :where(.@{prefix}-toolbar) {

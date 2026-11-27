@@ -67,6 +67,7 @@ describe('the project explorer panel', () => {
   test('the current project is marked and expanded with its live categories', () => {
     const html = render();
     expect(html).toMatch(/chiner-project-explorer-row-current[^>]*>.*?目前專案<\/span>.*?<span class="chiner-project-explorer-row-badge">目前<\/span>/);
+    expect(html).toMatch(/首頁封面.*資料表/);
     expect(html).toContain('資料表');
     expect(html).toContain('業務詞彙表');
     expect(html).toContain('報告範本');

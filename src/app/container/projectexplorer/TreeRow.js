@@ -11,6 +11,7 @@ const rowIcon = (row) => {
     case 'group': return row.expanded ? 'fa-folder-open-o' : 'fa-folder-o';
     case 'ungrouped': return row.expanded ? 'fa-folder-open-o' : 'fa-folder-o';
     case 'project': return row.current ? 'fa-circle' : 'fa-circle-o';
+    case 'cover': return 'fa-home';
     case 'category': return categoryOf(row.node.key).icon;
     default: return '';
   }
@@ -19,6 +20,7 @@ const rowIcon = (row) => {
 const rowName = (row) => {
   switch (row.node.kind) {
     case 'ungrouped': return t('ungrouped');
+    case 'cover': return FormatMessage.string({ id: 'project.homeCover' });
     case 'category': return FormatMessage.string({ id: categoryOf(row.node.key).labelId });
     default: return row.name;
   }

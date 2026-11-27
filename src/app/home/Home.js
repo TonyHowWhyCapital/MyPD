@@ -6,12 +6,13 @@ import {Icon, Modal, openModal, Button, FormatMessage, SearchInput, Tooltip, Mes
 // eslint-disable-next-line import/extensions,import/named
 
 // eslint-disable-next-line import/named
-import { platform, getUiState, setUiState } from '../../lib/middle';
+import { platform, getUiState, setUiState, fileExists, dirSplicing } from '../../lib/middle';
 import ProjectEdit from '../container/projectedit';
 import ProjectList from './ProjectList';
 import './style/layout.less';
 import {getPrefix} from '../../lib/prefixUtil';
 import { version } from '../../../package';
+import { projectSuffix } from '../../../profile';
 
 import template from '../../lib/template';
 import {READING} from '../../lib/variable';
@@ -87,6 +88,24 @@ export default React.memo(({prefix, importProject, createProject, openTemplate,
         if (projectData && Object.keys(oldData).length > 0){
           renameProject(newDataSource, oldData, projectData);
         } else {
+          const existing = newDataSource.path
+            ? dirSplicing(newDataSource.path, `${newDataSource.name}.${projectSuffix}.json`) : '';
+          if (existing && fileExists(existing)) {
+            // the create dialog stays open behind the question, so No leaves the name to change
+            Modal.confirm({
+              title: FormatMessage.string({id: 'home.projectExistsTitle'}),
+              message: FormatMessage.string({
+                id: 'home.projectExistsConfirm',
+                data: {name: newDataSource.name, path: existing},
+              }),
+              lang,
+              onOk: () => {
+                modal && modal.close();
+                importProject(existing);
+              },
+            });
+            return;
+          }
           if (!newDataSource.describe){
             newDataSource.describe = newDataSource.name;
           }
@@ -142,7 +161,14 @@ export default React.memo(({prefix, importProject, createProject, openTemplate,
     _createProject(h);
   };
   const removeHistory = (h) => {
-    updateHistory('remove', h);
+    Modal.confirm({
+      title: FormatMessage.string({id: 'home.removeHistoryTitle'}),
+      message: FormatMessage.string({id: 'home.removeHistoryConfirm', data: {name: h.name || h.path}}),
+      lang,
+      onOk: () => {
+        updateHistory('remove', h);
+      },
+    });
   };
   const removeProject = (h) => {
     Modal.confirm({

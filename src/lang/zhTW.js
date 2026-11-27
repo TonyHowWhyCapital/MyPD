@@ -218,6 +218,10 @@ export default {
     "proConfig": "專案設定",
     "openProject": "按兩下開啟專案",
     "removeHistory": "移除",
+    "removeHistoryTitle": "移除確認",
+    "projectExistsTitle": "專案已經存在",
+    "projectExistsConfirm": "專案「{name}」已經存在（{path}），要直接開啟這個專案嗎？",
+    "removeHistoryConfirm": "確定將專案「{name}」從最近開啟的清單中移除嗎？專案檔案不會被刪除。",
     "openReading": "以唯讀模式開啟",
     "removeProject": "檔案從磁碟刪除",
     "page": "官方網站"

@@ -14,7 +14,7 @@ import CheckDetail from '../checkrule/CheckDetail';
 const LogicEntity = React.memo(({prefix, dataSource, entity, tabDataChange, tabKey,
                              group, getConfig, saveUserData, getDataSource, setMenuType,
                               updateDataSource, param, hasRender, hasDestory,
-                                  openCheckRuleConfig, jumpDetail}) => {
+                                  openCheckRuleConfig, jumpDetail, openDict}) => {
   const eventId = Math.uuid();
   const [key, setKey] = useState(Math.uuid());
   const tabRef = useRef(null);
@@ -85,6 +85,7 @@ const LogicEntity = React.memo(({prefix, dataSource, entity, tabDataChange, tabK
               isTab
               group={group.map(g => g.id)}
               getDataSource={getDataSource}
+              openDict={openDict}
               hasRender={hasRender}
               hasDestory={hasDestory}
               param={param}

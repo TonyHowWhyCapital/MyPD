@@ -8,7 +8,7 @@ import {getPrefix} from '../../../lib/prefixUtil';
 import {emptyField, getDefaultLogicSys, getLogicHeaders} from '../../../lib/datasource_util';
 
 export default React.memo(({prefix, dataSource, data, dataChange, getDataSource,
-                               hasRender, hasDestory, param, isTab, group}) => {
+                               hasRender, hasDestory, param, isTab, group, openDict}) => {
     const CheckboxGroup = Checkbox.CheckboxGroup;
     const Option = MultipleSelect.Option;
     const RadioGroup = Radio.RadioGroup;
@@ -120,6 +120,7 @@ export default React.memo(({prefix, dataSource, data, dataChange, getDataSource,
     const renderTable = () => {
       return <Table
         twinkle={param?.defKey}
+        openDict={openDict}
         allFieldOptions={allFieldOptions}
         search={search}
         needHideInGraph={false}

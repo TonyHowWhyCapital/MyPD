@@ -39,9 +39,18 @@
     &-group, &-ungrouped {
       font-size: 14px;
       font-weight: bold;
+      color: @level-group-color;
     }
     &-project {
       font-size: 13px;
+      font-weight: bold;
+      color: @level-project-color;
+    }
+    &-category, &-cover {
+      color: @level-category-color;
+    }
+    &-item {
+      color: @level-item-color;
     }
     &-current &-name {
       font-weight: bold;
@@ -53,6 +62,13 @@
     &-selected {
       background: @third-primary-color;
       color: @primary-color;
+    }
+    &-dragging {
+      opacity: 0.45;
+    }
+    &-drop-target {
+      background: @third-primary-color;
+      box-shadow: inset 0 0 0 1px @primary-color;
     }
     &-note {
       color: @third-font-color;

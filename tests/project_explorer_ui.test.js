@@ -78,6 +78,13 @@ describe('the project explorer panel', () => {
     expect(html).toMatch(/chiner-project-explorer-row-missing[^>]*>.*?搬走的專案.*?檔案不存在/);
   });
 
+  test('only project rows can be dragged', () => {
+    const html = render();
+    const draggable = html.match(/<div[^>]*draggable="true"[^>]*>/g) || [];
+    expect(draggable).toHaveLength(3);
+    draggable.forEach(tag => expect(tag).toContain('project-explorer-row-project'));
+  });
+
   test('a hidden panel renders nothing', () => {
     expect(render({ active: false })).toBe('');
   });

@@ -58,6 +58,10 @@
       &-selected {
         background: @third-primary-color;
         color: @primary-color;
+        // the name carries its level colour, so it has to take the selection colour itself
+        .@{prefix}-menu-container-fold-item-name-parent {
+          color: @primary-color;
+        }
       }
       & > span:first-child {
         i:first-child {
@@ -76,8 +80,13 @@
         &-parent {
           font-size: 14px;
           font-weight: bold;
+          color: @level-category-color;
+          &-groups {
+            color: @level-group-color;
+          }
         }
         &-child {
+          color: @level-item-color;
           &[style*='16px'] {
             & > i {
               left: 0;

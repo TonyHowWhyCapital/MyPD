@@ -60,6 +60,7 @@ export default React.memo(({prefix, open, create, rename, updateHistory, openTem
       mode={restProps?.mode}
       openTemplate={_openTemplate}
       updateHistory={updateHistory}
+      rename={_rename}
       prefix={currentPrefix}
       open={open}
     />}

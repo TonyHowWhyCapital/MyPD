@@ -1,7 +1,7 @@
 import {
   emptyGroupState, normalizeGroupState, validateGroupName, addGroup, renameGroup, removeGroup,
   moveProject, explorerTree, projectContents, itemLabel, emptySelection, selectItem, isSelected,
-  copySelection, hasCopySelection,
+  copySelection, hasCopySelection, resolveDrop, renameMembership, validateProjectName, groupOfPath,
 } from '../src/lib/project_explorer';
 import { visibleRows, nodeId } from '../src/app/container/projectexplorer/rows';
 
@@ -238,5 +238,71 @@ describe('the rows of the explorer', () => {
     const rows = rowsOf();
     expect(childrenOf(rows, '/gone')).toEqual([]);
     expect(childrenOf(rows, '/loading').map(r => r.node.kind)).toEqual(['note']);
+  });
+});
+
+describe('dropping a project on a row', () => {
+  const state = () => moveProject(moveProject(withGroups(), '/p/in-a.json', 'a'), '/p/in-b.json', 'b');
+  const drop = (dragPath, node) => resolveDrop(state(), dragPath, node);
+
+  test('a group row targets that group', () => {
+    expect(drop('/p/in-a.json', { kind: 'group', id: 'b' })).toEqual({ allowed: true, groupId: 'b' });
+  });
+
+  test('the ungrouped row targets no group', () => {
+    expect(drop('/p/in-a.json', { kind: 'ungrouped' })).toEqual({ allowed: true, groupId: '' });
+  });
+
+  test('a row of a project means the group of that project, children included', () => {
+    const rows = [
+      { kind: 'project', path: '/p/in-b.json' },
+      { kind: 'cover', path: '/p/in-b.json' },
+      { kind: 'category', path: '/p/in-b.json', key: 'entities' },
+      { kind: 'item', path: '/p/in-b.json', category: 'entities', id: 'e1' },
+      { kind: 'note', path: '/p/in-b.json' },
+    ];
+    rows.forEach(node => expect(drop('/p/in-a.json', node)).toEqual({ allowed: true, groupId: 'b' }));
+    expect(drop('/p/in-a.json', { kind: 'project', path: '/p/loose.json' })).toEqual({ allowed: true, groupId: '' });
+  });
+
+  test('the group the project is already in is not a target', () => {
+    expect(drop('/p/in-a.json', { kind: 'group', id: 'a' }).allowed).toBe(false);
+    expect(drop('/p/in-a.json', { kind: 'item', path: '/p/in-a.json', category: 'entities', id: 'e1' }).allowed).toBe(false);
+    expect(drop('/p/loose.json', { kind: 'ungrouped' }).allowed).toBe(false);
+  });
+
+  test('a missing target, an unknown group or no dragged project is not a target', () => {
+    expect(drop('/p/in-a.json', null).allowed).toBe(false);
+    expect(drop('/p/in-a.json', { kind: 'group', id: 'gone' }).allowed).toBe(false);
+    expect(drop('', { kind: 'group', id: 'b' }).allowed).toBe(false);
+  });
+
+  test('a project in a deleted group counts as ungrouped', () => {
+    const raw = { groups: [{ id: 'a', name: 'Core' }], membership: { '/p/x.json': 'zz' } };
+    expect(groupOfPath(raw, '/p/x.json')).toBe('');
+    expect(resolveDrop(raw, '/p/x.json', { kind: 'ungrouped' }).allowed).toBe(false);
+  });
+});
+
+describe('renaming a project', () => {
+  test('the group follows the file to its new path', () => {
+    const state = moveProject(withGroups(), '/p/old.json', 'a');
+    const next = renameMembership(state, '/p/old.json', '/p/new.json');
+    expect(next.membership).toEqual({ '/p/new.json': 'a' });
+  });
+
+  test('an ungrouped project or an unchanged path leaves the state alone', () => {
+    const state = moveProject(withGroups(), '/p/x.json', 'a');
+    expect(renameMembership(state, '/p/old.json', '/p/new.json')).toBe(state);
+    expect(renameMembership(state, '/p/x.json', '/p/x.json')).toBe(state);
+  });
+
+  test('a name must be a valid file name', () => {
+    expect(validateProjectName('訂單系統')).toBe('');
+    expect(validateProjectName('v1.2 草稿')).toBe('');
+    expect(validateProjectName('')).toBe('empty');
+    expect(validateProjectName('   ')).toBe('empty');
+    ['a/b', 'a\\b', 'a:b', 'a*b', 'a?b', 'a"b', 'a<b', 'a>b', 'a|b', ' a', 'a ', '.a', 'a.', 'a\u0001b']
+      .forEach(name => expect(validateProjectName(name)).toBe('invalid'));
   });
 });

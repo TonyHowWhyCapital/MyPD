@@ -26,17 +26,27 @@ const rowName = (row) => {
   }
 };
 
-export default React.memo(({ currentPrefix, row, selected, onToggle, onClick, onDoubleClick, onContextMenu }) => {
+export default React.memo(({
+  currentPrefix, row, selected, dragging, dropTarget, onToggle, onClick, onDoubleClick, onContextMenu,
+  onDragStart, onDragEnd, onDragOver, onDrop,
+}) => {
   const { node } = row;
   const base = `${currentPrefix}-project-explorer-row`;
   const style = { paddingLeft: 8 + row.level * INDENT };
   if (node.kind === 'note') {
-    return <div className={`${base} ${base}-note`} style={style}>{t(NOTE_ID[row.status])}</div>;
+    return <div
+      className={`${base} ${base}-note`}
+      style={style}
+      onDragOver={e => onDragOver(e, row)}
+      onDrop={e => onDrop(e, row)}
+    >{t(NOTE_ID[row.status])}</div>;
   }
   const classes = [base, `${base}-${node.kind}`];
   if (row.current) classes.push(`${base}-current`);
   if (row.missing) classes.push(`${base}-missing`);
   if (selected) classes.push(`${base}-selected`);
+  if (dragging) classes.push(`${base}-dragging`);
+  if (dropTarget) classes.push(`${base}-drop-target`);
   const showCount = node.kind === 'category' || node.kind === 'group' || node.kind === 'ungrouped';
   return <div
     className={classes.join(' ')}
@@ -45,6 +55,11 @@ export default React.memo(({ currentPrefix, row, selected, onToggle, onClick, on
     onClick={e => onClick(e, row)}
     onDoubleClick={e => onDoubleClick(e, row)}
     onContextMenu={e => onContextMenu(e, row)}
+    draggable={node.kind === 'project'}
+    onDragStart={e => onDragStart(e, row)}
+    onDragEnd={onDragEnd}
+    onDragOver={e => onDragOver(e, row)}
+    onDrop={e => onDrop(e, row)}
   >
     <span
       className={`${base}-arrow`}

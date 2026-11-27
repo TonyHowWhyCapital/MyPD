@@ -13,18 +13,17 @@ export const takeStayInExplorer = () => {
   return stay;
 };
 
-// Leaves the current project for the one in `path`. A project that is open is replaced by closing it
-// first, because the workspace keeps tabs, caches and version lists of the project it was mounted for.
-export const switchProject = ({ path, dataSource, saveProject, close, open }) => {
-  if (!fileExists(path)) {
-    Message.error({ title: t('fileMissing', { path }) });
-    return;
-  }
-  const go = () => {
-    stayInExplorer = true;
-    close();
-    open(FormatMessage.string({ id: 'readProject' }), path);
-  };
+// Reopens the workspace on `path`. The workspace keeps tabs, caches and version lists of the project
+// it was mounted for, so the project that is open is closed first.
+export const reopenProject = ({ path, close, open }) => {
+  stayInExplorer = true;
+  close();
+  open(FormatMessage.string({ id: 'readProject' }), path);
+};
+
+// Runs `go` once the project that is open has no unsaved changes: at once when it has none, else
+// after asking to save, to go on without saving, or to cancel.
+export const afterUnsavedChoice = ({ dataSource, saveProject, titleId, textId, saveId, withoutId }, go) => {
   if (!validateNeedSave(dataSource)) {
     go();
     return;
@@ -34,18 +33,29 @@ export const switchProject = ({ path, dataSource, saveProject, close, open }) =>
     modal && modal.close();
     fn();
   };
-  modal = openModal(<span>{t('switchUnsaved')}</span>, {
+  modal = openModal(<span>{t(textId)}</span>, {
     small: true,
     status: 'warring',
-    title: t('switchTitle'),
+    title: t(titleId),
     buttons: [
       <Button
         type='primary'
         key='save'
         onClick={done(() => saveProject(false, (failed) => { if (!failed) go(); }))}
-      >{t('saveAndSwitch')}</Button>,
-      <Button key='discard' onClick={done(go)}>{t('switchWithout')}</Button>,
+      >{t(saveId)}</Button>,
+      <Button key='discard' onClick={done(go)}>{t(withoutId)}</Button>,
       <Button key='cancel' onClick={done(() => {})}><FormatMessage id='button.cancel' /></Button>,
     ],
   });
+};
+
+// Leaves the current project for the one in `path`.
+export const switchProject = ({ path, dataSource, saveProject, close, open }) => {
+  if (!fileExists(path)) {
+    Message.error({ title: t('fileMissing', { path }) });
+    return;
+  }
+  afterUnsavedChoice({
+    dataSource, saveProject, titleId: 'switchTitle', textId: 'switchUnsaved', saveId: 'saveAndSwitch', withoutId: 'switchWithout',
+  }, () => reopenProject({ path, close, open }));
 };

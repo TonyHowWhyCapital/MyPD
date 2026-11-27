@@ -264,7 +264,7 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
           <span>
             <Icon type={menu[icon]} className={`${currentPrefix}-menu-container-fold-item-left`}/>
             <span
-              className={`${currentPrefix}-menu-container-fold-item-name ${currentPrefix}-menu-container-fold-item-name-parent`}
+              className={`${currentPrefix}-menu-container-fold-item-name ${currentPrefix}-menu-container-fold-item-name-parent${menu.type === 'groups' ? ` ${currentPrefix}-menu-container-fold-item-name-parent-groups` : ''}`}
             >
               {pName}
             </span>

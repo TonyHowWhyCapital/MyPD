@@ -425,7 +425,7 @@ export const executeDdl = (dataSource, config, conn, statements, onProgress) => 
 // A run of the query tab is short and is waited for: without the optimising compiler the tool
 // starts and connects about a quarter faster (1.45 s -> 1.1 s for SELECT 1, measured on
 // SQLite and SQL Server), and reading ten thousand rows does not need it.
-const QUICK_START = ['-XX:TieredStopAtLevel=1'];
+const quickStart = ['-XX:TieredStopAtLevel=1'];
 
 // Runs the units of the query tab (see ../sqlconsole/units.js) in their order on one connection
 // with auto-commit (mypd.SqlRun). Returns {promise, cancel}.
@@ -441,5 +441,5 @@ const QUICK_START = ['-XX:TieredStopAtLevel=1'];
 //   promise rejects with code CANCELLED.
 export const runSqlUnits = (dataSource, config, conn, options, onProgress) => {
   return runTool(dataSource, config, conn, 'sql', options, onProgress || (() => {}),
-    { stopByStdin: true, jvm: QUICK_START });
+    { stopByStdin: true, jvm: quickStart });
 };

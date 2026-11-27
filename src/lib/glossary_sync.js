@@ -137,7 +137,12 @@ fileChanged: false,
       if (differs) report.pushed.push(t.defName);
       return wasShared ? t : { ...t, shared: true };
     }
-    if (!differs) return wasShared ? t : { ...t, shared: true };
+    if (!differs) {
+      // equal texts take the later stamp on both sides: writing the older one back would let
+      // a stale edit of a third project win over the newer of these two
+      const later = time(f.updatedAt) > time(t.updatedAt) ? { updatedAt: f.updatedAt } : {};
+      return wasShared && !later.updatedAt ? t : { ...t, shared: true, ...later };
+    }
     report.updated.push(f.defName);
     const sharedPart = theirs.related;
     const localPart = (t.related || []).filter(id => projectOnly.has(id));

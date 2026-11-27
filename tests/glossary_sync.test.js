@@ -99,6 +99,33 @@ describe('syncGlossary content', () => {
   });
 });
 
+describe('syncGlossary equal texts with different stamps', () => {
+  test('both sides end on the later stamp, so a stale third edit cannot win', () => {
+    const olderHere = syncGlossary({
+      terms: [shared('a', 'Order', { updatedAt: T1 })],
+      synced: ['a'],
+      fileTerms: [fileTerm('a', 'Order', { updatedAt: T3 })],
+    });
+    expect(olderHere.terms[0].updatedAt).toBe(T3);
+    expect(olderHere.fileTerms[0].updatedAt).toBe(T3);
+    expect(olderHere.report.fileChanged).toBe(false);
+    const newerHere = syncGlossary({
+      terms: [shared('a', 'Order', { updatedAt: T3 })],
+      synced: ['a'],
+      fileTerms: [fileTerm('a', 'Order', { updatedAt: T1 })],
+    });
+    expect(newerHere.terms[0].updatedAt).toBe(T3);
+    expect(newerHere.fileTerms[0].updatedAt).toBe(T3);
+    // a third project that edited in between now loses to the file
+    const stale = syncGlossary({
+      terms: [shared('a', 'Old order', { updatedAt: T2 })],
+      synced: ['a'],
+      fileTerms: olderHere.fileTerms,
+    });
+    expect(stale.terms[0].defName).toBe('Order');
+  });
+});
+
 describe('syncGlossary membership', () => {
   test('in the file, new elsewhere: added to the project as shared', () => {
     const r = run({

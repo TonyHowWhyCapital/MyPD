@@ -2,21 +2,23 @@
 // its own, the other one takes the rest; a double click gives the size back to the layout.
 //
 // Props
-//   base    class prefix of the window
 //   axis    'x': the blocks stand side by side, 'y': one above the other
 //   side    'before' | 'after': the block that is sized, the one before or after the bar
 //   min     least size of that block, in px
 //   keep    least size left to the block on the other side, in px
 //   onSize  (px | null) => void, called once when the drag ends; null on a double click
 import React from 'react';
+import './style/index.less';
+import { getPrefix } from '../../lib/prefixUtil';
 
 // -> the size kept between `min` and what leaves `keep` to the other block
 export const clampSize = (size, min, room, keep) => Math.round(
   Math.max(min, Math.min(size, Math.max(min, room - keep))));
 
 export default React.memo(({
-  base, axis, side, min, keep, onSize,
+  axis, side, min, keep, onSize,
 }) => {
+  const base = getPrefix();
   const start = (e) => {
     e.preventDefault();
     const bar = e.currentTarget;

@@ -53,11 +53,19 @@ final class TestDataSqlCheck {
       this.typed = typed;
     }
 
+    /** A statement sent exactly as it was typed. */
+    static Checked verbatim(String sql) {
+      return new Checked(sql, null, 0, sql.length());
+    }
+
     /** Offset in the typed text of the character at `sent` (0-based) of the statement sent. */
     int original(int sent) {
       int at = sent + lead;
       if (sent < 0) {
         return -1;
+      }
+      if (map == null) {
+        return Math.min(at, typed);
       }
       return at < map.length ? map[at] : typed;
     }

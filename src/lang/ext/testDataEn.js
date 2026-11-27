@@ -345,6 +345,7 @@ export default {
         TOOL_FAILED: 'The database tool could not run',
         TOOL_ERROR: 'The database tool had an internal error',
         BAD_PARAMS: 'The database tool got wrong parameters',
+        TOO_MANY_ERRORS: 'This batch had too many errors and was stopped',
         BAD_NAME: 'The name of a table or column cannot be used',
         DRIVER_MISSING: 'The database driver was not found; check the driver in the connection settings',
         CONNECT_FAILED: 'Cannot connect to the database; check the address, the port and that the database is running',

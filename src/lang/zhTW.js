@@ -2213,6 +2213,111 @@ export default {
     "replaced": "共用設定已改為這個專案的設定。",
     "saveFail": "無法寫入共用設定"
   },
+  "sqlConsole": {
+    "toolbar": "SQL 查詢",
+    "tabTitle": "SQL 查詢 {no}",
+    "closeBusy": "查詢正在執行，關閉後會停止執行。確定關閉嗎？",
+    "connMissing": "這個資料庫連線已經不存在，請重新選擇連線。",
+    "nothingSelected": "選取的範圍裡沒有可執行的 SQL。請只選取一段範圍，或取消選取來執行全部。",
+    "noConn": {
+      "title": "這個專案還沒有資料庫連線",
+      "hint": "先新增一個資料庫連線，才能在這裡執行 SQL。",
+      "open": "設定資料庫連線"
+    },
+    "toolbarItem": {
+      "run": "執行",
+      "stop": "停止",
+      "stopping": "正在停止…",
+      "runTip": "執行（{key}）。有選取的文字時只執行選取的部分",
+      "stopTip": "停止執行，已完成的陳述式不會復原",
+      "incomplete": "這個連線缺少驅動程式或位址，請先到資料庫連線補齊",
+      "confirming": "正在等待確認",
+      "connection": "連線",
+      "database": "資料庫",
+      "loadingDatabases": "正在讀取資料庫清單…",
+      "maxRows": "最多回傳",
+      "rows": "{count} 列"
+    },
+    "panel": {
+      "summary": "執行摘要",
+      "result": "結果 {no}",
+      "idle": "輸入 SQL，按 {key} 執行。",
+      "tabs": "執行結果",
+      "scopeSelection": "只執行了選取的部分",
+      "summaryHead": "在 {conn} 執行了 {count} 段 SQL，耗時 {time}",
+      "summaryHeadRunning": "正在 {conn} 執行，共 {count} 段 SQL",
+      "summaryHeadStopped": "在 {conn} 執行，共 {count} 段 SQL，已停止",
+      "refusedTitle": "SQL 沒有送到資料庫"
+    },
+    "column": {
+      "no": "#",
+      "status": "狀態",
+      "message": "訊息",
+      "returned": "回傳列數",
+      "affected": "影響列數",
+      "time": "耗時"
+    },
+    "status": {
+      "done": "成功",
+      "info": "訊息",
+      "failed": "失敗",
+      "cancelled": "已停止",
+      "running": "執行中",
+      "waiting": "等待中",
+      "notRun": "未執行"
+    },
+    "text": {
+      "noResult": "未回傳結果集",
+      "result": "結果 {no}",
+      "cutRows": "超過最大列數，只保留前 {count} 列",
+      "cutBudget": "結果太大，只讀取了前 {count} 列",
+      "stopped": "已按停止鍵中止",
+      "toolFailed": "這條陳述式的結果沒有讀到",
+      "elided": "另有 {counts} 筆影響列數、{messages} 則訊息、{results} 個結果集未列出",
+      "line": "第 {line} 行",
+      "clickToSelect": "點一下，在編輯器裡選取這條陳述式"
+    },
+    "result": {
+      "rowCount": "{count} 列",
+      "exportCsv": "匯出 CSV",
+      "exportXlsx": "匯出 XLSX",
+      "copyAll": "複製全部",
+      "fileName": "查詢結果 {no}",
+      "exported": "已匯出 {count} 列"
+    },
+    "danger": {
+      "title": "確認執行",
+      "lead": "下面的陳述式會刪除或改動資料，執行後無法復原。",
+      "target": "執行位置",
+      "connection": "連線",
+      "host": "伺服器",
+      "database": "資料庫",
+      "statements": "涉及的陳述式",
+      "more": "另有 {count} 筆未列出",
+      "line": "第 {line} 行",
+      "run": "仍然執行",
+      "cancel": "取消",
+      "reason": {
+        "drop": "DROP，刪除物件",
+        "truncate": "TRUNCATE，清空整張資料表",
+        "deleteAll": "DELETE 沒有 WHERE，會刪除所有資料列",
+        "updateAll": "UPDATE 沒有 WHERE，會改動所有資料列"
+      }
+    },
+    "grid": {
+      "copyCell": "複製儲存格",
+      "copyRow": "複製整列",
+      "copyAll": "複製全部（含表頭）",
+      "exportCsv": "匯出 CSV",
+      "exportXlsx": "匯出 XLSX",
+      "textClipped": "共 {length} 個字元，只顯示前 {shown} 個",
+      "binary": "二進位，共 {length} 位元組",
+      "binaryClipped": "二進位，共 {length} 位元組，只顯示前 {shown} 位元組",
+      "cutRows": "已達最大列數，只顯示前 {count} 列",
+      "cutBudget": "結果太大，僅讀取了前 {count} 列",
+      "empty": "沒有資料列"
+    }
+  },
   "testData": {
     "menu": "產生測試資料",
     "title": "產生測試資料",
@@ -2557,6 +2662,7 @@ export default {
       "TOOL_FAILED": "資料庫工具無法執行",
       "TOOL_ERROR": "資料庫工具發生內部錯誤",
       "BAD_PARAMS": "資料庫工具收到不正確的參數",
+      "TOO_MANY_ERRORS": "這個批次的錯誤太多，已經停止執行",
       "BAD_NAME": "資料表或欄位的名稱無法使用",
       "DRIVER_MISSING": "找不到資料庫驅動程式，請檢查連線設定",
       "CONNECT_FAILED": "連不上資料庫，請檢查地址以及資料庫是否已啟動",

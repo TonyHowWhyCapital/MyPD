@@ -17,7 +17,7 @@ import java.util.Map;
  *
  * The only argument is params=<file>: a JSON file (owner-only, deleted here once read unless
  * "keepParams" is true) so that neither the password nor the url shows in the process list:
- *   {"mode":"count|keys|keyrows|query|check|write|ddl", "driver_class_name":..., "url":..., "username":...,
+ *   {"mode":"count|keys|keyrows|query|check|write|ddl|sql", "driver_class_name":..., "url":..., "username":...,
  *    "password":..., "out":<result file>, "dialect":<optional override>,
  *    count: "tables":[names]
  *    keys:  "table":..., "column":..., "limit":n
@@ -26,6 +26,8 @@ import java.util.Map;
  *    write: "dir":<bundle>, "existing":"append|clear", "onError":"rollback|skip",
  *           "progress":<file>, "batchSize":n}
  *    ddl:   "statements":[sql], "progress":<file>  (see ApplyDdl; never through TestDataSqlCheck)
+ *    sql:   "units":[{"sql":..., "oneSelect":bool}], "maxRows":n, "spool":<directory>,
+ *           "progress":<file>  (see SqlRun; never through TestDataSqlCheck)
  * The result file holds {"status":"SUCCESS","body":...} or {"status":"FAILED","body":{code,message,...}}.
  */
 public class TestData {
@@ -77,6 +79,10 @@ public class TestData {
           throw TestDataDiagnose.failure(e, db.dialect, q, null);
         }
       }
+    }
+    if ("sql".equals(mode)) {
+      // connects by itself: it listens for a stop before the login
+      return SqlRun.run(p);
     }
     try (TestDataDb db = TestDataDb.open(p)) {
       if ("count".equals(mode)) {

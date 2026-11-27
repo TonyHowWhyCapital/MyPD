@@ -17,7 +17,6 @@ import {
   VersionInfoBar, List, CompareList,
 } from 'components';
 import Dict from '../container/dict';
-import Glossary from '../container/glossary';
 import Entity from '../container/entity';
 import View from '../container/view';
 import Relation from '../container/relation';
@@ -89,7 +88,7 @@ import {firstUp} from '../../lib/string';
 import {
   connectDB, getLogPath, selectWordFile, selectDir, showItemInFolder, saveFile, dirSplicing,
   dirname,
-  getUiState, setUiState, getSharedSettings, setSharedSettings,
+  getUiState, setUiState, getSharedSettings, setSharedSettings, userDataDir,
 } from '../../lib/middle';
 import {SHARED_FIELDS, portableSettings, applySettings} from '../../lib/shared_settings';
 import { sortNav, nextNavSort, readNavSorts } from '../../lib/nav_sort';
@@ -109,10 +108,12 @@ import {
   emptyTerm, termsOf, uniqueTermName, addTerm, deleteTerms,
 } from '../../lib/glossary';
 import { syncProject, notifySync } from '../../lib/glossary_session';
+import { toolTab } from './toolTabs';
+import { draftDir, openDrafts, draftToOpen } from '../../lib/sqlconsole/drafts';
 
 const TabItem = Tab.TabItem;
 const GLOSSARY_TAB = 'glossary';
-const GLOSSARY_ICON = 'fa-book';
+const GLOSSARY_ICON = toolTab(GLOSSARY_TAB).icon;
 
 const sharedSettingName = key => SHARED_FIELDS.find(f => f.key === key).place
   .map(id => FormatMessage.string({id: `config.${id}`}))
@@ -206,7 +207,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       isRefreshRef.current = false;
       updateTabs((pre) => {
         return pre.filter((p) => {
-          if (p.type === 'glossary') {
+          if (toolTab(p.type)) {
             return true;
           }
           const { name } = allType.filter(t => t.type === p.type)[0];
@@ -333,7 +334,14 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       });
     };
     const tabData = getDataByTabId(tabKey);
-    if (!force && (tabData && !tabData?.isInit)) {
+    const busy = force ? null : tabInstanceRef.current[tabKey]?.busyMessage?.();
+    if (busy) {
+      Modal.confirm({
+        title: FormatMessage.string({id: 'saveConfirmTitle'}),
+        message: busy,
+        onOk: closeTab,
+      });
+    } else if (!force && (tabData && !tabData?.isInit)) {
       Modal.confirm({
         title: FormatMessage.string({id: 'saveConfirmTitle'}),
         message: FormatMessage.string({id: 'saveConfirm'}),
@@ -372,7 +380,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         menuKey,
         type,
         icon,
-        style: type === 'diagram' ? { overflow: 'hidden' } : {},
+        style: toolTab(type)?.style || (type === 'diagram' ? { overflow: 'hidden' } : {}),
         param,
       });
     } else if (param){
@@ -1806,6 +1814,15 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       title: FormatMessage.string({id: 'testData.title'}),
     });
   };
+  const openSqlConsole = () => {
+    const type = 'sqlConsole';
+    const shown = tabsRef.current.filter(t => t.type === type).map(t => t.menuKey);
+    const kept = openDrafts(draftDir(userDataDir(), projectInfoRef.current || '')).ids();
+    if (!['1', '2', '6'].includes(menuType)) {
+      setMenuType('1');
+    }
+    _onMenuClick(draftToOpen(kept, shown), type, null, toolTab(type).icon);
+  };
   const _jumpDetail = (d, key) => {
     if (key === 'standardFields') {
       standardFieldRef.current?.openEdit(d);
@@ -1851,7 +1868,23 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         .filter(g => g[refName]?.includes(item.entityId));
     _jumpDetail({id: item.fieldId, entity: item.entityId, type: refName, groups}, 'fields');
   };
+  const toolShell = {
+    dataSource: restProps?.dataSource,
+    getDataSource,
+    updateDataSource: restProps?.update,
+    getConfig,
+    projectFile: projectInfo || '',
+    activeKey,
+    hasRender,
+    hasDestroy,
+    openGlossaryField,
+    openConnSettings: () => _openModal('dbConnect'),
+  };
   const getTabComponent = (t) => {
+    const tool = toolTab(t.type);
+    if (tool) {
+      return tool.render(t, toolShell);
+    }
     const type = t.type;
     const key = t.menuKey;
     let group = [];
@@ -1947,17 +1980,6 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         tabDataChange={(data, tab) => tabDataChange(data, tab || t)}
         autoSave={restProps.autoSave}
       />;
-    } else if (type === 'glossary') {
-      return <Glossary
-        param={t.param}
-        hasRender={instance => hasRender(t.tabKey, instance)}
-        hasDestory={() => hasDestroy(t.tabKey)}
-        getDataSource={getDataSource}
-        dataSource={restProps?.dataSource}
-        updateDataSource={restProps?.update}
-        projectPath={projectInfo}
-        openField={openGlossaryField}
-      />;
     } else if (type === 'dict') {
       return <Dict
         param={t.param}
@@ -2043,6 +2065,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       // eslint-disable-next-line no-use-before-define
       case 'testData': openTestData();break;
       case 'testDataRules': openExtTool(key);break;
+      case 'sqlConsole': openSqlConsole();break;
       case 'polygon': createPolygonNode(e);break;
       case 'group': createGroupNode(e);break;
       case 'alignLeft':
@@ -2069,8 +2092,9 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         tooltip: FormatMessage.string({id: 'project.homeCover'}),
       };
     }
-    if (t.type === 'glossary') {
-      const title = FormatMessage.string({id: 'glossary.title'});
+    const tool = toolTab(t.type);
+    if (tool) {
+      const title = tool.title(t);
       return { title, tooltip: title };
     }
     const currentType = allType.filter(a => a.type === t.type)[0];

@@ -17,6 +17,8 @@ final class TestDataFailure extends Exception {
   int position = -1;
   /** Only the line of `position` is known: it is the start of that line. */
   boolean lineOnly;
+  /** The line (from 1) of the statement sent that the database names; -1 = not told. */
+  int line = -1;
   /** "prepare" or "execute": the step of a query check that failed. */
   String phase;
   /** JSON array of per-table results reached so far (write mode), or null. */

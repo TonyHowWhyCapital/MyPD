@@ -51,10 +51,12 @@ export const isTransactional = dialect => ['postgresql', 'mssql', 'sqlite'].incl
 
 const isWordChar = c => /[A-Za-z0-9_$#\u0080-￿]/.test(c);
 const SEPARATOR_LINE = /^\s*(?:\/|go)\s*$/i;
+// SQL Server reads a line holding only `/` as a division
+const BATCH_LINE = /^\s*go\s*$/i;
 
 // token = {type: 'word' | 'quoted' | 'string' | 'semi' | 'sep' | 'open' | 'close' | 'other',
 //          start, end, word (upper case, words only)}; comments and spaces leave no token
-const scan = (text, dialect) => {
+const scan = (text, dialect, separator = SEPARATOR_LINE) => {
   const tokens = [];
   const n = text.length;
   const mysql = dialect === 'mysql';
@@ -88,7 +90,7 @@ const scan = (text, dialect) => {
     const d = text[i + 1];
     const dollar = c === '$' && !(i > 0 && isWordChar(text[i - 1]))
       && /^\$(?:[A-Za-z_]\w*)?\$/.exec(text.slice(i, i + 64));
-    if ((i === 0 || text[i - 1] === '\n') && SEPARATOR_LINE.test(text.slice(i, lineEnd(i)))) {
+    if ((i === 0 || text[i - 1] === '\n') && separator.test(text.slice(i, lineEnd(i)))) {
       const end = lineEnd(i);
       push('sep', i, end);
       i = end;
@@ -203,19 +205,32 @@ const follow = (block, tokens, i, dialect) => {
   return block;
 };
 
-export const splitStatements = (text, dialect = 'generic') => {
-  const source = text === undefined || text === null ? '' : `${text}`;
-  const lang = DIALECTS.includes(dialect) ? dialect : 'generic';
+const textOf = text => (text === undefined || text === null ? '' : `${text}`);
+const langOf = dialect => (DIALECTS.includes(dialect) ? dialect : 'generic');
+
+// The tokens the splitter itself reads, for callers that judge a statement by its words
+export const tokensOf = (text, dialect = 'generic') => scan(textOf(text), langOf(dialect));
+
+// Where each statement of splitStatements stands in `text`: [{start, end}], end exclusive
+export const splitRanges = (text, dialect = 'generic') => {
+  const source = textOf(text);
+  const lang = langOf(dialect);
   const tokens = scan(source, lang);
-  const statements = [];
+  const ranges = [];
   let first = -1;
   let lastEnd = -1;
   let bodyEnd = -1;
   let block = null;
   const emit = (end) => {
-    const statement = first < 0 ? '' : source.slice(first, end).trim();
-    if (statement) {
-      statements.push(statement);
+    if (first >= 0) {
+      // a token is not always free of blanks at its ends: an unclosed string runs to the end
+      // of the text
+      const raw = source.slice(first, end);
+      const start = first + /^\s*/.exec(raw)[0].length;
+      const { length } = raw.trim();
+      if (length > 0) {
+        ranges.push({ start, end: start + length });
+      }
     }
     first = -1;
     block = null;
@@ -241,7 +256,30 @@ export const splitStatements = (text, dialect = 'generic') => {
     }
   }
   emit(keepsSemicolon() ? lastEnd : bodyEnd);
-  return statements;
+  return ranges;
+};
+
+export const splitStatements = (text, dialect = 'generic') => {
+  const source = textOf(text);
+  return splitRanges(source, dialect).map(r => source.slice(r.start, r.end));
+};
+
+// SQL Server batches, the text between GO lines: [{start, end}] from the first token of a batch
+// to its last. A `;` never ends a batch, and a batch of nothing but comments is left out.
+export const batchRanges = (text) => {
+  const ranges = [];
+  let open = null;
+  scan(textOf(text), 'mssql', BATCH_LINE).forEach((t) => {
+    if (t.type === 'sep') {
+      open = null;
+    } else if (open) {
+      open.end = t.end;
+    } else {
+      open = { start: t.start, end: t.end };
+      ranges.push(open);
+    }
+  });
+  return ranges;
 };
 
 // A DROP or TRUNCATE anywhere outside strings, names and comments: DROP TABLE, ALTER TABLE ...

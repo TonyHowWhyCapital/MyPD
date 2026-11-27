@@ -1,8 +1,8 @@
 // Test data against a real database: row counts, existing keys, a read-only query and writing a
-// bundle of generated rows; also the DDL of the model compare. The work is done by the Java tool
-// mypd.TestData (scripts/java/mypd), started the same way as runJavaTool in ../json.js, except
-// that the connection and the options travel in an owner-only temporary file instead of the
-// command line, where the password would show in the process list.
+// bundle of generated rows; also the DDL of the model compare and the units of the query tab.
+// The work is done by the Java tool mypd.TestData (scripts/java/mypd), started the same way as
+// runJavaTool in ../json.js, except that the connection and the options travel in an owner-only
+// temporary file instead of the command line, where the password would show in the process list.
 
 import fs from 'fs';
 import os from 'os';
@@ -77,7 +77,12 @@ const toolError = (code, message, more = {}) => {
   return Object.assign(error, more, { code });
 };
 
-const removeDir = (dir) => {
+// A directory of its own for one run, readable by the owner only
+export const privateDir = prefix => fs.mkdtempSync(
+  path.join(environment.tmpDir || os.tmpdir(), prefix),
+);
+
+export const removeDir = (dir) => {
   try {
     fs.readdirSync(dir).forEach((name) => {
       try {
@@ -102,16 +107,29 @@ const readJson = (file) => {
 
 // Starts the tool in one mode. Returns {promise, cancel}; the promise resolves with the body of
 // the result. Everything written for the run lives in one private directory removed at the end.
-const runTool = (dataSource, config, conn, mode, options = {}, onProgress) => {
+// launch.stopByStdin: cancel() first ends the standard input of the tool, which a mode that
+// listens for it takes as the request to stop and to write what it has; a tool that is still
+// there afterwards is ended like any other.
+// launch.jvm: more arguments for the JVM of this mode, after those of the settings.
+const runTool = (dataSource, config, conn, mode, options = {}, onProgress, launch = {}) => {
   let child;
   let cancelled = false;
   let killTimer;
+  let stopTimer;
+  const end = () => {
+    child.kill();
+    // a process that ignores the request is ended for good
+    killTimer = killTimer || setTimeout(() => child.kill('SIGKILL'), KILL_AFTER);
+  };
   const cancel = () => {
     cancelled = true;
     if (child && child.exitCode === null && child.signalCode === null) {
-      child.kill();
-      // a process that ignores the request is ended for good
-      killTimer = killTimer || setTimeout(() => child.kill('SIGKILL'), KILL_AFTER);
+      if (!launch.stopByStdin) {
+        end();
+      } else if (!stopTimer) {
+        child.stdin.end();
+        stopTimer = setTimeout(end, KILL_AFTER);
+      }
     }
   };
   const promise = new Promise((res, rej) => {
@@ -120,6 +138,7 @@ const runTool = (dataSource, config, conn, mode, options = {}, onProgress) => {
     let lastProgress = '';
     const finish = (settle, value) => {
       clearInterval(timer);
+      clearTimeout(stopTimer);
       clearTimeout(killTimer);
       removeDir(dir);
       settle(value);
@@ -143,7 +162,7 @@ const runTool = (dataSource, config, conn, mode, options = {}, onProgress) => {
     try {
       const params = connParams(conn);
       const jar = engineJar();
-      dir = fs.mkdtempSync(path.join(environment.tmpDir || os.tmpdir(), 'mypd-testdata-'));
+      dir = privateDir('mypd-testdata-');
       const paramFile = path.join(dir, 'params.json');
       const outFile = path.join(dir, 'out.json');
       const { customer_driver: customerDriver, ...connection } = params;
@@ -157,6 +176,7 @@ const runTool = (dataSource, config, conn, mode, options = {}, onProgress) => {
       const args = [
         '-Dfile.encoding=utf-8',
         ...jvmArgs(config),
+        ...(launch.jvm || []),
         '-cp', jar,
         `-Dloader.path=${path.join(path.dirname(jar), 'tools')}${path.sep}`,
         `-Dloader.main=${MAIN}`,
@@ -168,9 +188,13 @@ const runTool = (dataSource, config, conn, mode, options = {}, onProgress) => {
       }
       let stderr = '';
       child = spawn(javaOf(dataSource, config), args, {
-        stdio: ['ignore', 'ignore', 'pipe'],
+        stdio: [launch.stopByStdin ? 'pipe' : 'ignore', 'ignore', 'pipe'],
         windowsHide: true,
       });
+      if (launch.stopByStdin) {
+        // ending the input of a tool that is already gone is not an error of the run
+        child.stdin.on('error', () => {});
+      }
       child.stderr.on('data', (chunk) => {
         // only the end is of interest, and nothing may grow without limit
         stderr = `${stderr}${chunk}`.slice(-STDERR_KEPT);
@@ -396,4 +420,26 @@ export const writeBundle = (dataSource, config, conn, dir, options = {}) => {
 // cancel() ends the Java process; what was not committed is rolled back by the database.
 export const executeDdl = (dataSource, config, conn, statements, onProgress) => {
   return runTool(dataSource, config, conn, 'ddl', { statements: statements || [] }, onProgress);
+};
+
+// A run of the query tab is short and is waited for: without the optimising compiler the tool
+// starts and connects about a quarter faster (1.45 s -> 1.1 s for SELECT 1, measured on
+// SQLite and SQL Server), and reading ten thousand rows does not need it.
+const quickStart = ['-XX:TieredStopAtLevel=1'];
+
+// Runs the units of the query tab (see ../sqlconsole/units.js) in their order on one connection
+// with auto-commit (mypd.SqlRun). Returns {promise, cancel}.
+// options: {units: [{sql, oneSelect}], maxRows, spool}. What the units did is not in the
+//   promise: the tool writes one file per unit into the directory `spool` as it goes
+//   (../sqlconsole/run.js reads them).
+// promise -> {end: 'completed' | 'failed' | 'cancelled'}. It rejects only when the tool could
+//   not do its work at all (Java or the driver missing, the login refused) or was ended.
+// onProgress({done, total}) after each unit.
+// cancel() asks the tool to stop: the statement at work is cancelled on the server, its unit
+//   is written with what it had and the promise resolves with end 'cancelled'. Units that
+//   already ran stay committed. A tool that has not ended 3 seconds later is ended, and the
+//   promise rejects with code CANCELLED.
+export const runSqlUnits = (dataSource, config, conn, options, onProgress) => {
+  return runTool(dataSource, config, conn, 'sql', options, onProgress || (() => {}),
+    { stopByStdin: true, jvm: quickStart });
 };

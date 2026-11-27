@@ -2,6 +2,10 @@ import './Math';
 
 export const TERM_STATUS = ['draft', 'approved', 'retired'];
 
+// name of the column in `headers` and of the property of a field that holds the manual links
+export const GLOSSARY_KEY = 'glossaryRefs';
+export const GLOSSARY_IGNORE_KEY = 'glossaryIgnore';
+
 export const emptyTerm = () => ({
   id: Math.uuid(),
   defName: '',
@@ -56,16 +60,19 @@ const addTo = (map, key, value) => {
 };
 
 // Built once per terms array. Text aliases are indexed by their first two characters and
-// key aliases by their first token, so a field costs a scan of its own text, not a pass over every term.
+// key aliases by their first token, so a field costs a scan of its own text, not a pass over
+// every term.
 export const buildMatcher = (terms) => {
   const list = Array.isArray(terms) ? terms : [];
   const ids = new Set();
+  const byId = new Map();
   const order = new Map();
   const textIndex = new Map();
   const keyIndex = new Map();
   list.forEach((term, i) => {
     if (!term || !term.id) return;
     ids.add(term.id);
+    byId.set(term.id, term);
     order.set(term.id, i);
     if (term.status === 'retired') return;
     aliasesOf(term).forEach((alias) => {
@@ -81,7 +88,9 @@ export const buildMatcher = (terms) => {
       }
     });
   });
-  return { ids, order, textIndex, keyIndex };
+  return {
+    ids, byId, order, textIndex, keyIndex,
+  };
 };
 
 const matchText = (text, matcher, via, found) => {
@@ -92,8 +101,9 @@ const matchText = (text, matcher, via, found) => {
     if (candidates) {
       for (let c = 0; c < candidates.length; c += 1) {
         const { termId, lower: alias, bounded } = candidates[c];
+        const end = i + alias.length;
         if (lower.startsWith(alias, i)
-          && (!bounded || (!isAsciiAlnum(lower[i - 1]) && !isAsciiAlnum(lower[i + alias.length])))) {
+          && (!bounded || (!isAsciiAlnum(lower[i - 1]) && !isAsciiAlnum(lower[end])))) {
           addTo(found, termId, via);
         }
       }
@@ -125,8 +135,9 @@ const uniq = list => list.filter((v, i) => list.indexOf(v) === i);
 
 export const fieldTerms = (field, matcher, terms) => {
   const m = matcher || buildMatcher(terms);
-  const refs = Array.isArray(field.glossaryRefs) ? field.glossaryRefs : [];
-  const ignore = new Set(Array.isArray(field.glossaryIgnore) ? field.glossaryIgnore : []);
+  const refs = Array.isArray(field[GLOSSARY_KEY]) ? field[GLOSSARY_KEY] : [];
+  const ignored = field[GLOSSARY_IGNORE_KEY];
+  const ignore = new Set(Array.isArray(ignored) ? ignored : []);
   const auto = autoMatches(field, m);
   const result = [];
   uniq(refs).filter(id => m.ids.has(id)).forEach((termId) => {
@@ -152,6 +163,13 @@ export const fieldTerms = (field, matcher, terms) => {
     });
   return result;
 };
+
+// what a grid shows of a field: the manual links and the automatic matches not excluded
+export const shownTerms = (field, matcher) => fieldTerms(field, matcher)
+  .filter(i => i.manual || !i.ignored);
+
+export const termsText = (field, matcher) => shownTerms(field, matcher)
+  .map(i => matcher.byId.get(i.termId).defName).join('、');
 
 const ENTITY_TYPES = [['entities', 'entity'], ['logicEntities', 'logicEntity']];
 

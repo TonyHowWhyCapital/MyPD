@@ -1,4 +1,6 @@
 import { ensureTestDataHeader } from './testdata_header';
+import { ensureGlossaryHeader } from './glossary_header';
+import { GLOSSARY_KEY, GLOSSARY_IGNORE_KEY } from './glossary';
 import * as _ from 'lodash/object';
 import moment from 'moment';
 import {FormatMessage} from 'components';
@@ -658,6 +660,8 @@ export const validateFields = (fields) => {
     notes: f?.notes || {},
     // 测试数据规则（粘贴时已换成当前项目的规则，见 testdata/field_copy.js）
     ...(f?.testData ? {testData: f.testData} : {}),
+    ...(f?.[GLOSSARY_KEY]?.length ? {[GLOSSARY_KEY]: f[GLOSSARY_KEY]} : {}),
+    ...(f?.[GLOSSARY_IGNORE_KEY]?.length ? {[GLOSSARY_IGNORE_KEY]: f[GLOSSARY_IGNORE_KEY]} : {}),
     ...attNames.reduce((p, n) => {
       return {
         ...p,
@@ -744,6 +748,7 @@ export const getColumnWidth = () => {
     intro: 200,
     uiHint: 100,
     testData: 190,
+    glossaryRefs: 220,
     extProps: 100,
     ...attNames.reduce((p, n) => {
       return {
@@ -787,12 +792,13 @@ export const getFullColumns = () => {
     {code: 'isStandard', value: FormatMessage.string({id: 'standardFields.isStandard'}), newCode: 'isStandard',com: 'label', relationNoShow: false},
     {code: 'uiHint', value: FormatMessage.string({id: 'tableHeaders.uiHint'}), newCode: 'uiHint',com: 'Select', relationNoShow: true},
     {code: 'testData', value: FormatMessage.string({id: 'testDataRule.column'}), newCode: 'testData',com: 'Select', relationNoShow: true},
+    {code: 'glossaryRefs', value: FormatMessage.string({id: 'glossary.column.title'}), newCode: 'glossaryRefs', com: 'Glossary', relationNoShow: true},
     {code: 'extProps', value: FormatMessage.string({id: 'tableHeaders.extProps'}), newCode: 'extProps',com: 'linkButton', relationNoShow: true},
   ]; // 完整的头部信息
 };
 
 export const getViewColumn = () => {
-  const headers = getFullColumns().filter(h => h.newCode !== 'testData');
+  const headers = getFullColumns().filter(h => h.newCode !== 'testData' && h.newCode !== GLOSSARY_KEY);
   headers.splice(2, 0, {code: 'refEntity', value: FormatMessage.string({id: 'tableHeaders.refEntity'}), newCode: 'refEntity', com: 'label', relationNoShow: true});
   return headers;
 }
@@ -821,6 +827,12 @@ export const getLogicHeaders = () => {
       newCode: 'baseType',
       value: FormatMessage.string({id: 'logicEntity.field.baseType'}),
       hideInGraph: false,
+    },
+    {
+      refKey: GLOSSARY_KEY,
+      newCode: GLOSSARY_KEY,
+      value: FormatMessage.string({id: 'glossary.column.title'}),
+      hideInGraph: true,
     }];
 }
 
@@ -1325,7 +1337,8 @@ export  const calcNodeData = ({data: preData, needTransform = true, ...rest},
     const columnOthers = (dataSource?.profile?.headers || [])
         .filter(c => c.refKey === h.refKey)[0] || {};
     // 测试数据规则不是字段的显示内容，关系图上不画
-    return (!h.hideInGraph) && (columnOthers.enable !== false) && h.refKey !== 'testData';
+    return (!h.hideInGraph) && (columnOthers.enable !== false) && h.refKey !== 'testData'
+        && h.refKey !== GLOSSARY_KEY;
   });
     if(nodeData.type === 'L') {
         // 如果是逻辑模型，需要特殊处理
@@ -1963,7 +1976,7 @@ export const transformationData = (oldDataSource) => {
       namingRules: tempDataSource.namingRules || getEmptyProject(currentLang()).namingRules,
     }
   }
-    return ensureTestDataHeader(tempDataSource);
+    return ensureGlossaryHeader(ensureTestDataHeader(tempDataSource));
 };
 
 export const validateNeedSave = (dataSource) => {

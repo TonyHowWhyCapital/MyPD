@@ -35,6 +35,7 @@ import Note from '../../app/container/tools/note';
 import {getCopyRealData, putCopyRealData} from '../../lib/contextMenuUtil';
 import {TEST_DATA_KEY, ruleCellText} from '../../app/container/tools/testdata/rules/gridColumn';
 import {testDataFromText} from '../../lib/testdata/field_copy';
+import {buildMatcher, GLOSSARY_KEY, termsText} from '../../lib/glossary';
 
 const empty = [];
 
@@ -63,6 +64,10 @@ const Table = React.memo(forwardRef(({ prefix, data = {}, disableHeaderSort, sea
   const uiHint =  _.get(dataSource, 'profile.uiHint', []);
   // the rule libraries of the project: a cell of the rule column redraws when they change
   const testRules = dataSource?.profile?.testData;
+  // the terms of the business glossary: the cells of its column redraw when they change
+  const glossary = dataSource?.glossary;
+  const glossaryMatcher = useMemo(() => buildMatcher(glossary), [glossary]);
+  const hasGlossary = isEntity || tableType === 'logicEntity';
   const db = _.get(dataSource, 'profile.default.db', _.get(dataSource, 'profile.dataTypeSupports[0].id'));
   const dbData = _.get(dataSource, 'profile.dataTypeSupports', []).filter(d => d.id === db)[0] || {};
   const tableRef = useRef(null);
@@ -139,7 +144,7 @@ const Table = React.memo(forwardRef(({ prefix, data = {}, disableHeaderSort, sea
   // on this machine only and never written into the model.
   // (the rule column came later and is left out of the id: views saved before it stay)
   const gridId = `table.${tableType || (isEntity ? 'entity' : 'list')}.${
-    allColumns.map(c => c.newCode).filter(c => c !== TEST_DATA_KEY).join(',')}`;
+    allColumns.map(c => c.newCode).filter(c => c !== TEST_DATA_KEY && c !== GLOSSARY_KEY).join(',')}`;
   const gridView = useGridView(gridId);
   const sizes = useColumnWidths(gridId, tableRef);
   const [choosingColumns, setChoosingColumns] = useState(false);
@@ -262,6 +267,9 @@ const Table = React.memo(forwardRef(({ prefix, data = {}, disableHeaderSort, sea
   if (!isEntity){
     // test data is generated for tables only
     hiddenFields.push('isStandard', TEST_DATA_KEY);
+  }
+  if (!hasGlossary) {
+    hiddenFields.push(GLOSSARY_KEY);
   }
   const updateTableDataByHeader = (key, type, value, i) => {
     let newHeaders = [...tempHeaders];
@@ -635,7 +643,7 @@ const Table = React.memo(forwardRef(({ prefix, data = {}, disableHeaderSort, sea
               pasteFields = parseExcel(value, finalTempHeaders).map((f) => {
                 const rule = testDataFromText(dataSource, f[TEST_DATA_KEY]);
                 return {
-                  ..._.omit(f, TEST_DATA_KEY),
+                  ..._.omit(f, [TEST_DATA_KEY, GLOSSARY_KEY]),
                   ...(rule ? {[TEST_DATA_KEY]: rule} : {}),
                 };
               });
@@ -933,6 +941,8 @@ const Table = React.memo(forwardRef(({ prefix, data = {}, disableHeaderSort, sea
       return (dataSource?.entities || []).find(e => e.id === f.refEntity)?.defKey || '';
     } else if (key === TEST_DATA_KEY) {
       return ruleCellText(dataSource, f);
+    } else if (key === GLOSSARY_KEY) {
+      return termsText(f, glossaryMatcher);
     }
     return f[key];
   };
@@ -1178,7 +1188,7 @@ const Table = React.memo(forwardRef(({ prefix, data = {}, disableHeaderSort, sea
       modal && modal.close();
     };
     // 需要移除的列
-    const removeColumns = ['hideInGraph', 'isStandard', 'extProps', TEST_DATA_KEY];
+    const removeColumns = ['hideInGraph', 'isStandard', 'extProps', TEST_DATA_KEY, GLOSSARY_KEY];
     modal = Component.openModal(<Component.Sheet
       emptyRow={isEntity ? emptyField : emptyDictItem}
       data={{headers: tempHeaders
@@ -1332,6 +1342,8 @@ fields}}
                   mapping={mapping}
                   uiHint={uiHint}
                   testRules={testRules}
+                  glossary={glossary}
+                  glossaryMatcher={glossaryMatcher}
               />
           ))
         }
@@ -1360,7 +1372,8 @@ fields}}
         || selectedFields.includes(f.id))
         .map(f => (f.domain ? {...f, ...getFieldProps(f.domain)} : f))
         // the rule column shows the name of the rule in force, and so does the file
-        .map(f => (isEntity ? {...f, [TEST_DATA_KEY]: ruleCellText(dataSource, f)} : f));
+        .map(f => (isEntity ? {...f, [TEST_DATA_KEY]: ruleCellText(dataSource, f)} : f))
+        .map(f => (hasGlossary ? {...f, [GLOSSARY_KEY]: termsText(f, glossaryMatcher)} : f));
     const headers = finalTempHeaders.map(h => ({
       key: h.refKey, title: typeof h.value === 'string' ? h.value : h.refKey,
     }));

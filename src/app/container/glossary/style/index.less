@@ -163,9 +163,13 @@
 // the chips of the field grid column and of the editor beside it
 .@{prefix}-glossary-cell {
   display: flex;
-  flex-wrap: nowrap;
   align-items: center;
-  overflow: hidden;
+  &-chips {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+  }
   &-chip {
     flex: none;
     margin-right: 4px;
@@ -196,5 +200,36 @@
       opacity: 1;
       color: @primary-color;
     }
+  }
+}
+
+.@{prefix}-glossary-tip {
+  max-width: 360px;
+  white-space: normal;
+  &-definition {
+    margin: 2px 0;
+  }
+}
+
+.@{prefix}-glossary-editor {
+  &-title {
+    margin: 8px 0 6px;
+    font-weight: bold;
+  }
+  &-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  &-via {
+    margin-left: 8px;
+    font-size: 12px;
+    opacity: 0.65;
+  }
+  &-exclude {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
   }
 }

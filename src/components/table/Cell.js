@@ -9,13 +9,15 @@ import EntityBasePropertiesList from '../../app/container/entity/EntityBasePrope
 import { NEW_DOMAIN, openNewDomain } from './newDomain';
 import { TEST_DATA_KEY, ruleCellText } from '../../app/container/tools/testdata/rules/gridColumn';
 import RulePicker from '../../app/container/tools/testdata/rules/RulePicker';
+import { GlossaryCell, openFieldTermsEditor } from '../../app/container/glossary/FieldTerms';
+import { GLOSSARY_KEY, GLOSSARY_IGNORE_KEY } from '../../lib/glossary';
 
 
 export default React.memo(({f, name, remarkChange, onKeyDown, currentPrefix,
                              onChange, onBlur, checkboxComponents, reading, cellRef, dicts,
                              setDict, getDataSource, updateDataSource, entities,mapping,
                              openDict, defaultGroups, domains, uiHint, allFieldOptions,
-                             extAttrProps, testRules}) => {
+                             extAttrProps, testRules, glossary, glossaryMatcher}) => {
   const eventId = useMemo(() => Math.uuid(), []);
   const currentExt = extAttrProps?.[name] || {};
   const tooltipRef = useRef(null);
@@ -205,6 +207,22 @@ export default React.memo(({f, name, remarkChange, onKeyDown, currentPrefix,
       ],
     });
   };
+  if (name === GLOSSARY_KEY && glossaryMatcher) {
+    return <GlossaryCell
+      f={f}
+      matcher={glossaryMatcher}
+      currentPrefix={currentPrefix}
+      reading={reading}
+      openTerm={openDict}
+      onEdit={() => openFieldTermsEditor({
+        f,
+        matcher: glossaryMatcher,
+        terms: glossary || [],
+        prefix: currentPrefix,
+        apply: (key, value) => remarkChange(key, {target: {value}}),
+      })}
+    />;
+  }
   if (reading) {
     const width = columnWidth[name];
     let label = f[name] || '';
@@ -453,6 +471,11 @@ export default React.memo(({f, name, remarkChange, onKeyDown, currentPrefix,
     return pre.testRules === next.testRules
       && ['testData', 'domain', 'notNull', 'primaryKey', 'autoIncrement', 'type', 'len', 'scale',
         'refDict', 'defKey'].every(k => pre.f[k] === next.f[k]);
+  } else if (pre.name === GLOSSARY_KEY) {
+    // the links shown also come from the name, comment and code of the field
+    return pre.glossary === next.glossary && pre.reading === next.reading
+      && [GLOSSARY_KEY, GLOSSARY_IGNORE_KEY, 'defName', 'comment', 'defKey']
+        .every(k => pre.f[k] === next.f[k]);
   } else if (pre.name === 'refEntity') {
     return pre?.entities === next?.entities;
   } else if (attNames.includes(pre.name)) {

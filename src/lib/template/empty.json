@@ -524,6 +524,13 @@
         "freeze": false
       },
       {
+        "refKey": "glossaryRefs",
+        "hideInGraph": true,
+        "value": "业务词汇",
+        "enable": true,
+        "freeze": false
+      },
+      {
         "refKey": "refDict",
         "hideInGraph": true,
         "value": "数据字典",

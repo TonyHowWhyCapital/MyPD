@@ -68,7 +68,10 @@ const TermForm = ({
   const related = (term.related || []).filter(id => names.has(id));
   const hasUsage = usageRows.length > 0;
   return <div className={`${prefix}-glossary-form`}>
-    <Row prefix={prefix} label={FormatMessage.string({ id: 'glossary.field.defName' })} error={nameError
+    <Row
+      prefix={prefix}
+      label={FormatMessage.string({ id: 'glossary.field.defName' })}
+      error={nameError
       ? FormatMessage.string({ id: nameError === 'empty' ? 'glossary.nameEmpty' : 'glossary.nameRepeat' })
       : ''}>
       <div onBlur={() => commit('defName')}>
@@ -108,7 +111,9 @@ const TermForm = ({
         onChange={values => onChange({ groups: values })}
       >
         {groups.map(g => (
-          <MultipleSelect.Option key={g.id} value={g.id}>{g.defName || g.defKey}</MultipleSelect.Option>
+          <MultipleSelect.Option key={g.id} value={g.id}>
+            {g.defName || g.defKey}
+          </MultipleSelect.Option>
         ))}
       </MultipleSelect>
     </Row>
@@ -214,8 +219,9 @@ export default React.memo(({
     });
   };
   const keyword = search.trim().toLowerCase();
-  const shown = keyword ? terms.filter(t => aliasesOf(t).some(a => a.toLowerCase().includes(keyword))
-    || (t.definition || '').toLowerCase().includes(keyword)) : terms;
+  const matches = t => aliasesOf(t).some(a => a.toLowerCase().includes(keyword))
+    || (t.definition || '').toLowerCase().includes(keyword);
+  const shown = keyword ? terms.filter(matches) : terms;
   const current = terms.find(t => t.id === selectedId);
   return <div className={`${currentPrefix}-glossary`}>
     <div className={`${currentPrefix}-glossary-left`}>

@@ -36,6 +36,7 @@ export default {
   标准字段: 'Standard field',
   UI建议: 'UI hint',
   测试数据规则: 'Test data rule',
+  业务词汇: 'Business terms',
   拓展属性: 'Extended properties',
   属性1: 'Property 1',
   属性2: 'Property 2',

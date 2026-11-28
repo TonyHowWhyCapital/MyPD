@@ -95,7 +95,7 @@ export const placeholder = (name, type) => {
 /** @typedef {'select'|'insert'|'update'|'delete'|'call'} Form */
 
 // what cannot be compared with `=`
-const NOT_COMPARABLE = /blob|clob|text|image|bytea|xml|json|geometry|geography|^long\b|\braw\b/i;
+export const NOT_COMPARABLE =/blob|clob|text|image|bytea|xml|json|geometry|geography|^long\b|\braw\b/i;
 
 const named = (column, style) => catalogName([column.name], style);
 const holder = column => placeholder(column.name, column.type);

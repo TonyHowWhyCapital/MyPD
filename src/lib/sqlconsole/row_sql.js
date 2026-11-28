@@ -1,0 +1,201 @@
+// The rows of a query result written as SQL for the table they came from. Pure.
+//
+// For the table `orders (id int identity key, note varchar, rv rowversion)` on SQL Server, and
+// the row (7, 'it''s'), the eight forms are:
+//
+//   insert        INSERT INTO orders (id, note) VALUES (7, N'it''s');
+//   insertNoAuto  INSERT INTO orders (note) VALUES (N'it''s');
+//   insertNoKey   INSERT INTO orders (note) VALUES (N'it''s');
+//   delete        DELETE FROM orders WHERE id = 7;
+//   deleteInsert  the delete line, then the insert line
+//   update        UPDATE orders SET note = N'it''s' WHERE id = 7;
+//   select        SELECT * FROM orders WHERE id = 7;
+//   where         WHERE id = 7
+//
+// The insert lines of the first and the fifth form are wrapped in SET IDENTITY_INSERT, because
+// SQL Server refuses a value for an identity column otherwise (and in deleteInsert the DELETE
+// would already have run).
+//
+// A statement made from half a value must not run: a value that was not read whole is written
+// as a placeholder, and the statement stops with a syntax error until someone fills it in.
+
+import { sqlLiteral } from '../testdata/sql_dialects';
+import { catalogName } from './catalog/catalog_name';
+import { NOT_COMPARABLE, placeholder } from './catalog/statements';
+
+/** In menu order. */
+export const ROW_FORMS = ['insert', 'insertNoAuto', 'insertNoKey', 'delete', 'deleteInsert',
+  'update', 'select', 'where'];
+
+/**
+ * The table the rows are written for.
+ * @typedef {Object} RowTable
+ * @property {string} name      the table as a statement writes it (already quoted where needed)
+ * @property {string} dialect   'mssql'|'mysql'|'postgresql'|'oracle'|'sqlite'|'generic'
+ * @property {import('./catalog/model').NameStyle} style   how a column name is written
+ * @property {ReadonlyArray<{name: string, key: boolean}> | null} columns
+ *   the table's own columns, in its order, with the primary key marked; null when they could
+ *   not be read
+ */
+
+/**
+ * What the writer had to do that the user must know.
+ * @typedef {Object} RowNotes
+ * @property {boolean} unknown   the table's columns were not known: the result's own names were used
+ * @property {boolean} loose     the WHERE is not the whole primary key
+ * @property {number} cut        values that were not read whole and stand as placeholders
+ * @property {string[]} skipped  result columns that are no column of the table
+ */
+
+const KINDS = {};
+[['bool', [-7, 16]], ['int', [-6, 5, 4, -5]], ['decimal', [2, 3, 6, 7, 8]], ['date', [91]],
+  ['time', [92, 2013]], ['datetime', [93]], ['binary', [-2, -3, -4, 2004]],
+].forEach(([kind, types]) => types.forEach((type) => {
+  KINDS[type] = kind;
+}));
+
+const ROWVERSION = /^(timestamp|rowversion)$/i;
+
+const isWhole = cell => typeof cell !== 'object' || cell === null
+  || cell.clipped.length >= (cell.binary ? 2 : 1) * cell.length;
+
+// the result columns that are written, with what the statements need of each
+const writtenColumns = (table, columns) => {
+  const skipped = [];
+  const list = [];
+  if (table.columns === null) {
+    const seen = new Set();
+    columns.forEach((column, index) => {
+      if (!seen.has(column.name)) {
+        seen.add(column.name);
+        list.push({
+          index, name: column.name, key: false, order: index,
+        });
+      }
+    });
+    return { list, skipped };
+  }
+  const used = new Set();
+  columns.forEach((column, index) => {
+    const lower = column.name.toLowerCase();
+    const same = table.columns.filter(own => own.name.toLowerCase() === lower);
+    const found = table.columns.find(own => own.name === column.name)
+      || (same.length === 1 ? same[0] : null);
+    if (!found) {
+      skipped.push(column.name);
+    } else if (!used.has(found.name)) {
+      used.add(found.name);
+      list.push({
+        index, name: found.name, key: found.key, order: table.columns.indexOf(found),
+      });
+    }
+  });
+  return { list, skipped };
+};
+
+/**
+ * @param {string} form                       one of ROW_FORMS
+ * @param {RowTable} table
+ * @param {ReadonlyArray<{name: string, typeName: string, jdbcType: number, auto?: boolean}>} columns
+ *   the result's columns
+ * @param {ReadonlyArray<ReadonlyArray<import('./model').Cell>>} rows   the rows to write, in order
+ * @returns {{text: string, notes: RowNotes}}
+ */
+export const rowSql = (form, table, columns, rows) => {
+  const mssql = table.dialect === 'mssql';
+  const literalDialect = table.dialect === 'sqlite' ? 'generic' : table.dialect;
+  const { list, skipped } = writtenColumns(table, columns);
+  const full = list.map(entry => ({
+    ...entry,
+    type: columns[entry.index].typeName,
+    auto: columns[entry.index].auto === true,
+    skip: mssql && ROWVERSION.test(columns[entry.index].typeName),
+  }));
+  const keyColumns = full.filter(entry => entry.key).sort((a, b) => a.order - b.order);
+  const keyed = table.columns !== null && keyColumns.length > 0
+    && table.columns.filter(own => own.key).every(own => keyColumns.some(k => k.name === own.name));
+  const writable = full.filter(entry => !entry.skip);
+  const tested = keyed ? keyColumns
+    : writable.filter(entry => !NOT_COMPARABLE.test(entry.type));
+  const cutCells = new Set();
+  const name = entry => catalogName([entry.name], table.style);
+
+  const valueOf = (entry, r) => {
+    const cell = rows[r][entry.index];
+    if (cell === null || cell === undefined) {
+      return 'NULL';
+    }
+    if (!isWhole(cell)) {
+      cutCells.add(`${r}:${entry.index}`);
+      return placeholder(entry.name, entry.type);
+    }
+    const kind = KINDS[columns[entry.index].jdbcType] || 'string';
+    const value = typeof cell === 'object' ? cell.clipped : cell;
+    return sqlLiteral(value, { kind, type: entry.type }, literalDialect);
+  };
+
+  const testsOf = r => (tested.length === 0 ? '<condition>' : tested.map((entry) => {
+    const value = valueOf(entry, r);
+    return value === 'NULL' ? `${name(entry)} IS NULL` : `${name(entry)} = ${value}`;
+  }).join(' AND '));
+
+  const insertColumns = {
+    insert: writable,
+    insertNoAuto: writable.filter(entry => !entry.auto),
+    insertNoKey: writable.filter(entry => !entry.key),
+  };
+  const insertLine = (kind, r) => {
+    const own = insertColumns[kind];
+    return own.length === 0
+      ? `INSERT INTO ${table.name} (<columns>) VALUES (<values>);`
+      : `INSERT INTO ${table.name} (${own.map(name).join(', ')}) VALUES (${
+        own.map(entry => valueOf(entry, r)).join(', ')});`;
+  };
+  const deleteLine = r => `DELETE FROM ${table.name} WHERE ${testsOf(r)};`;
+  const updateLine = (r) => {
+    const apart = writable.filter(entry => !entry.auto && !(keyed && tested.includes(entry)));
+    const set = apart.length > 0 ? apart : writable;
+    const assigns = set.length === 0 ? '<column = value>'
+      : set.map(entry => `${name(entry)} = ${valueOf(entry, r)}`).join(', ');
+    return `UPDATE ${table.name} SET ${assigns} WHERE ${testsOf(r)};`;
+  };
+
+  const each = (make) => {
+    const lines = [];
+    rows.forEach((row, r) => lines.push(...make(r)));
+    return lines.join('\n');
+  };
+  const matching = (head, tail) => {
+    const tests = rows.map((row, r) => testsOf(r));
+    if (tests.length === 0) {
+      return '';
+    }
+    const body = tests.length === 1 ? tests[0]
+      : tests.map(test => `(${test})`).join('\n   OR ');
+    return `${head}WHERE ${body}${tail}`;
+  };
+  let text = {
+    insert: () => each(r => [insertLine('insert', r)]),
+    insertNoAuto: () => each(r => [insertLine('insertNoAuto', r)]),
+    insertNoKey: () => each(r => [insertLine('insertNoKey', r)]),
+    delete: () => each(r => [deleteLine(r)]),
+    deleteInsert: () => each(r => [deleteLine(r), insertLine('insert', r)]),
+    update: () => each(r => [updateLine(r)]),
+    select: () => matching(`SELECT * FROM ${table.name}${rows.length > 1 ? '\n' : ' '}`, ';'),
+    where: () => matching('', ''),
+  }[form]();
+  const inserts = { deleteInsert: 'insert', insert: 'insert', insertNoAuto: 'insertNoAuto',
+    insertNoKey: 'insertNoKey' }[form];
+  if (mssql && text !== '' && inserts && insertColumns[inserts].some(entry => entry.auto)) {
+    text = `SET IDENTITY_INSERT ${table.name} ON;\n${text}\nSET IDENTITY_INSERT ${table.name} OFF;`;
+  }
+  return {
+    text,
+    notes: {
+      unknown: table.columns === null,
+      loose: !keyed,
+      cut: cutCells.size,
+      skipped,
+    },
+  };
+};

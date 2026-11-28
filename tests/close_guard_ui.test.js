@@ -413,7 +413,7 @@ describe('connectCloseGate', () => {
     ipc.emit('close-gate:query', { id: 7, intent: 'quit' });
     expect(ipc.sent.slice(1)).toEqual([['close-gate:alive', { id: 7 }]]);
     await flush();
-    expect(title()).toBe('退出前要儲存嗎？');
+    expect(title()).toBe('結束前要儲存嗎？');
     press('取消');
     await flush();
     expect(ipc.sent.slice(1)).toEqual([['close-gate:alive', { id: 7 }], ['close-gate:answer', { id: 7, go: false }]]);

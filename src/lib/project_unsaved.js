@@ -57,7 +57,7 @@ export const projectUnsaved = ({ dataSource, info }, io = {}) => {
     if (!merged.result.status) return true;
     const file = info.endsWith('.json') ? info : `${info}.json`;
     const text = (io.readText || readUtf8)(file);
-    return !sameSaved(merged.dataSource, JSON.parse(text.replace(/^﻿/, '')));
+    return !sameSaved(merged.dataSource, JSON.parse(text.replace(/^\uFEFF/, '')));
   } catch (e) {
     return true;
   }

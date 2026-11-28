@@ -18,7 +18,7 @@ import React, { useContext, useEffect, useRef } from 'react';
 /**
  * One thing a source reports.
  * - `project`: the open project differs from its file and can be saved. Only the project
- *   source reports it, and only in EDIT mode.
+ *   source reports it, and never in a read-only window.
  * - `draft`: input that no project save reaches.
  * - `running`: work that closing stops. `blocksSave`: a write is in flight, so a save now
  *   would race it.

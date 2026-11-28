@@ -1423,8 +1423,8 @@ export default {
   "closeGuard": {
     "title": {
       "quit": {
-        "save": "退出前要儲存嗎？",
-        "loss": "確定要退出嗎？"
+        "save": "結束前要儲存嗎？",
+        "loss": "確定要結束嗎？"
       },
       "closeWindow": {
         "save": "關閉視窗前要儲存嗎？",

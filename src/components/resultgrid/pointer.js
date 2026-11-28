@@ -31,7 +31,9 @@ const usePointer = ({ shape, selection, setSelection }) => {
     if (release.current) {
       release.current();
     }
-    if (target.kind === 'all') {
+    // a range made with Shift is done: a hand that slips onto the next cell must not turn it into
+    // a span from where it was pressed
+    if (target.kind === 'all' || e.shiftKey) {
       return;
     }
     drag.current = { from: target, base: add ? selection : null };

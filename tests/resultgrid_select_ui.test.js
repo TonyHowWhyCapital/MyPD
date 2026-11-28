@@ -267,4 +267,19 @@ describe('a drag', () => {
     enter(number(3));
     expect(picked().map(cells => cells[1])).toEqual(['bb', 'aa', 'cc']);
   });
+
+  test('a Shift press starts none: the range stays when the pointer slips onto the next one', () => {
+    mount();
+    mouseDownOn(number(0));
+    release();
+    mouseDownOn(number(3), { shiftKey: true });
+    enter(number(4));
+    expect(lit()).toEqual(['1', '2', '3', '4']);
+    release();
+    mouseDownOn(cell(0, 0));
+    release();
+    mouseDownOn(cell(2, 1), { shiftKey: true });
+    enter(cell(2, 2));
+    expect(picked()).toEqual([['3', 'cc'], ['1', 'bb'], ['2', 'aa']]);
+  });
 });

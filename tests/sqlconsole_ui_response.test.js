@@ -149,8 +149,8 @@ describe('table names in the editor', () => {
   test('the rows come from the model, with the kind written in the language of the tab', () => {
     const ace = mount(withModel());
     act(() => ace.type('select * from ord'));
-    expect(rowsOf(ace).map(row => [row.caption, row.meta])).toEqual([
-      ['order_items', '資料表'], ['orders', '訂單 · 資料表'], ['v_orders', '訂單檢視 · 檢視表'],
+    expect(rowsOf(ace).map(row => [row.caption, row.meta, row.message])).toEqual([
+      ['order_items', '', '資料表'], ['orders', '訂單', '資料表'], ['v_orders', '訂單檢視', '檢視表'],
     ]);
   });
 

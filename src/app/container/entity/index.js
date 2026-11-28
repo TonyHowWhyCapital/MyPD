@@ -9,6 +9,7 @@ import EntityKeys from './EntityKeys';
 
 import './style/index.less';
 import {removeDataByTabId} from '../../../lib/cache';
+import { useUnsaved } from '../../../lib/unsaved';
 import {getPrefix} from '../../../lib/prefixUtil';
 import {subscribeEvent, unSubscribeEvent} from '../../../lib/subscribe';
 import CheckDetail from '../checkrule/CheckDetail';
@@ -42,6 +43,9 @@ const Entity = React.memo(({prefix, dataSource, entity, tabDataChange, tabKey,
   useEffect(() => () => {
     removeDataByTabId(tabKey);
   }, []);
+  // In the diagram's drawer this editor writes to the tab cache, which the project already
+  // covers, so the drawer needs no line of its own. Outside a drawer the claim is ignored.
+  useUnsaved(() => null, undefined, { wholeDialog: true });
   useEffect(() => {
     tabDataChange && tabDataChange({
       type: 'entity',

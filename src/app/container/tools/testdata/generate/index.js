@@ -14,9 +14,10 @@ import React, {
   useEffect, useMemo, useRef, useState,
 } from 'react';
 import {
-  Button, Icon, Modal, Splitter, StepBar,
+  Button, FormatMessage, Icon, Modal, Splitter, StepBar,
 } from 'components';
 import { getPrefix } from '../../../../../lib/prefixUtil';
+import { useUnsaved } from '../../../../../lib/unsaved';
 import { getUiState, setUiState } from '../../../../../lib/middle';
 import { buildPlan } from '../../../../../lib/testdata/plan';
 import { dialectOf } from '../../../../../lib/testdata/sql';
@@ -121,6 +122,9 @@ export default React.memo(({
   };
   const runner = useRun();
   const { run } = runner;
+  // `flush` hands the project edits that wait on the 300 ms push to the app before anybody asks
+  useUnsaved(() => (runner.active()
+    ? { kind: 'running', label: FormatMessage.string({ id: 'closeGuard.item.testData' }) } : null), project.flush);
   const conns = connections(view);
   const conn = pickConn(view, connKey);
   const target = connTarget(view, conn);

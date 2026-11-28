@@ -96,6 +96,9 @@ import { imgAll } from '../../lib/generatefile/img';
 import {compareVersion} from '../../lib/update';
 import {notify} from '../../lib/subscribe';
 import {READING} from '../../lib/variable';
+import { useUnsaved } from '../../lib/unsaved';
+import { projectUnsaved } from '../../lib/project_unsaved';
+import { isLeaving } from '../../lib/close_guard';
 import {
   isPdmFile, createPdm, remarksAsComments, pdmToDataSource, mergePdm, rememberSource, projectToPdm,
 } from '../../lib/pdm';
@@ -219,6 +222,11 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   }, [restProps.dataSource]);
   const pdmSaveConfirmedRef = useRef(false);
   const saveProject = (saveAs, callback) => {
+    if (mode === READING) {
+      // nothing is written in a read-only window; say so, or a caller waits for ever
+      callback && callback(true);
+      return;
+    }
     const isSaveAs = saveAs || !projectInfoRef.current;
     if (!isSaveAs && isPdmFile(projectInfoRef.current) && !pdmSaveConfirmedRef.current) {
       Modal.confirm({
@@ -264,6 +272,11 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       });
     }
   };
+  // Not `mode === EDIT`: a project made by "new project" has no mode at all, and a project
+  // that can be saved must never go unreported.
+  useUnsaved(() => (mode !== READING
+    && projectUnsaved({ dataSource: dataSourceRef.current, info: projectInfoRef.current })
+    ? { kind: 'project', save: done => saveProject(false, done) } : null));
   useEffect(() => {
     Save(() => {
       saveProject();
@@ -2235,6 +2248,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       <div>{t('diffApplyNote')}</div>
     </div>, {
       small: true,
+      plain: true,
       title: t('diffTitle'),
       buttons: [
         <Button type='primary' key='apply' onClick={done(apply)}>{t('apply')}</Button>,
@@ -2253,7 +2267,8 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     if (config.autoSave && projectInfoRef.current) {
       // 开始执行自动保存任务
       autoSaveRef.current = setInterval(() => {
-        if(validateNeedSave(dataSourceRef.current)) {
+        // a question about leaving is open, and its own save is about to write
+        if(!isLeaving() && validateNeedSave(dataSourceRef.current)) {
           console.log('autoSave');
           const newData = updateAllData(dataSourceRef.current);
           if (newData.result.status) {

@@ -5,6 +5,14 @@ export default {
   zh: {},
   en: {},
   zhTW: {
+    closeGuard: {
+      title: {
+        quit: { save: '結束前要儲存嗎？', loss: '確定要結束嗎？' },
+      },
+      hung: {
+        message: 'MyPD 沒有回應，無法詢問是否儲存。現在關閉會遺失尚未儲存的內容。',
+      },
+    },
     checkRule: {
       pass: '通過',
     },

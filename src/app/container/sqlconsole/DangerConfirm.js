@@ -73,6 +73,7 @@ export const askDanger = (plan, dangers, answer) => {
   };
   modal = openModal(<DangerBody plan={plan} dangers={dangers}/>, {
     small: true,
+    plain: true,
     status: 'warring',
     title: tr('title'),
     onClose: () => reply(false),

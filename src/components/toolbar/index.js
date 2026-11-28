@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Icon, Modal, FormatMessage } from 'components';
+import { Icon, FormatMessage } from 'components';
 // eslint-disable-next-line import/named
 import { platform } from '../../lib/middle';
 import { minimize, close, resizable, maximize, maximizeChange, fullScreen } from '../../lib/electron-window-opt';
@@ -11,15 +11,6 @@ import {READING} from '../../lib/variable';
 export default React.memo(({prefix, title, resizeable, info, mode}) => {
   const iconRef = useRef(null);
   const currentPrefix = getPrefix(prefix);
-  const _close = () => {
-    Modal.confirm({
-      title: FormatMessage.string({id: 'exitConfirmTitle'}),
-      message: FormatMessage.string({id: 'exitConfirm'}),
-      onOk:() => {
-        close();
-      },
-    });
-  };
   useEffect(() => {
     // 如果是可以调整大小 则需要开启electron的大小调整功能
     if (resizeable) {
@@ -101,9 +92,9 @@ export default React.memo(({prefix, title, resizeable, info, mode}) => {
           {
             resizeable ? <Icon type='fa-window-maximize' onClick={fullScreenClick} ref={iconRef}/> : ''
           }
-          <Icon type='fa-window-close-o' onClick={_close}/>
+          <Icon type='fa-window-close-o' onClick={close}/>
         </span> : <span className={`${currentPrefix}-toolbar-opt-darwin`}>
-          <span onClick={_close}><Icon type='fa-times'/></span>
+          <span onClick={close}><Icon type='fa-times'/></span>
           <span onClick={minimize}><Icon type='fa-minus'/></span>
           <span className={`${currentPrefix}-toolbar-opt-darwin-max`} ref={iconRef} onClick={fullScreenClick}>{}</span>
         </span>

@@ -2,7 +2,7 @@ import { readCatalog } from '../src/lib/testdata/db';
 import {
   detailsCall, parseDetails, parseSource, sourceCall,
 } from '../src/lib/sqlconsole/catalog/read';
-import { SOURCE_LIMIT } from '../src/lib/sqlconsole/catalog/model';
+import { NOT_OFFERED, SOURCE_LIMIT } from '../src/lib/sqlconsole/catalog/model';
 import { catalogTarget } from '../src/lib/sqlconsole/catalog/target';
 
 jest.mock('../src/lib/testdata/db', () => ({ readCatalog: jest.fn() }));
@@ -158,6 +158,7 @@ describe('detailsCall', () => {
     expect(readCatalog.mock.calls[0][3]).toEqual({
       op: 'details',
       objects: [{ kind: 'function', schema: 'public', name: 'add', parent: null, specific: 'integer, integer' }],
+      refuse: NOT_OFFERED,
     });
   });
 
@@ -232,6 +233,7 @@ describe('sourceCall', () => {
         kind: 'trigger', schema: 'public', name: 'trg', parent: 'orders', specific: null,
       },
       maxChars: SOURCE_LIMIT,
+      refuse: NOT_OFFERED,
     });
   });
 

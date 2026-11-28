@@ -1,9 +1,10 @@
 import { readCatalog } from '../src/lib/testdata/db';
 import {
-  COLUMNS_UP_TO, MAX_COLUMNS, MAX_OBJECTS, failureOf, outlineCall, parseOutline, scrub,
+  COLUMNS_UP_TO, MAX_COLUMNS, MAX_OBJECTS, detailsCall, failureOf, outlineCall, parseOutline, scrub,
+  sourceCall,
 } from '../src/lib/sqlconsole/catalog/read';
 import { catalogTarget } from '../src/lib/sqlconsole/catalog/target';
-import { objectId, schemaKey } from '../src/lib/sqlconsole/catalog/model';
+import { NOT_OFFERED, objectId, schemaKey } from '../src/lib/sqlconsole/catalog/model';
 
 jest.mock('../src/lib/testdata/db', () => ({ readCatalog: jest.fn() }));
 
@@ -316,8 +317,22 @@ describe('the calls', () => {
     expect(config).toEqual({ jvm: '-Xmx1m' });
     expect(used.properties.url).toBe('jdbc:postgresql://h/other');
     expect(options).toEqual({
-      op: 'outline', schemas: null, maxObjects: MAX_OBJECTS, columnsUpTo: COLUMNS_UP_TO, maxColumns: MAX_COLUMNS,
+      op: 'outline',
+      schemas: null,
+      maxObjects: MAX_OBJECTS,
+      columnsUpTo: COLUMNS_UP_TO,
+      maxColumns: MAX_COLUMNS,
+      refuse: NOT_OFFERED,
     });
+  });
+
+  it('names the databases the tree is held back on in every call, for the tool to refuse', () => {
+    const ref = { kind: 'table', schema: 'public', name: 't', parent: null, specific: null };
+    outlineCall(shell, target, ['billing']);
+    detailsCall(shell, target, [ref]);
+    sourceCall(shell, target, ref);
+    expect(readCatalog.mock.calls.map(c => c[3].refuse)).toEqual([NOT_OFFERED, NOT_OFFERED, NOT_OFFERED]);
+    expect(NOT_OFFERED).toContain('oracle');
   });
 
   it('asks for the named schemas only', async () => {

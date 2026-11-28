@@ -40,6 +40,8 @@ import java.util.Map;
  *   op "details"  "objects":[ref], at most MAX_DETAILS     see CatalogDetail
  *   op "source"   "object":ref, "maxChars":n               see CatalogSource
  *   ref = {kind, schema, name, parent, specific}
+ *   "refuse":[dialect] (any op): the databases the renderer holds the tree back on. A server of
+ *   one of them is refused with NOT_OFFERED before any catalog statement.
  *   "as":"generic" (any op): read through DatabaseMetaData only, as for a database this tool
  *   does not know. "major":n (any op): the server version the statements are chosen for, where
  *   the driver reports none or a wrong one. Both are for tests too: with a version older than
@@ -134,6 +136,13 @@ final class Catalog {
 
   /** The entry from TestData.run, inside its try-with-resources on the TestDataDb. */
   static String run(TestDataDb db, Map<String, Object> p) throws Exception {
+    // Before anything is read: a wrapped URL or a wrong connection type hides from the renderer
+    // what the server says it is here
+    Object refuse = p.get("refuse");
+    if (refuse != null && TestDataJson.list(refuse, "refuse").contains(db.dialect)) {
+      throw new TestDataFailure("NOT_OFFERED",
+          "The database tree is not offered on " + db.dialect + " yet");
+    }
     Session s = new Session(db, p);
     try {
       db.conn.setReadOnly(true);

@@ -371,6 +371,7 @@ export default {
         SQL_UNTERMINATED: '查询里的注解或引号没有结束',
         SQL_AMBIGUOUS: '无法确定这条查询只会读取数据，已拒绝执行',
         SQL_TOO_LONG: '查询太长',
+        NOT_OFFERED: '这种数据库目前不提供数据库树',
         NO_DATABASE: '连接的地址没有指定数据库，请在连接设置里写上数据库名称',
         OBJECT_MISSING: '数据库里已经没有这个对象，请重新整理',
         NO_SOURCE: '数据库没有提供这个对象的定义，或这个帐号无权读取',

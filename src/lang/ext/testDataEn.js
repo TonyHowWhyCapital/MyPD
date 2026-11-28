@@ -371,6 +371,7 @@ export default {
         SQL_UNTERMINATED: 'A comment or a quote in the query is not closed',
         SQL_AMBIGUOUS: 'It cannot be told that this query only reads data, so it was refused',
         SQL_TOO_LONG: 'The query is too long',
+        NOT_OFFERED: 'The database tree is not offered on this kind of database yet',
         NO_DATABASE: 'The address of the connection names no database; put the database name into the connection settings',
         OBJECT_MISSING: 'The object is not in the database any more; refresh',
         NO_SOURCE: 'The database gives no definition of this object, or this account may not read it',

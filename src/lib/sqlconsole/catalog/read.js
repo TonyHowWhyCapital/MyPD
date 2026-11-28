@@ -21,7 +21,7 @@ import { readCatalog } from '../../testdata/db';
 import { targetOf } from '../run';
 import { connOfTarget } from './target';
 import {
-  CANCELLED, SOURCE_LIMIT, failed, objectId, ready, schemaKey,
+  CANCELLED, NOT_OFFERED, SOURCE_LIMIT, failed, objectId, ready, schemaKey,
 } from './model';
 
 /** @typedef {{getDataSource: () => Object, getConfig: () => Object, projectFile: string}} Shell */
@@ -123,7 +123,9 @@ const call = (shell, target, options, parse) => {
       ? failureOf({ code: CANCELLED, message: 'Cancelled' }) : failureOf(error));
     try {
       const { dataSource, config, conn } = connFor(shell, target);
-      handle = readCatalog(dataSource, config, conn, options);
+      // The tool refuses a database the tree is held back on, by what the server says it is:
+      // the tab's own gate goes by the connection's type and URL, which a wrapped URL hides
+      handle = readCatalog(dataSource, config, conn, { ...options, refuse: NOT_OFFERED });
     } catch (error) {
       end(error);
       return;

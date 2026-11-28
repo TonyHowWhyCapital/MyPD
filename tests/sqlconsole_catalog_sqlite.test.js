@@ -50,6 +50,27 @@ describeLive('the catalog mode on SQLite', () => {
     }
   });
 
+  it('a file that is not there is a failure and stays not there: the database is opened to read', async () => {
+    const missing = path.join(work, 'typo.db');
+    await expect(readCatalog({}, {}, sqliteConn(missing), { op: 'outline', schemas: null }).promise)
+      .rejects.toMatchObject({ code: 'CONNECT_FAILED' });
+    expect(fs.existsSync(missing)).toBe(false);
+  });
+
+  it('refuses a database the tree is held back on, whatever the operation', async () => {
+    const asked = { refuse: ['oracle', 'sqlite'] };
+    const ref = { kind: 'table', schema: null, name: 'customers', parent: null, specific: null };
+    await expect(readCatalog({}, {}, conn, { op: 'outline', schemas: null, ...asked }).promise)
+      .rejects.toMatchObject({ code: 'NOT_OFFERED' });
+    await expect(readCatalog({}, {}, conn, { op: 'details', objects: [ref], ...asked }).promise)
+      .rejects.toMatchObject({ code: 'NOT_OFFERED' });
+    await expect(readCatalog({}, {}, conn, { op: 'source', object: ref, ...asked }).promise)
+      .rejects.toMatchObject({ code: 'NOT_OFFERED' });
+    // another database's name in the list refuses nothing
+    const body = await outline({ refuse: ['oracle'] });
+    expect(body.dialect).toBe('sqlite');
+  });
+
   it('answers the frame of a database without schemas', async () => {
     const body = await outline();
     expect(body).toMatchObject({

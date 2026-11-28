@@ -2812,6 +2812,7 @@ export default {
       "SQL_UNTERMINATED": "查詢裡的註解或引號沒有結束",
       "SQL_AMBIGUOUS": "無法確定這條查詢只會讀取資料，已拒絕執行",
       "SQL_TOO_LONG": "查詢太長",
+      "NOT_OFFERED": "這種資料庫目前不提供資料庫樹",
       "NO_DATABASE": "連線的地址沒有指定資料庫，請在連線設定裡寫上資料庫名稱",
       "OBJECT_MISSING": "資料庫裡已經沒有這個物件，請重新整理",
       "NO_SOURCE": "資料庫沒有提供這個物件的定義，或這個帳號無權讀取",

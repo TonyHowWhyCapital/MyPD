@@ -21,7 +21,7 @@
 
 import { sqlLiteral } from '../testdata/sql_dialects';
 import { catalogName } from './catalog/catalog_name';
-import { NOT_COMPARABLE, placeholder } from './catalog/statements';
+import { placeholder } from './catalog/statements';
 
 /** In menu order. */
 export const ROW_FORMS = ['insert', 'insertNoAuto', 'insertNoKey', 'delete', 'deleteInsert',
@@ -55,6 +55,15 @@ const KINDS = {};
 }));
 
 const ROWVERSION = /^(timestamp|rowversion)$/i;
+
+// What `=` cannot compare, by dialect. Every other column of a row without a key is tested: a
+// WHERE that leaves a column out matches more rows than the one that was copied, while a test the
+// database refuses only stops the statement.
+const NOT_COMPARED = {
+  mssql: /^(text|ntext|image|xml|geography|geometry)$/i,
+  postgresql: /^(json|xml|point|line|lseg|box|path|polygon|circle)$/i,
+  oracle: /^(clob|nclob|blob|bfile|long|long raw|xmltype)$/i,
+};
 
 const isWhole = cell => typeof cell !== 'object' || cell === null
   || cell.clipped.length >= (cell.binary ? 2 : 1) * cell.length;
@@ -115,8 +124,9 @@ export const rowSql = (form, table, columns, rows) => {
   const keyed = table.columns !== null && keyColumns.length > 0
     && table.columns.filter(own => own.key).every(own => keyColumns.some(k => k.name === own.name));
   const writable = full.filter(entry => !entry.skip);
+  const apart = NOT_COMPARED[table.dialect];
   const tested = keyed ? keyColumns
-    : writable.filter(entry => !NOT_COMPARABLE.test(entry.type));
+    : writable.filter(entry => !(apart && apart.test(entry.type)));
   const cutCells = new Set();
   const name = entry => catalogName([entry.name], table.style);
 
@@ -129,7 +139,10 @@ export const rowSql = (form, table, columns, rows) => {
       cutCells.add(`${r}:${entry.index}`);
       return placeholder(entry.name, entry.type);
     }
-    const kind = KINDS[columns[entry.index].jdbcType] || 'string';
+    const declared = KINDS[columns[entry.index].jdbcType] || 'string';
+    // the value's own nature decides between bytes and text: SQLite keeps either in any column
+    const bytes = typeof cell === 'object' && cell.binary === true;
+    const kind = (bytes && 'binary') || (declared === 'binary' ? 'string' : declared);
     const value = typeof cell === 'object' ? cell.clipped : cell;
     return sqlLiteral(value, { kind, type: entry.type }, literalDialect);
   };
@@ -153,8 +166,8 @@ export const rowSql = (form, table, columns, rows) => {
   };
   const deleteLine = r => `DELETE FROM ${table.name} WHERE ${testsOf(r)};`;
   const updateLine = (r) => {
-    const apart = writable.filter(entry => !entry.auto && !(keyed && tested.includes(entry)));
-    const set = apart.length > 0 ? apart : writable;
+    const free = writable.filter(entry => !entry.auto && !(keyed && tested.includes(entry)));
+    const set = free.length > 0 ? free : writable;
     const assigns = set.length === 0 ? '<column = value>'
       : set.map(entry => `${name(entry)} = ${valueOf(entry, r)}`).join(', ');
     return `UPDATE ${table.name} SET ${assigns} WHERE ${testsOf(r)};`;

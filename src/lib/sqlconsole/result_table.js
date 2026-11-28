@@ -161,8 +161,7 @@ export const tableOfQuery = (sql, dialect) => {
   const all = tokensOf(sql, dialect).map(token => ({ ...token, text: sql.slice(token.start, token.end) }));
   const last = all.length > 0 && all[all.length - 1].type === 'semi' ? all.length - 1 : all.length;
   const tokens = all.slice(0, last);
-  if (all.slice(last + 1).length > 0 || tokens.some(token => token.open)
-    || !isWord(tokens[0], ['SELECT'])) {
+  if (tokens.some(token => token.open) || !isWord(tokens[0], ['SELECT'])) {
     return null;
   }
   const deep = withDepth(tokens);

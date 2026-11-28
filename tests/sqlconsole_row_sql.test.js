@@ -189,11 +189,11 @@ describe('R3 and R4: keyed and loose', () => {
     expect(out.notes.loose).toBe(false);
   });
 
-  test('a table with no key is loose: every comparable column is tested', () => {
+  test('a table with no key is loose: every column is tested, a TEXT one too', () => {
     const table = tableOf('sqlite', [own('a'), own('t')]);
     const columns = [col('a', INT), col('t', { typeName: 'TEXT', jdbcType: 12 })];
     const out = sql('delete', table, columns, [[1, 'x']]);
-    expect(out.text).toBe('DELETE FROM orders WHERE a = 1;');
+    expect(out.text).toBe('DELETE FROM orders WHERE a = 1 AND t = \'x\';');
     expect(out.notes.loose).toBe(true);
   });
 
@@ -211,18 +211,27 @@ describe('R3 and R4: keyed and loose', () => {
     expect(out.notes.loose).toBe(true);
   });
 
-  test('does not test a column that cannot be compared', () => {
-    const table = tableOf('postgresql', [own('a'), own('doc'), own('j')]);
-    const columns = [col('a', INT), col('doc', { typeName: 'text', jdbcType: 12 }),
-      col('j', { typeName: 'jsonb', jdbcType: 1111 })];
-    expect(text('where', table, columns, [[1, 'x', '{}']])).toBe('WHERE a = 1');
+  // a WHERE that leaves a column out matches more rows than the one copied, so only the types
+  // that the database cannot compare with `=` are left out, each dialect its own
+  test('leaves out of a loose where only what the dialect cannot compare', () => {
+    const loose = (dialect, types) => {
+      const table = tableOf(dialect, types.map((type, i) => own(`c${i}`)));
+      const columns = types.map((type, i) => col(`c${i}`, { typeName: type, jdbcType: 12 }));
+      return text('where', table, columns, [types.map(() => 'x')]);
+    };
+    expect(loose('postgresql', ['text', 'json', 'jsonb', 'xml', 'varchar']))
+      .toBe('WHERE c0 = \'x\' AND c2 = \'x\' AND c4 = \'x\'');
+    expect(loose('mssql', ['text', 'ntext', 'image', 'xml', 'varchar', 'geography']))
+      .toBe('WHERE c4 = N\'x\'');
+    expect(loose('mysql', ['text', 'longtext', 'json'])).toBe('WHERE c0 = \'x\' AND c1 = \'x\' AND c2 = \'x\'');
+    expect(loose('sqlite', ['TEXT', 'BLOB'])).toBe('WHERE c0 = \'x\' AND c1 = \'x\'');
   });
 
   test('writes <condition> when nothing can be tested', () => {
     const table = tableOf('postgresql', [own('doc')]);
-    const columns = [col('doc', { typeName: 'text', jdbcType: 12 })];
-    expect(text('where', table, columns, [['x']])).toBe('WHERE <condition>');
-    expect(text('delete', table, columns, [['x']])).toBe('DELETE FROM orders WHERE <condition>;');
+    const columns = [col('doc', { typeName: 'json', jdbcType: 1111 })];
+    expect(text('where', table, columns, [['{}']])).toBe('WHERE <condition>');
+    expect(text('delete', table, columns, [['{}']])).toBe('DELETE FROM orders WHERE <condition>;');
   });
 
   test('with no columns known every column is tested and the row is loose', () => {
@@ -291,6 +300,13 @@ describe('R5: a value', () => {
   test('takes a text clipped to its whole length as whole', () => {
     expect(kinds([['s', 'varchar', 12]], [{ clipped: 'abc', length: 3 }]))
       .toBe('INSERT INTO orders (s) VALUES (N\'abc\');');
+  });
+
+  test('writes bytes as bytes and text as text whatever the column is declared as (SQLite)', () => {
+    const table = tableOf('sqlite', [own('t'), own('b')]);
+    const columns = [col('t', TEXT), col('b', { typeName: 'BLOB', jdbcType: 2004 })];
+    expect(text('insert', table, columns, [[{ clipped: 'A1B2', length: 2, binary: true }, 'abc']]))
+      .toBe('INSERT INTO orders (t, b) VALUES (X\'A1B2\', \'abc\');');
   });
 
   test('gives sqlite the generic literals', () => {

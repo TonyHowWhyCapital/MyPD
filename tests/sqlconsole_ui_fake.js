@@ -59,6 +59,42 @@ export const mount = (extra = {}) => {
   });
   return editors[editors.length - 1];
 };
+/**
+ * Query tabs of one project side by side, as the shell keeps them: `list` [{draftId, tabKey}],
+ * the one of `activeKey` in front. Called again, it renders the tabs anew: a tab left out is
+ * closed, one not there before is opened. -> the ace stand-in of each tab, by its tabKey.
+ * The element of one tab is `[data-tab="<tabKey>"]`.
+ */
+export const mountTabs = (list, activeKey, extra = {}) => {
+  if (!tab.container) {
+    tab.container = document.createElement('div');
+    document.body.appendChild(tab.container);
+    tab.aces = {};
+  }
+  const before = editors.length;
+  const opened = list.filter(t => !tab.aces[t.tabKey]);
+  act(() => {
+    ReactDOM.render(<div>{list.map(t => <div key={t.tabKey} data-tab={t.tabKey}>
+      <SqlConsole
+        activeKey={activeKey}
+        dataSource={dataSource}
+        getDataSource={() => dataSource}
+        getConfig={() => ({})}
+        projectFile=''
+        hasRender={jest.fn()}
+        hasDestory={jest.fn()}
+        openConnSettings={jest.fn()}
+        {...extra}
+        draftId={t.draftId}
+        tabKey={t.tabKey}
+      />
+    </div>)}</div>, tab.container);
+  });
+  const shown = list.map(t => t.tabKey);
+  Object.keys(tab.aces).filter(k => !shown.includes(k)).forEach((k) => { delete tab.aces[k]; });
+  opened.forEach((t, i) => { tab.aces[t.tabKey] = editors[before + i]; });
+  return tab.aces;
+};
 export const unmount = () => act(() => {
   ReactDOM.unmountComponentAtNode(tab.container);
 });

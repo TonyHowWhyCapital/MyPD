@@ -63,8 +63,11 @@ const useRowMenu = ({
       const { refused } = written;
       if (refused) {
         Message.warring({
-          title: refused.reason === 'partial'
-            ? tr('refusedPartial', { names: refused.missing.join(', ') }) : tr('refusedNoKey'),
+          title: {
+            noColumns: () => tr('refusedNoColumns'),
+            noKey: () => tr('refusedNoKey'),
+            partial: () => tr('refusedPartial', { names: refused.missing.join(', ') }),
+          }[refused.reason](),
         });
         return;
       }

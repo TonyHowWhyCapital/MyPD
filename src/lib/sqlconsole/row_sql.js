@@ -18,6 +18,9 @@
 // driver says so (`readOnly`: SQL Server's rowversion and computed columns) or the catalog does
 // (`fixed`: generated columns everywhere), is out of every INSERT list, SET and loose WHERE.
 //
+// Every form is refused when no result column is written: a statement of placeholders alone
+// says nothing of the rows, and a menu that says it copied one misleads.
+//
 // deleteInsert is refused, and nothing is written, unless the row is found by its whole primary
 // key and holds every column of the table that can be written: its DELETE runs first, and an
 // INSERT of part of a row, or a WHERE that reaches no row or several, loses data.
@@ -55,13 +58,17 @@ export const ROW_FORMS = ['insert', 'insertNoAuto', 'insertNoKey', 'delete', 'de
 /**
  * What the writer had to do that the user must know.
  * @typedef {Object} RowNotes
- * @property {boolean} unknown   the table's columns were not known: the result's own names were used
+ * @property {boolean} unknown   the table's columns were not known: the result's own names were
+ *   used
  * @property {boolean} loose     the WHERE is not the whole primary key
  * @property {number} cut        values that were not read whole and stand as placeholders
  * @property {string[]} skipped  result columns that are no column of the table, or not plain
  */
 
-/** @typedef {null | {reason: 'noKey'} | {reason: 'partial', missing: string[]}} Refusal */
+/**
+ * @typedef {null | {reason: 'noColumns'} | {reason: 'noKey'}
+ *   | {reason: 'partial', missing: string[]}} Refusal
+ */
 
 const KINDS = {};
 [['bool', [-7, 16]], ['int', [-6, 5, 4, -5]], ['decimal', [2, 3, 6, 7, 8]], ['date', [91]],
@@ -153,8 +160,8 @@ const kindOf = (cell, jdbcType, dialect) => {
  *   auto?: boolean, readOnly?: boolean}>} columns
  *   the result's columns; `plain`: the statement listed it as a plain column of the table
  * @param {ReadonlyArray<ReadonlyArray<import('./model').Cell>>} rows   the rows to write, in order
- * @returns {{text: string, notes: RowNotes, refused: Refusal}}   refused: only deleteInsert is
- *   ever refused, and then the text is ''
+ * @returns {{text: string, notes: RowNotes, refused: Refusal}}   refused: noColumns for every
+ *   form, the others only for deleteInsert; the text is then ''
  */
 export const rowSql = (form, table, columns, rows) => {
   const mssql = table.dialect === 'mssql';
@@ -249,7 +256,8 @@ export const rowSql = (form, table, columns, rows) => {
       && !written.has(own.name)).map(own => own.name);
     return missing.length > 0 ? { reason: 'partial', missing } : null;
   };
-  const refused = form === 'deleteInsert' ? refusal() : null;
+  const refused = (list.length === 0 && { reason: 'noColumns' })
+    || (form === 'deleteInsert' ? refusal() : null);
   const notes = {
     unknown: table.columns === null,
     loose: !keyed,
@@ -269,8 +277,9 @@ export const rowSql = (form, table, columns, rows) => {
     select: () => matching(`SELECT * FROM ${table.name}${rows.length > 1 ? '\n' : ' '}`, ';'),
     where: () => matching('', ''),
   }[form]();
-  const inserts = { deleteInsert: 'insert', insert: 'insert', insertNoAuto: 'insertNoAuto',
-    insertNoKey: 'insertNoKey' }[form];
+  const inserts = {
+    deleteInsert: 'insert', insert: 'insert', insertNoAuto: 'insertNoAuto', insertNoKey: 'insertNoKey',
+  }[form];
   if (mssql && text !== '' && inserts && insertColumns[inserts].some(entry => entry.auto)) {
     text = `SET IDENTITY_INSERT ${table.name} ON;\n${text}\nSET IDENTITY_INSERT ${table.name} OFF;`;
   }

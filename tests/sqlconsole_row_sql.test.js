@@ -472,3 +472,35 @@ describe('R9: SQL Server identity', () => {
       'SET IDENTITY_INSERT orders OFF;'].join('\n'));
   });
 });
+
+describe('D5: a result with no column of the table is refused, every form', () => {
+  const refusedFor = (table, columns) => ROW_FORMS.map(form => sql(form, table, columns, [[1, 'a']]))
+    .map(out => [out.text, out.refused]);
+  const REFUSED = ROW_FORMS.map(() => ['', { reason: 'noColumns' }]);
+
+  test('every column an alias or an expression', () => {
+    const columns = [col('a', INT, { plain: false }), col('b', TEXT, { plain: false })];
+    expect(refusedFor(mssql, columns)).toEqual(REFUSED);
+    expect(refusedFor(tableOf('sqlite', null), columns)).toEqual(REFUSED);
+  });
+
+  test('every column plain but none of them a column of the table', () => {
+    expect(refusedFor(mssql, [col('a', INT), col('b', TEXT)])).toEqual(REFUSED);
+  });
+
+  test('says what it left out', () => {
+    const out = sql('insert', mssql, [col('a', INT, { plain: false }), col('b', TEXT)], [[1, 'a']]);
+    expect(out.notes.skipped).toEqual(['a', 'b']);
+  });
+
+  test('one column of the table is enough to write as before', () => {
+    const columns = [col('a', INT, { plain: false }), col('note', TEXT)];
+    expect(sql('insert', mssql, columns, [[1, 'x']])).toEqual({
+      text: 'INSERT INTO orders (note) VALUES (N\'x\');',
+      notes: {
+        unknown: false, loose: true, cut: 0, skipped: ['a'],
+      },
+      refused: null,
+    });
+  });
+});

@@ -28,6 +28,13 @@ jest.mock('../src/components/splitter', () => require('./sqlconsole_components_f
 jest.mock('../src/components/splitter/style/index.less', () => ({}));
 jest.mock('react-virtualized-auto-sizer', () => ({ children }) => children({ width: 800, height: 400 }));
 jest.mock('../src/components/resultgrid/style/index.less', () => ({}));
+jest.mock('../src/components/gridview/style/index.less', () => ({}));
+// the sort mark of the grid views reads its text through the real FormatMessage, which wants a config
+jest.mock('../src/components/formatmessage', () => ({
+  __esModule: true,
+  // eslint-disable-next-line global-require
+  default: require('./sqlconsole_components_fake').componentsMock().FormatMessage,
+}));
 jest.mock('../src/app/container/sqlconsole/style/index.less', () => ({}));
 jest.mock('../src/app/container/sqlconsole/catalog/style/index.less', () => ({}));
 jest.mock('../src/lib/sqlconsole/catalog/target', () => require('./sqlconsole_catalog_fixtures').targetMock());

@@ -1,6 +1,6 @@
 // One result set: its row count, the buttons that export or copy all of it, and the grid. The
 // buttons and the context menu of the grid do the same thing.
-import React, { useCallback } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   Button, Download, FormatMessage, Icon, Message,
 } from 'components';
@@ -9,6 +9,7 @@ import { Copy } from '../../../lib/event_tool';
 import { exportMatrix, resultText } from '../../../lib/sqlconsole/cells';
 import { toCsv, toXlsx } from '../../../lib/grid_export';
 import { getPrefix } from '../../../lib/prefixUtil';
+import { plainView, rowOrder } from '../../../lib/sqlconsole/grid_view';
 import useRowMenu from './useRowMenu';
 
 const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.result.${id}`, data });
@@ -29,6 +30,8 @@ const ResultView = ({
   const {
     no, columns, rows, cut,
   } = item;
+  const [view, setView] = useState(() => plainView(columns.length));
+  const order = useMemo(() => rowOrder(view.sorts, columns, rows), [view.sorts, columns, rows]);
   const onExport = useCallback((kind) => {
     const name = tr('fileName', { no });
     const matrix = exportMatrix(columns, rows);
@@ -55,6 +58,9 @@ const ResultView = ({
       <ResultGrid
         columns={columns}
         rows={rows}
+        view={view}
+        order={order}
+        onView={setView}
         cut={cut}
         onExport={onExport}
         rowMenu={rowMenu}

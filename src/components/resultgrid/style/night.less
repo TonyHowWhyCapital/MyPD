@@ -13,6 +13,14 @@ body[theme='themeNigh'] {
   .@{prefix}-resultgrid-top, .@{prefix}-resultgrid-corner, .@{prefix}-resultgrid-head-cell {
     background-color: @n-raised !important;
   }
+  .@{prefix}-resultgrid-head-cell {
+    &.drop-before {
+      box-shadow: inset 3px 0 0 @n-accent;
+    }
+    &.drop-after {
+      box-shadow: inset -3px 0 0 @n-accent;
+    }
+  }
   .@{prefix}-resultgrid-numbers, .@{prefix}-resultgrid-number {
     background-color: @n-chrome !important;
   }

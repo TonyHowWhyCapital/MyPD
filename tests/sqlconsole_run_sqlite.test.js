@@ -6,6 +6,7 @@ import { configure } from '../src/lib/testdata/db';
 import { toUnits } from '../src/lib/sqlconsole/units';
 import { resultSets, unitStatus } from '../src/lib/sqlconsole/model';
 import { startRun } from '../src/lib/sqlconsole/run';
+import { rowSql } from '../src/lib/sqlconsole/row_sql';
 
 // Runs the sql mode of the real Java tool through startRun against a throwaway SQLite file with
 // the driver inside the engine jar. Skipped when java, the jar or the sqlite3 command is not there.
@@ -118,7 +119,14 @@ afterAll(() => {
     expect(outcome.units[4].items).toEqual([{
       kind: 'rows',
       no: 1,
-      columns: [{ name: 'id', typeName: 'INTEGER', jdbcType: 4 }, { name: 'name', typeName: 'TEXT', jdbcType: 12 }],
+      columns: [
+        {
+          name: 'id', typeName: 'INTEGER', jdbcType: 4, auto: false,
+        },
+        {
+          name: 'name', typeName: 'TEXT', jdbcType: 12, auto: false,
+        },
+      ],
       rows: [[1, 'p1'], [2, 'p2!'], [3, 'p3!']],
       cut: null,
     }]);
@@ -261,5 +269,47 @@ afterAll(() => {
     expect(told).toEqual([]);
     expect(JSON.stringify(outcome)).not.toContain(password);
     expect(names(file)).toEqual([]);
+  });
+  describe('the auto flag of a result column and the SQL written for its row', () => {
+    const withKeyTable = () => {
+      const fresh = freshDb();
+      execFileSync('sqlite3', [fresh.file, 'CREATE TABLE seq (id INTEGER PRIMARY KEY AUTOINCREMENT, '
+        + "label TEXT, n INTEGER); INSERT INTO seq (label, n) VALUES ('it''s', 5), (NULL, 6);"]);
+      return fresh;
+    };
+    const select = async (conn, sql) => {
+      const { outcome } = await run(planOf(sql), conn);
+      const [{ item }] = resultSets(outcome.units);
+      return item;
+    };
+
+    test('is true for an autoincrement key and false for the others and for an expression', async () => {
+      const { conn } = withKeyTable();
+      const item = await select(conn, 'SELECT id, label, n, n + 1 AS next FROM seq');
+      expect(item.columns.map(c => [c.name, c.auto])).toEqual([
+        ['id', true], ['label', false], ['n', false], ['next', false]]);
+    });
+
+    test('a row written as DELETE and INSERT puts the same row back', async () => {
+      const { conn } = withKeyTable();
+      const before = await select(conn, 'SELECT * FROM seq ORDER BY id');
+      const table = {
+        name: 'seq',
+        dialect: 'sqlite',
+        style: { dialect: 'sqlite', fold: 'none', quote: '"' },
+        columns: [{ name: 'id', key: true }, { name: 'label', key: false }, { name: 'n', key: false }],
+      };
+      const { text } = rowSql('deleteInsert', table, before.columns, before.rows);
+      expect(text).toBe([
+        'DELETE FROM seq WHERE id = 1;',
+        "INSERT INTO seq (id, label, n) VALUES (1, 'it''s', 5);",
+        'DELETE FROM seq WHERE id = 2;',
+        'INSERT INTO seq (id, label, n) VALUES (2, NULL, 6);',
+      ].join('\n'));
+      const { outcome } = await run(planOf(text), conn);
+      expect(outcome.stop).toEqual({ reason: 'completed' });
+      const after = await select(conn, 'SELECT * FROM seq ORDER BY id');
+      expect(after.rows).toEqual(before.rows);
+    });
   });
 });

@@ -244,6 +244,15 @@ final class SqlRun {
     return true;
   }
 
+  /** A driver that cannot tell, or throws, says false: the column is then written like any other. */
+  private static boolean autoIncrement(ResultSetMetaData md, int column) {
+    try {
+      return md.isAutoIncrement(column);
+    } catch (SQLException | RuntimeException e) {
+      return false;
+    }
+  }
+
   /**
    * Where the driver does not limit the rows, a result past the limit is closed, and the driver
    * then reads the rest from the wire for as long as the server sends it. A unit that is one
@@ -267,7 +276,8 @@ final class SqlRun {
         columns.append(i > 0 ? "," : "").append("{\"name\":")
             .append(Tool.json(String.valueOf(md.getColumnLabel(i + 1))))
             .append(",\"typeName\":").append(Tool.json(type == null ? "" : type))
-            .append(",\"jdbcType\":").append(types[i]).append('}');
+            .append(",\"jdbcType\":").append(types[i])
+            .append(",\"auto\":").append(autoIncrement(md, i + 1)).append('}');
       }
       results++;
       file.beginRows(results, columns.append(']').toString());

@@ -21,7 +21,14 @@ const file = (index, items, more = {}) => JSON.stringify({
 const rowsItem = (no, rows, cut = null) => ({
   kind: 'rows',
   no,
-  columns: [{ name: 'id', typeName: 'INT', jdbcType: 4 }, { name: 'name', typeName: 'VARCHAR', jdbcType: 12 }],
+  columns: [
+    {
+      name: 'id', typeName: 'INT', jdbcType: 4, auto: true,
+    },
+    {
+      name: 'name', typeName: 'VARCHAR', jdbcType: 12, auto: false,
+    },
+  ],
   rows,
   cut,
 });
@@ -52,6 +59,14 @@ describe('parseUnitFile', () => {
         },
       ],
     });
+  });
+
+  test('reads auto as false when the tool does not say it or says anything but true', () => {
+    const item = rowsItem(1, [[1, 'a']]);
+    item.columns = [{ name: 'a', typeName: 'INT', jdbcType: 4 }, { name: 'b', auto: 'yes' }];
+    item.rows = [[1, 2]];
+    const unit = parseUnitFile(file(0, [item]), first);
+    expect(unit.items[0].columns.map(c => c.auto)).toEqual([false, false]);
   });
 
   test('a place inside the unit becomes a place in the editor', () => {

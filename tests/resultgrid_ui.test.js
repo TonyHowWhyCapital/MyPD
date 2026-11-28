@@ -6,6 +6,7 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { Host, mouseDownOn } from './resultgrid_fake';
 import { Copy } from '../src/lib/event_tool';
+import * as cellsLib from '../src/lib/sqlconsole/cells';
 
 jest.mock('components', () => {
   /* eslint-disable global-require */
@@ -169,5 +170,18 @@ describe('the result grid', () => {
   test('a result cut at the row limit says so', () => {
     mount({ cut: 'rows' });
     expect(container.querySelector('.chiner-resultgrid-cut').textContent).toContain('10000');
+  });
+});
+
+describe('C4: what is drawn again', () => {
+  let drawn;
+  beforeEach(() => {
+    drawn = jest.spyOn(cellsLib, 'displayCell');
+  });
+  afterEach(() => drawn.mockRestore());
+
+  test('C4: on mount each cell in view is drawn once', () => {
+    mount();
+    expect(drawn.mock.calls.length).toBe(cells().length);
   });
 });

@@ -87,7 +87,8 @@ export const lit = () => Array.from(container.querySelectorAll('.chiner-resultgr
 export const ringed = () => Array.from(container.querySelectorAll('.chiner-resultgrid-cell-focus'))
   .map(el => el.textContent);
 
-export const enter = el => act(() => Simulate.mouseEnter(el));
+// the pointer moving onto a place; `buttons` held as the event says them, the left one by default
+export const enter = (el, buttons = 1) => act(() => Simulate.mouseEnter(el, { buttons }));
 export const release = () => act(() => {
   document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 });

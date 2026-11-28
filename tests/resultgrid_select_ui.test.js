@@ -282,4 +282,17 @@ describe('a drag', () => {
     enter(cell(2, 2));
     expect(picked()).toEqual([['3', 'cc'], ['1', 'bb'], ['2', 'aa']]);
   });
+
+  test('C2: once the button is up, moving on changes nothing, though the mouseup never came', () => {
+    mount();
+    mouseDownOn(cell(0, 0));
+    enter(cell(4, 2), 0);
+    expect(picked()).toEqual([['3']]);
+    // the drag is over: a press is needed for another
+    enter(cell(2, 2));
+    expect(picked()).toEqual([['3']]);
+    mouseDownOn(number(1));
+    enter(number(3), 0);
+    expect(lit()).toEqual(['2']);
+  });
 });

@@ -10,7 +10,7 @@ import { merge, pick, span } from '../../lib/sqlconsole/grid_select';
  *   shape: as lib/sqlconsole/grid_select.js takes it
  * @returns {{press: Function, enter: Function}}
  *   press(event, target): the left button went down on a target
- *   enter(target): the pointer moved onto a target
+ *   enter(event, target): the pointer moved onto a target
  */
 const usePointer = ({ shape, selection, setSelection }) => {
   // a drag in progress: where it started and what was selected then (only when it adds to that)
@@ -46,7 +46,14 @@ const usePointer = ({ shape, selection, setSelection }) => {
     // anywhere: the button may go up outside the grid
     document.addEventListener('mouseup', stop);
   }, [selection, shape, setSelection]);
-  const enter = useCallback((target) => {
+  const enter = useCallback((e, target) => {
+    // the button went up where no mouseup reached the document (the window lost the focus, a
+    // dialog took it): the drag is over, and moving on must not go on extending it
+    // the left button is the lowest bit of buttons
+    if (e.buttons % 2 === 0) {
+      release.current && release.current();
+      return;
+    }
     const started = drag.current;
     // from a cell onto a row number or the other way round changes nothing
     if (started && started.from.kind === target.kind) {

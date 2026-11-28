@@ -89,7 +89,7 @@ const Cell = ({
     style={{ ...style, textAlign: shown.align }}
     title={note ? `${shown.full}\n${note}` : shown.full}
     onMouseDown={e => press(e, target)}
-    onMouseEnter={() => enter(target)}
+    onMouseEnter={e => enter(e, target)}
     onContextMenu={e => openMenu(e, target)}
   >
     {shown.text}
@@ -110,7 +110,7 @@ const RowNumber = ({ index, style, data }) => {
     className={classes(`${base}-number`, holdsRow(selection, row) && `${base}-number-on`)}
     style={style}
     onMouseDown={e => press(e, target)}
-    onMouseEnter={() => enter(target)}
+    onMouseEnter={e => enter(e, target)}
     onContextMenu={e => openMenu(e, target)}
   >
     {index + 1}
@@ -126,8 +126,13 @@ const Body = ({
   const headRef = useRef(null);
   const numberWidth = Math.max(40, `${rows.length}`.length * 8 + 16);
   const total = widths.reduce((sum, w) => sum + w, 0);
+  // on mount the grid has measured nothing yet: a reset would only draw every cell a second time
+  const mounted = useRef(false);
   useLayoutEffect(() => {
-    gridRef.current.resetAfterColumnIndex(0);
+    if (mounted.current) {
+      gridRef.current.resetAfterColumnIndex(0);
+    }
+    mounted.current = true;
   }, [widths, view.order]);
   const onScroll = ({ scrollLeft, scrollTop }) => {
     headRef.current.scrollLeft = scrollLeft;

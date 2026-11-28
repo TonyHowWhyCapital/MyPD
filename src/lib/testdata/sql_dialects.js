@@ -159,6 +159,14 @@ const RESERVED_IN = {
 
 export const NAME_CLOSE = { '"': '"', '[': ']', '`': '`' };
 
+// Whether a part may be written without quotes: the shape of a bare name of the dialect, and not
+// reserved there. One rule for writtenName (model names) and catalogName (names read from the
+// database); sqlite reads as generic, as writtenName has it.
+export const canBeBare = (part, dialect) => {
+  const d = checkDialect(dialect === 'sqlite' ? 'generic' : dialect);
+  return BARE[d].test(part) && !RESERVED_IN[d].has(part.toLowerCase());
+};
+
 // one part in the style of the opener the user typed, folded as the dialect folds a bare name
 const quoteWith = (opener, part, dialect) => {
   const close = NAME_CLOSE[opener];
@@ -197,8 +205,7 @@ export const writtenName = (defKey, dialect, { opener = '', skip = 0 } = {}) => 
   const d = checkDialect(dialect === 'sqlite' ? 'generic' : dialect);
   const parts = tableParts(defKey);
   return parts.slice(Math.min(skip, parts.length - 1))
-    .map(p => (opener ? quoteWith(opener, p, d)
-      : (BARE[d].test(p) && !RESERVED_IN[d].has(p.toLowerCase()) ? p : quoteName(p, d))))
+    .map(p => (opener ? quoteWith(opener, p, d) : (canBeBare(p, d) ? p : quoteName(p, d))))
     .join('.');
 };
 

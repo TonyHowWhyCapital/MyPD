@@ -30,7 +30,8 @@ const META_NAME_MAX = 24;
  * @typedef {Object} NameContext
  * @property {import('../../../lib/sqlconsole/names').NameList} names
  * @property {import('../../../lib/sqlconsole/typing').Dialect} dialect
- * @property {{table: string, view: string}} labels   the kind of a name, in the language of the UI
+ * @property {{table: string, view: string, database: string}} labels   the kind of a name, and
+ *   the mark of one the database gave, in the language of the UI
  */
 
 // Commands that choose a row of the popup: ace closes the popup itself when they are done.
@@ -175,10 +176,10 @@ const acceptDrops = (ace, read) => {
       return;
     }
     e.preventDefault();
-    const names = readTableDrag(e.dataTransfer);
+    const refs = readTableDrag(e.dataTransfer);
     const pos = ace.renderer.screenToTextCoordinates(e.clientX, e.clientY);
     hide();
-    if (names.length === 0) {
+    if (refs.length === 0) {
       return;
     }
     const { dialect } = read();
@@ -187,7 +188,7 @@ const acceptDrops = (ace, read) => {
     const before = session.getTextRange({ start: { row: 0, column: 0 }, end: pos });
     const next = line[pos.column] || '';
     const { where } = typingAt(before, line.slice(pos.column), dialect);
-    applyEdit(ace, dropEdit(names, before.length, line[pos.column - 1] || '', next, dialect, where));
+    applyEdit(ace, dropEdit(refs, before.length, line[pos.column - 1] || '', next, dialect, where));
     ace.focus();
   };
   box.addEventListener('dragenter', (e) => {
@@ -225,11 +226,15 @@ export const attachTableNames = (ace, read) => {
   // rows), and ace sorts by exactMatch, $score, caption (:2293-2296).
   //   caption      the physical name, whole; ace highlights the typed letters in it
   //   value        read by ace to close the popup when its only row is what was typed
-  //   meta         `訂單日誌 · 資料表`: the display name, cut, and the kind
+  //   meta         `訂單日誌 · 資料表`: the display name, cut, and the kind; `· db` after a name
+  //                the database gave
+  //   entry        what insertMatch writes: an entry knows how it is written (writeName)
   const rowOf = ({ entry }, index, table, labels) => ({
     caption: entry.name,
     value: entry.name,
-    meta: [clip(entry.display, META_NAME_MAX), labels[entry.kind]].filter(Boolean).join(' · '),
+    entry,
+    meta: [clip(entry.display, META_NAME_MAX), labels[entry.kind],
+      entry.source === 'database' ? labels.database : ''].filter(Boolean).join(' · '),
     score: TOP - index,
     // a table is expected: above every keyword and local word. Elsewhere: below every row of
     // ace that starts with what was typed, so `sel` still offers `select` first
@@ -273,7 +278,7 @@ export const attachTableNames = (ace, read) => {
     insertMatch(editor, row) {
       const { dialect } = read();
       const { typing, before } = typingOf(editor, dialect);
-      applyEdit(editor, completionEdit(typing, before.length, row.value, dialect));
+      applyEdit(editor, completionEdit(typing, before.length, row.entry, dialect));
     },
   };
 

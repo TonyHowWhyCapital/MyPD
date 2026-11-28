@@ -1,6 +1,10 @@
 import {
-  isTableDrag, MAX_NAMES, readTableDrag, TABLE_DRAG_TYPE, tableDragNames, writeTableDrag,
+  isTableDrag, MAX_NAMES, readTableDrag, TABLE_DRAG_TYPE, tableDragNames, writeCatalogDrag,
+  writeTableDrag,
 } from '../src/lib/table_drag';
+
+// what a name of the model tree is once read
+const model = name => ({ source: 'model', name });
 
 const entity = (id, defKey) => ({ id, defKey, type: 'entity' });
 const view = (id, defKey) => ({ id, defKey, type: 'view' });
@@ -85,14 +89,14 @@ describe('writing and reading a drag', () => {
   test('what was written is read back, in order', () => {
     const dt = transfer();
     writeTableDrag(dt, ['Orders', 'dbo.Order Items', '訂單']);
-    expect(readTableDrag(dt)).toEqual(['Orders', 'dbo.Order Items', '訂單']);
+    expect(readTableDrag(dt)).toEqual(['Orders', 'dbo.Order Items', '訂單'].map(model));
   });
 
   test('a selection too large to carry arrives as its first MAX_NAMES names, not as nothing', () => {
     const dt = transfer();
     const many = Array.from({ length: 5000 }, (v, i) => `a_table_with_a_rather_long_physical_name_${i}`);
     writeTableDrag(dt, many);
-    expect(readTableDrag(dt)).toEqual(many.slice(0, MAX_NAMES));
+    expect(readTableDrag(dt)).toEqual(many.slice(0, MAX_NAMES).map(model));
   });
 
   test('isTableDrag reads the types only, as dragover can', () => {
@@ -128,20 +132,88 @@ describe('writing and reading a drag', () => {
 
   test('the good entries of a list are kept, trimmed', () => {
     const dt = transfer({ [TABLE_DRAG_TYPE]: JSON.stringify({ names: ['a', 5, ' b ', ''] }) });
-    expect(readTableDrag(dt)).toEqual(['a', 'b']);
+    expect(readTableDrag(dt)).toEqual([model('a'), model('b')]);
   });
 
   test('at most MAX_NAMES are read, and a name that is too long is left out', () => {
     const many = Array.from({ length: MAX_NAMES + 20 }, (v, i) => `t${i}`);
     const dt = transfer({ [TABLE_DRAG_TYPE]: JSON.stringify({ names: many }) });
     expect(readTableDrag(dt)).toHaveLength(MAX_NAMES);
-    expect(readTableDrag(dt)[0]).toBe('t0');
+    expect(readTableDrag(dt)[0]).toEqual(model('t0'));
     const long = transfer({ [TABLE_DRAG_TYPE]: JSON.stringify({ names: ['ok', 'x'.repeat(513)] }) });
-    expect(readTableDrag(long)).toEqual(['ok']);
+    expect(readTableDrag(long)).toEqual([model('ok')]);
   });
 
   test('text of an absurd size is not parsed', () => {
     const huge = transfer({ [TABLE_DRAG_TYPE]: JSON.stringify({ names: ['x'.repeat(400)], pad: 'y'.repeat(1e6) }) });
     expect(readTableDrag(huge)).toEqual([]);
+  });
+});
+
+describe('a drag of names read from the database', () => {
+  const pg = { dialect: 'postgresql', fold: 'lower', quote: '"' };
+  const orders = { parts: ['sales', 'Orders'], style: pg };
+  const written = (objects) => {
+    const dt = transfer();
+    writeCatalogDrag(dt, objects);
+    return dt;
+  };
+
+  test('is a copy of one type, and its parts and style are read back whole', () => {
+    const dt = written([orders, { parts: ['a.b'], style: { dialect: 'mssql', fold: 'none', quote: '[' } }]);
+    expect(dt.effectAllowed).toBe('copy');
+    expect(Object.keys(dt.data)).toEqual([TABLE_DRAG_TYPE]);
+    expect(isTableDrag(dt)).toBe(true);
+    expect(readTableDrag(dt)).toEqual([
+      { source: 'database', ...orders },
+      { source: 'database', parts: ['a.b'], style: { dialect: 'mssql', fold: 'none', quote: '[' } },
+    ]);
+  });
+
+  test('a reader that knows no objects still gets a plain name for each', () => {
+    const { names } = JSON.parse(written([orders]).data[TABLE_DRAG_TYPE]);
+    expect(names).toEqual(['sales.Orders']);
+  });
+
+  test('an object that fails a check is left out, and its name does not stand in for it', () => {
+    const bad = [
+      { parts: [], style: pg },
+      { parts: ['a', 'b', 'c', 'd'], style: pg },
+      { parts: ['', 'b'], style: pg },
+      { parts: ['x'.repeat(513)], style: pg },
+      { parts: [5], style: pg },
+      { parts: ['t'], style: { ...pg, dialect: 'db2' } },
+      { parts: ['t'], style: { ...pg, fold: 'camel' } },
+      { parts: ['t'], style: { ...pg, quote: "'" } },
+      { parts: ['t'] },
+      null,
+    ];
+    const payload = { names: ['sales.Orders'], objects: [...bad, orders] };
+    const dt = transfer({ [TABLE_DRAG_TYPE]: JSON.stringify(payload) });
+    expect(readTableDrag(dt)).toEqual([{ source: 'database', ...orders }]);
+    const none = transfer({ [TABLE_DRAG_TYPE]: JSON.stringify({ names: ['x'], objects: bad }) });
+    expect(readTableDrag(none)).toEqual([]);
+  });
+
+  test('objects that are no list are no objects: the names are read as the model\'s', () => {
+    const dt = transfer({ [TABLE_DRAG_TYPE]: JSON.stringify({ names: ['Orders'], objects: 'x' }) });
+    expect(readTableDrag(dt)).toEqual([model('Orders')]);
+  });
+
+  test('at most MAX_NAMES are written and read, and what cannot be carried is cut, not lost', () => {
+    const many = Array.from({ length: MAX_NAMES + 50 }, (v, i) => ({ parts: ['s', `t${i}`], style: pg }));
+    expect(readTableDrag(written(many))).toHaveLength(MAX_NAMES);
+    const wide = Array.from({ length: MAX_NAMES }, (v, i) => ({
+      parts: ['a'.repeat(400), 'b'.repeat(400), `${i}`.padEnd(400, 'c')], style: pg,
+    }));
+    const read = readTableDrag(written(wide));
+    expect(read.length).toBeGreaterThan(100);
+    expect(read.length).toBeLessThan(MAX_NAMES);
+    expect(read[0].parts[2]).toBe('0'.padEnd(400, 'c'));
+  });
+
+  test('every character of a name survives the payload', () => {
+    const odd = { parts: ['a"b', 'x]y\\', '\u0000\n訂單😀'], style: pg };
+    expect(readTableDrag(written([odd]))).toEqual([{ source: 'database', ...odd }]);
   });
 });

@@ -179,10 +179,13 @@ describe('the lists', () => {
       tableName({ name: 'audit_log', kind: 'table', source: 'database' }),
     ]);
 
-    test('the model wins over the database, a name only the database has is kept', () => {
+    // the database says how a table is spelled and so how to reach it; the model lends its
+    // display name. The rule is tested with real database entries in sqlconsole_catalog_names.
+    test('a table both know is one entry that is the database\'s with the model\'s display name', () => {
       const list = joinNames(modelNames(model), fromDatabase);
-      const orders = list.entries.find(e => e.name.toLowerCase() === 'orders');
-      expect(orders).toMatchObject({ name: 'orders', display: '訂單', source: 'model' });
+      const orders = list.entries.filter(e => e.name.toLowerCase() === 'orders');
+      expect(orders).toHaveLength(1);
+      expect(orders[0]).toMatchObject({ name: 'ORDERS', display: '訂單', source: 'database' });
       expect(list.entries.find(e => e.name === 'audit_log')).toMatchObject({ source: 'database' });
       expect(rankNames(list, 'audit')[0].entry.name).toBe('audit_log');
     });

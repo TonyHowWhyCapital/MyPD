@@ -13,6 +13,11 @@ body[theme='themeNigh'] {
   .@{prefix}-resultgrid-top, .@{prefix}-resultgrid-corner, .@{prefix}-resultgrid-head-cell {
     background-color: @n-raised !important;
   }
+  // the base rule of the theme darkens every element: what a heading holds would stand out of it
+  .@{prefix}-resultgrid-head-name, .@{prefix}-resultgrid-head-cell .@{prefix}-gridview-sort,
+  .@{prefix}-resultgrid-resizer:not(:hover) {
+    background-color: transparent !important;
+  }
   .@{prefix}-resultgrid-head-cell {
     &.drop-before {
       box-shadow: inset 3px 0 0 @n-accent;

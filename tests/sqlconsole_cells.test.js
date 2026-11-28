@@ -1,5 +1,5 @@
 import {
-  cellText, displayCell, rowText, resultText, selectionText, exportMatrix, measureColumns,
+  cellText, displayCell, rowText, resultText, exportMatrix, measureColumns,
   clampSelection,
 } from '../src/lib/sqlconsole/cells';
 import { toCsv } from '../src/lib/grid_export';
@@ -64,12 +64,6 @@ describe('tab separated text', () => {
     expect(resultText([col('a\tb')], [])).toBe('"a\tb"');
   });
 
-  test('a single cell is copied as it is', () => {
-    expect(selectionText({ kind: 'cell', row: 4, col: 1 }, columns, rows)).toBe('say "hi"');
-    expect(selectionText({ kind: 'row', row: 0 }, columns, rows)).toBe('1\tplain');
-    expect(selectionText({ kind: 'all' }, columns, rows.slice(0, 1))).toBe('id\tnote\n1\tplain');
-    expect(selectionText(null, columns, rows)).toBeNull();
-  });
 });
 
 describe('the export matrix', () => {
@@ -104,9 +98,14 @@ describe('column widths', () => {
     expect(cjk).toBe(20 * 7.5 + 26);
   });
 
-  test('the header counts, and so does NULL', () => {
-    expect(measureColumns([col('a_long_column_name')], [])[0]).toBe(18 * 7.5 + 26);
+  test('the header counts with room for its sort mark, and so does NULL', () => {
+    expect(measureColumns([col('a_long_column_name')], [])[0]).toBe(Math.ceil((18 + 3) * 7.5) + 26);
     expect(measureColumns([col('a')], [[null]])[0]).toBe(60);
+  });
+
+  test('a name as long as the values is not the one cut when its mark shows', () => {
+    const [width] = measureColumns([col('active')], [['false!']]);
+    expect(width).toBeGreaterThan(6 * 7.5 + 26);
   });
 
   test('only the first 200 rows are measured', () => {

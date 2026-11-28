@@ -15,6 +15,8 @@ export const MAX_WIDTH = 420;
 export const MEASURED_ROWS = 200;
 export const CHAR_WIDTH = 7.5;
 export const PADDING = 26;
+// what the sort mark takes after a column's name, in characters: its glyph and a priority digit
+const MARK_UNITS = 3;
 
 // BIGINT, TINYINT, SMALLINT, INTEGER, NUMERIC, DECIMAL, FLOAT, REAL, DOUBLE: the driver sends
 // large ones as text, they still read as numbers
@@ -103,27 +105,6 @@ export const resultText = (columns, rows) => [
   ...rows.map(rowText),
 ].join('\n');
 
-/**
- * What a selection copies. A single cell is copied as it is, unquoted: that is the value the
- * user pointed at. A row and the whole result are tab separated.
- * @param {Selection} selection  as clampSelection returns it
- * @param {Column[]} columns
- * @param {Cell[][]} rows
- * @returns {string|null}  null: nothing is selected
- */
-export const selectionText = (selection, columns, rows) => {
-  if (!selection) {
-    return null;
-  }
-  if (selection.kind === 'all') {
-    return resultText(columns, rows);
-  }
-  if (selection.kind === 'row') {
-    return rowText(rows[selection.row]);
-  }
-  return cellText(rows[selection.row][selection.col]);
-};
-
 // A file is read without the grid beside it: a value that is not all there says so
 const exportText = cell => `${cellText(cell)}${isPartial(cell) ? '…' : ''}`;
 
@@ -169,8 +150,8 @@ export const widthOf = (text, reach = MAX_WIDTH / CHAR_WIDTH) => {
 };
 
 /**
- * Initial column widths in px: the widest of the header and the first 200 rows, a wide
- * character (CJK) counting double, kept between 60 and 420.
+ * Initial column widths in px: the widest of the header (its name and the sort mark after it) and
+ * the first 200 rows, a wide character (CJK) counting double, kept between 60 and 420.
  * @param {Column[]} columns
  * @param {Cell[][]} rows
  * @returns {number[]}
@@ -180,7 +161,7 @@ export const measureColumns = (columns, rows) => {
   return columns.map((column, at) => {
     const units = sample.reduce(
       (most, row) => Math.max(most, widthOf(displayCell(row[at], column).text)),
-      widthOf(column.name),
+      widthOf(column.name) + MARK_UNITS,
     );
     return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.ceil(units * CHAR_WIDTH) + PADDING));
   });

@@ -222,16 +222,33 @@ describe('a drag', () => {
     expect(lit()).toEqual(['2', '3']);
   });
 
-  test('from a cell onto a row number, or the other way round, changes nothing', () => {
+  test('from a cell onto a row number changes nothing', () => {
     mount();
     mouseDownOn(cell(0, 0));
     enter(number(3));
     expect(picked()).toEqual([['3']]);
-    release();
+  });
+
+  test('D4: from a row number onto the cells, the rows are taken by the height of the pointer', () => {
+    mount();
     mouseDownOn(number(1));
     enter(cell(3, 1));
-    expect(lit()).toEqual(['2']);
-    expect(picked()).toEqual([['1', 'bb', 'y']]);
+    expect(lit()).toEqual(['2', '3', '4']);
+    enter(cell(4, 2));
+    expect(lit()).toEqual(['2', '3', '4', '5']);
+    enter(cell(0, 0));
+    expect(lit()).toEqual(['1', '2']);
+    // back on the row numbers it goes on as before
+    enter(number(2));
+    expect(lit()).toEqual(['2', '3']);
+  });
+
+  test('D4: a row number drag over a sorted result takes the drawn lines', () => {
+    mount();
+    sortById();
+    mouseDownOn(number(1));
+    enter(cell(3, 2));
+    expect(picked().map(cells => cells[1])).toEqual(['bb', 'aa', 'cc']);
   });
 
   test('with Ctrl held it adds the span to what was selected before the press', () => {

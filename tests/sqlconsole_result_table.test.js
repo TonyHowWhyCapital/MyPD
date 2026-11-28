@@ -1,4 +1,4 @@
-import { statementOfResult, tableOfQuery } from '../src/lib/sqlconsole/result_table';
+import { plainColumns, statementOfResult, tableOfQuery } from '../src/lib/sqlconsole/result_table';
 
 const of = (sql, at, count, dialect = 'mssql') => statementOfResult(sql, dialect, at, count);
 const table = (sql, dialect = 'mssql') => tableOfQuery(sql, dialect);
@@ -54,21 +54,21 @@ describe('statementOfResult', () => {
 
 describe('tableOfQuery', () => {
   test('reads a bare name, with a schema, with a database', () => {
-    expect(table('SELECT * FROM orders')).toEqual({ parts: ['orders'], text: 'orders' });
+    expect(table('SELECT * FROM orders')).toMatchObject({ parts: ['orders'], text: 'orders' });
     expect(parts('SELECT * FROM dbo.orders')).toEqual(['dbo', 'orders']);
     expect(parts('SELECT * FROM shop.dbo.orders')).toEqual(['shop', 'dbo', 'orders']);
   });
 
   test('keeps the empty middle of db..t', () => {
-    expect(table('SELECT * FROM shop..orders')).toEqual({ parts: ['shop', '', 'orders'], text: 'shop..orders' });
+    expect(table('SELECT * FROM shop..orders')).toMatchObject({ parts: ['shop', '', 'orders'], text: 'shop..orders' });
   });
 
   test('reads each quoting style and keeps the text as written', () => {
-    expect(table('SELECT * FROM [dbo].[Order Item]')).toEqual({
+    expect(table('SELECT * FROM [dbo].[Order Item]')).toMatchObject({
       parts: ['dbo', 'Order Item'], text: '[dbo].[Order Item]',
     });
-    expect(table('SELECT * FROM "a"."b"', 'postgresql')).toEqual({ parts: ['a', 'b'], text: '"a"."b"' });
-    expect(table('SELECT * FROM `a`.`b`', 'mysql')).toEqual({ parts: ['a', 'b'], text: '`a`.`b`' });
+    expect(table('SELECT * FROM "a"."b"', 'postgresql')).toMatchObject({ parts: ['a', 'b'], text: '"a"."b"' });
+    expect(table('SELECT * FROM `a`.`b`', 'mysql')).toMatchObject({ parts: ['a', 'b'], text: '`a`.`b`' });
   });
 
   test('reads a quoted name holding a dot, a space or a doubled quote', () => {
@@ -141,5 +141,124 @@ describe('tableOfQuery', () => {
     expect(table('WITH c AS (SELECT 1) SELECT * FROM c')).toBeNull();
     expect(table('SELECT * FROM t; SELECT * FROM u')).toBeNull();
     expect(table('')).toBeNull();
+  });
+});
+
+describe('A1 (B5): a batch is told apart only when every segment is a pure SELECT', () => {
+  const review = 'SELECT * INTO #x FROM dbo.o WHERE id = 2\nSELECT * FROM dbo.i WHERE id > 2\n'
+    + 'EXEC(\'SELECT id, n FROM #x\')';
+
+  test('gives no statement for any result set of the review\'s batch', () => {
+    expect([of(review, 0, 2), of(review, 1, 2)]).toEqual([null, null]);
+  });
+
+  test('is null for INTO at the top level on every dialect', () => {
+    expect(of('SELECT * FROM a\nSELECT * INTO #c FROM b\nSELECT * FROM c', 0, 2)).toBeNull();
+    expect(of('SELECT a INTO x FROM t', 0, 1, 'postgresql')).toBeNull();
+    expect(of('SELECT a FROM t INTO OUTFILE \'/tmp/x\'', 0, 1, 'mysql')).toBeNull();
+  });
+
+  test('is null for an assignment in a select list, and not for a variable after FROM', () => {
+    expect(of('SELECT @n = count(*) FROM a\nSELECT * FROM b', 0, 1)).toBeNull();
+    expect(of('SELECT @@n = 1, a FROM t', 0, 1)).toBeNull();
+    expect(of('SELECT * FROM t WHERE id = @id', 0, 1)).not.toBeNull();
+    expect(of('SELECT @v = a FROM t', 0, 1, 'postgresql')).toBeNull();
+  });
+
+  test('is null on SQL Server for any word that starts another statement', () => {
+    ['EXEC p', 'EXECUTE p', 'INSERT INTO u VALUES (1)', 'DELETE FROM u', 'UPDATE u SET a = 1',
+      'MERGE u USING t ON 1 = 1', 'DECLARE @a int', 'SET @a = 1', 'IF 1 = 1 PRINT 1', 'ELSE PRINT 1',
+      'WHILE 1 = 0 BREAK', 'BEGIN TRAN', 'PRINT 1', 'USE other', 'CREATE TABLE u (a int)',
+      'ALTER TABLE u ADD b int', 'DROP TABLE u', 'TRUNCATE TABLE u', 'RETURN', 'GOTO x',
+      'WAITFOR DELAY \'00:00:01\'', 'THROW 50000, \'x\', 1', 'RAISERROR (\'x\', 16, 1)',
+      'GRANT SELECT ON u TO p', 'REVOKE SELECT ON u FROM p', 'DENY SELECT ON u TO p', 'COMMIT',
+      'ROLLBACK', 'OPEN c', 'CLOSE c', 'DEALLOCATE c', 'BACKUP LOG d TO DISK = \'x\'',
+      'RESTORE LOG d', 'DBCC CHECKDB', 'KILL 55', 'CHECKPOINT', 'OUTPUT inserted.a',
+      'WITH c AS (SELECT 1 AS a) SELECT * FROM c',
+    ].forEach((tail) => {
+      expect([tail, of(`SELECT * FROM t WHERE a = 1\n${tail}`, 0, 1)]).toEqual([tail, null]);
+    });
+  });
+
+  test('lets CASE, FOR UPDATE, a table hint, OFFSET FETCH and TOP WITH TIES stand in a SELECT', () => {
+    [
+      'SELECT CASE WHEN a = 1 THEN 2 ELSE 3 END AS b FROM t',
+      'SELECT * FROM t FOR UPDATE', 'SELECT * FROM t WITH (NOLOCK)',
+      'SELECT * FROM t ORDER BY a OFFSET 1 ROWS FETCH NEXT 5 ROWS ONLY',
+      'SELECT TOP 5 WITH TIES * FROM t ORDER BY a',
+    ].forEach(sql => expect([sql, of(sql, 0, 1)]).toEqual([sql, sql]));
+  });
+
+  test('reads the words of another statement only on SQL Server', () => {
+    expect(of('SELECT IF(a > 1, 1, 0) AS b FROM t', 0, 1, 'mysql')).not.toBeNull();
+    expect(of('SELECT IF(a > 1, 1, 0) AS b FROM t', 0, 1)).toBeNull();
+  });
+});
+
+describe('A2 (m2): FOR ends the name of the table only before a locking clause', () => {
+  test('lets FOR UPDATE, SHARE, NO KEY, KEY, READ and BROWSE follow', () => {
+    ['FOR UPDATE', 'FOR SHARE', 'FOR NO KEY UPDATE', 'FOR KEY SHARE', 'FOR READ ONLY', 'FOR BROWSE']
+      .forEach(tail => expect(parts(`SELECT * FROM t ${tail}`, 'postgresql')).toEqual(['t']));
+  });
+
+  test('is null for FOR JSON and FOR XML', () => {
+    expect(table('SELECT * FROM t FOR JSON AUTO')).toBeNull();
+    expect(table('SELECT * FROM t FOR XML PATH')).toBeNull();
+  });
+});
+
+describe('A3 (B2): what each part and each item of the select list is', () => {
+  const items = (sql, dialect) => table(sql, dialect).items;
+
+  test('says which parts of the name were quoted', () => {
+    expect(table('SELECT * FROM [dbo].orders').quoted).toEqual([true, false]);
+    expect(table('SELECT * FROM "Orders"', 'postgresql').quoted).toEqual([true]);
+    expect(table('SELECT * FROM shop..t').quoted).toEqual([false, false, false]);
+  });
+
+  test('reads a star, a qualified star and bare columns', () => {
+    expect(items('SELECT * FROM t')).toEqual([{ star: true }]);
+    expect(items('SELECT t.*, a FROM t')).toEqual([{ star: true }, { column: 'a' }]);
+    expect(items('SELECT [Name], x.b, s.x.c, "d" FROM t', 'mssql')).toEqual([
+      { column: 'Name' }, { column: 'b' }, { column: 'c' }, { column: 'd' }]);
+  });
+
+  test('keeps an alias that is the same name, and nothing that renames or computes', () => {
+    expect(items('SELECT a AS A, b c, d AS e, a + 1 AS a, upper(b) AS b, x = a, 1, NULL, \'s\','
+      + ' CURRENT_TIMESTAMP FROM t')).toEqual([{ column: 'a' }, null, null, null, null, null, null,
+      null, null, null]);
+    expect(items('SELECT id + 1000 AS id, a FROM t', 'postgresql')).toEqual([null, { column: 'a' }]);
+    expect(items('SELECT a::text, (a) FROM t', 'postgresql')).toEqual([null, null]);
+  });
+
+  test('skips DISTINCT, ALL and TOP before the items', () => {
+    expect(items('SELECT DISTINCT TOP (5) PERCENT WITH TIES a FROM t ORDER BY a')).toEqual([{ column: 'a' }]);
+    expect(items('SELECT ALL TOP 10 * FROM t')).toEqual([{ star: true }]);
+    expect(items('SELECT DISTINCT a, b FROM t', 'mysql')).toEqual([{ column: 'a' }, { column: 'b' }]);
+  });
+});
+
+describe('A3: plainColumns', () => {
+  const cols = (...names) => names.map(name => ({ name }));
+  const star = { star: true };
+  const c = column => ({ column });
+
+  test('with no star, the items stand for the columns one each', () => {
+    expect(plainColumns([c('id'), null, c('B')], cols('id', 'a', 'b'))).toEqual([true, false, true]);
+    expect(plainColumns([c('a')], cols('b'))).toEqual([false]);
+  });
+
+  test('with no star, a count that does not fit makes every column not plain', () => {
+    expect(plainColumns([c('a'), c('b')], cols('a', 'b', 'c'))).toEqual([false, false, false]);
+  });
+
+  test('with one star, the items before and after it stand for the first and last columns', () => {
+    expect(plainColumns([c('id'), star, null], cols('id', 'a', 'b', 'x'))).toEqual([true, true, true, false]);
+    expect(plainColumns([star], cols('a', 'b'))).toEqual([true, true]);
+    expect(plainColumns([c('a'), c('b'), star], cols('a'))).toEqual([false]);
+  });
+
+  test('with two stars every column is not plain', () => {
+    expect(plainColumns([star, star], cols('a', 'b'))).toEqual([false, false]);
   });
 });

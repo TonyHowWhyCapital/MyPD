@@ -231,3 +231,62 @@ describe('tableOf, in a catalog never read', () => {
     release = () => {};
   });
 });
+
+describe('tableOf, for a statement to be written from it', () => {
+  const detailsAnswer = columns => [{ status: 'ready', value: { kind: 'table', columns, indexes: [], keys: [] } }];
+
+  test('asks for the details even when the outline carried columns, and gives theirs', async () => {
+    open();
+    const stored = table('public', 'orders');
+    const waiting = tableOf(target.key, { parts: ['orders'], quoted: [false] }, { shell });
+    answerOutline(outlineOf(), [['public', contentsOf([['table', [stored]]],
+      { columns: new Map([[stored.id, [column('id', 'primary')]]]) })]]);
+    await flush();
+    expect(fake.log.details).toHaveLength(1);
+    const computed = { ...column('g'), computed: true };
+    fake.log.details[0].resolve(detailsAnswer([column('id', 'primary'), computed]));
+    expect((await waiting).columns).toEqual([column('id', 'primary'), computed]);
+  });
+
+  describe('m3: a bare name is folded the way the database folds it', () => {
+    const found = async (dialect, names, parts, quoted, schemas = ['public']) => {
+      open(dialect);
+      const objects = names.map(name => table(schemas[0], name));
+      const waiting = tableOf(target.key, { parts, quoted }, { shell });
+      answerOutline(outlineOf({ dialect, schemas }), [[schemas[0], contentsOf([['table', objects]])]]);
+      await flush();
+      if (fake.log.details.length > 0) {
+        fake.log.details[0].resolve(detailsAnswer([column('id')]));
+      }
+      const got = await waiting;
+      return got.ref ? got.ref.name : got.failure.code;
+    };
+
+    test('PostgreSQL: Orders bare is orders, quoted is "Orders"', async () => {
+      expect(await found('postgresql', ['Orders', 'orders'], ['Orders'], [false])).toBe('orders');
+    });
+
+    test('PostgreSQL: a quoted part is matched as written', async () => {
+      expect(await found('postgresql', ['Orders', 'orders'], ['Orders'], [true])).toBe('Orders');
+    });
+
+    test('PostgreSQL: a folded name that is not there falls back to the only one by case', async () => {
+      expect(await found('postgresql', ['Orders'], ['ORDERS'], [false])).toBe('Orders');
+    });
+
+    test('Oracle folds a bare name to upper case', async () => {
+      expect(await found('oracle', ['ORDERS', 'orders'], ['orders'], [false], ['HR'])).toBe('ORDERS');
+    });
+
+    test('a bare schema is folded too', async () => {
+      open('postgresql');
+      const stored = table('sales', 'orders');
+      const waiting = tableOf(target.key, { parts: ['Sales', 'orders'], quoted: [false, false] }, { shell });
+      answerOutline(outlineOf({ dialect: 'postgresql', schemas: ['public', 'Sales', 'sales'] }),
+        [['sales', contentsOf([['table', [stored]]])]]);
+      await flush();
+      fake.log.details[0].resolve(detailsAnswer([column('id')]));
+      expect((await waiting).ref).toEqual(stored.ref);
+    });
+  });
+});

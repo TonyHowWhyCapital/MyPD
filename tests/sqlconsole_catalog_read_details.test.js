@@ -129,6 +129,20 @@ describe('parseDetails', () => {
     expect(() => parseDetails(body, count)).toThrow(expect.objectContaining({ code: 'BAD_ANSWER' }));
   });
 
+  it('marks the columns the database computes, and none when the answer does not say', () => {
+    const [load] = parseDetails({ objects: [table({ computed: ['customer_id'] })] }, 1);
+    expect(load.value.columns.map(c => [c.name, c.computed])).toEqual([['id', false], ['customer_id', true]]);
+    const [none] = parseDetails({ objects: [table()] }, 1);
+    expect(none.value.columns.map(c => c.computed)).toEqual([false, false]);
+  });
+
+  it.each([['a text', 'g'], ['a list holding a number', ['g', 5]]])(
+    'fails the table whose computed columns are %s', (name, computed) => {
+      const [load] = parseDetails({ objects: [table({ computed })] }, 1);
+      expect(load.failure.code).toBe('BAD_ANSWER');
+    },
+  );
+
   it('is frozen from the load to its columns', () => {
     const [load] = parseDetails({ objects: [table()] }, 1);
     expect(Object.isFrozen(load)).toBe(true);

@@ -63,17 +63,23 @@ const column = (name, key) => ({
   name, type: 'int', nullable: true, key, comment: '',
 });
 const outline = outlineOf({ dialect: 'mysql', schemas: null, database: 'sales' });
+const OWN = new Map([
+  [ORDERS.id, [column('id', 'primary'), column('note', null)]],
+  [ITEMS.id, [column('sku', 'primary'), column('qty', null)]],
+]);
 const catalogAnswer = () => ({
   outline,
-  contents: new Map([[schemaKey(null), contentsOf([['table', [ORDERS, ITEMS]]], {
-    columns: new Map([
-      [ORDERS.id, [column('id', 'primary'), column('note', null)]],
-      [ITEMS.id, [column('sku', 'primary'), column('qty', null)]],
-    ]),
-  })]]),
+  contents: new Map([[schemaKey(null), contentsOf([['table', [ORDERS, ITEMS]]], { columns: OWN })]]),
 });
-
 let fake;
+// every details call asked so far, answered with the table's columns
+const answerDetails = () => fake.log.details.forEach(call => call.resolve(call.arg.map(ref => ({
+  status: 'ready',
+  value: {
+    kind: 'table', columns: OWN.get([ORDERS, ITEMS].find(t => t.ref.name === ref.name).id), indexes: [], keys: [],
+  },
+}))));
+
 beforeEach(() => {
   fake = fakeCalls();
   setCalls(fake.calls);
@@ -105,6 +111,8 @@ const settle = async () => {
 const answered = async () => {
   await settle();
   fake.log.outline[0].resolve(catalogAnswer());
+  await settle();
+  answerDetails();
   await settle();
 };
 const copied = () => Copy.mock.calls.map(call => call[0]);
@@ -145,6 +153,8 @@ describe('the items that copy rows as SQL', () => {
     expect(Copy.mock.calls[0][1]).toBe('已複製 WHERE 條件（2 列）');
     openMenu(tab.container.querySelectorAll('.chiner-resultgrid-cell')[3]);
     click('update');
+    await settle();
+    answerDetails();
     await settle();
     expect(copied()[1]).toBe('UPDATE orders SET note = \'b\' WHERE id = 2;');
   });
@@ -200,7 +210,7 @@ describe('the items that copy rows as SQL', () => {
     expect(before).toBeGreaterThanOrEqual(asked);
     expect(copied()).toEqual(['WHERE id = 1 AND note = \'a\'']);
     expect(Message.warring).toHaveBeenCalledWith({
-      title: '這個結果沒有對應的資料庫樹可以查主鍵，語句與 WHERE 都用了結果的全部欄位，可能符合不只一列。',
+      title: '這個結果沒有對應的資料庫樹可以查主鍵，語句與 WHERE 都用了結果的全部欄位，可能符合不只一列，也可能一列都不符合。',
     });
   });
 
@@ -241,9 +251,44 @@ describe('the items that copy rows as SQL', () => {
     expect(copied()).toEqual(['DELETE FROM orders WHERE note = \'a\';']);
     const titles = Message.warring.mock.calls.map(call => call[0].title);
     expect(titles).toEqual([
-      '這張資料表沒有主鍵，或結果沒有包含全部的主鍵欄位：WHERE 用了全部欄位，可能符合不只一列。',
+      '這張資料表沒有主鍵，或結果沒有包含全部的主鍵欄位：WHERE 用了全部欄位，可能符合不只一列，也可能一列都不符合（例如浮點數）。',
       'total 不是這張資料表的欄位（別名或計算結果），沒有寫進語句。',
     ]);
+  });
+
+  test('DELETE and INSERT of a row without the whole key, or without the whole row, copies nothing and says why', async () => {
+    run('SELECT note FROM orders', [[rowsOf(1, [COLUMNS[1]], [['a']])]]);
+    openMenu(numbers()[0]);
+    click('deleteInsert');
+    await answered();
+    expect(Copy).not.toHaveBeenCalled();
+    expect(Message.warring.mock.calls.map(call => call[0].title)).toEqual([
+      '「SQL DELETE & INSERT 語句」需要用完整的主鍵找到那一列：這張資料表沒有主鍵、結果沒有包含全部的主鍵欄位，'
+        + '或讀不到主鍵。沒有主鍵時 DELETE 可能刪到別的列或一列都刪不到，所以不產生。請改用個別的 DELETE 與 INSERT。',
+    ]);
+  });
+
+  test('DELETE and INSERT of a row that lacks a column names it, and an expression under a column\'s name lacks it', async () => {
+    run('SELECT id, upper(note) AS note FROM orders', [[rowsOf(1, COLUMNS, [[1, 'A']])]]);
+    openMenu(numbers()[0]);
+    click('deleteInsert');
+    await answered();
+    expect(Copy).not.toHaveBeenCalled();
+    expect(Message.warring.mock.calls.map(call => call[0].title)).toEqual([
+      '「SQL DELETE & INSERT 語句」需要完整的資料列：這個結果少了資料表的欄位 note，刪除後再新增會遺失這些欄位的內容，'
+        + '所以不產生。請用 SELECT * 重新查詢。',
+    ]);
+  });
+
+  test('M2: a run that changes the database names point into gets no catalog', async () => {
+    run('USE archive;\nSELECT * FROM orders', [[], [rowsOf(1, COLUMNS, [[1, 'a']])]]);
+    openMenu(numbers()[0]);
+    click('where');
+    await settle();
+    expect(copied()).toEqual(['WHERE id = 1 AND note = \'a\'']);
+    expect(Message.warring).toHaveBeenCalledWith({
+      title: '這個結果沒有對應的資料庫樹可以查主鍵，語句與 WHERE 都用了結果的全部欄位，可能符合不只一列，也可能一列都不符合。',
+    });
   });
 
   test('a second click while the first one waits starts no second copy', async () => {

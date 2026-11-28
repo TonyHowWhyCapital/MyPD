@@ -123,18 +123,29 @@
     }
   }
   &-count, &-flag {
-    flex: none;
     color: @third-font-color;
     font-size: 11px;
   }
-  &-flag {
-    padding: 0 4px;
-    border: 1px solid @primary-border-color;
-    border-radius: 3px;
+  &-count {
+    flex: none;
   }
-  // a name is worth more than its type: the type gives way first
+  // What gives way in a narrow row, in this order: the mark, the type, the name. The factors are
+  // far apart because a name that gives way by a part of a pixel already ends in an ellipsis,
+  // and a column five levels deep in a sidebar of 240 px then read `i…`.
+  &-flag {
+    flex: 0 100000000 auto;
+    min-width: 0;
+    overflow: hidden;
+    // the box is the inner element's: one with a border of its own cannot give way to nothing
+    > span {
+      display: inline-block;
+      padding: 0 4px;
+      border: 1px solid @primary-border-color;
+      border-radius: 3px;
+    }
+  }
   &-detail {
-    flex: 0 20 auto;
+    flex: 0 10000 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;

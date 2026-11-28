@@ -115,7 +115,7 @@ const Row = React.memo(({ index, style, data }) => {
     {row.count !== undefined && <span className={`${base}-count`}>{row.count}</span>}
     {row.detail && <span className={`${base}-detail`} title={row.detail}>{row.detail}</span>}
     {row.flags && row.flags.map(flag => <span key={flag} className={`${base}-flag`}>
-      {tr(`flag.${flag}`)}</span>)}
+      <span>{tr(`flag.${flag}`)}</span></span>)}
   </div>;
 });
 

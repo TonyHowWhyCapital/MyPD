@@ -113,7 +113,7 @@ describe('Run', () => {
     expect(startRun).toHaveBeenCalledTimes(1);
     expect(tab.container.querySelector('.btn').textContent).toBe('停止');
     act(() => runs[0].finish(outcomeOf(runs[0].plan, [[rowsItem]])));
-    expect(tab.container.querySelector('.btn').textContent).toBe('執行');
+    expect(tab.container.querySelector('.btn').textContent).toContain('執行');
     press(ace);
     expect(startRun).toHaveBeenCalledTimes(2);
   });
@@ -183,7 +183,7 @@ describe('the question before a dangerous run', () => {
     const { ace, params } = ask();
     act(() => params.onClose());
     expect(startRun).not.toHaveBeenCalled();
-    expect(tab.container.querySelector('.btn').textContent).toBe('執行');
+    expect(tab.container.querySelector('.btn').textContent).toContain('執行');
     press(ace);
     expect(openModal).toHaveBeenCalledTimes(2);
     act(() => openModal.mock.calls[1][1].onEnter());

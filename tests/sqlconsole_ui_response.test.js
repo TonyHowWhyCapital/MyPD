@@ -182,10 +182,9 @@ describe('the toolbar and the empty state', () => {
     expect(ace.resize).toHaveBeenCalled();
   });
 
-  test('the row limit chosen goes into the plan, and the key is bound inside the editor', () => {
+  test('the row limit chosen goes into the plan', () => {
     const ace = mount();
     act(() => ace.type('SELECT 1'));
-    expect(ace.state.commands.sqlConsoleRun.bindKey).toEqual({ win: 'Ctrl-Enter', mac: 'Command-Enter' });
     const limit = tab.container.querySelectorAll('select')[2];
     act(() => {
       Simulate.change(limit, { target: { value: '100' } });

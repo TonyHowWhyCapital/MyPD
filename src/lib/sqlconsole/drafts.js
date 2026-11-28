@@ -2,16 +2,23 @@
 // They stay beside the app's own settings, not in the project file: typing must not mark the
 // project as changed, and a draft is nobody else's business when the project file is shared.
 //
-// One file per draft, <user data>/sql_drafts/<project>/<id>.json, readable by the owner only.
-// The directory is the list. A tab writes the file of its own draft and no other, so two query
-// tabs never write the same file. A draft without text is not kept. A project that has no file
-// yet has no directory: its drafts last as long as the window.
+// The directory <user data>/sql_drafts/<project>/ holds, readable by the owner only:
+//   <id>.json    one file per draft. The numbered files are the list. A tab writes the file of
+//                its own draft and no other, so two query tabs never write the same file. A draft
+//                without text is not kept.
+//   target.json  where the query tab last in front points. A tab with no kept draft starts there,
+//                so a choice outlives a draft that was never typed in or was emptied. Only the
+//                tab in front writes it.
+// A project that has no file yet has no directory: its drafts and its target last as long as the
+// window.
 //
 // Draft = {id, text, connKey, database, maxRows}
 //   id        '1', '2', ...: the number in the title of its tab
 //   connKey   defKey of the chosen connection; '' = the default connection of the project
 //   database  '' = the database of the connection's address
 //   maxRows   one of MAX_ROWS_CHOICES
+// Target = {connKey, database} of a draft; both '' = nothing remembered. No user name, no
+// password, no address.
 
 import fs from 'fs';
 import path from 'path';
@@ -19,6 +26,7 @@ import { DEFAULT_MAX_ROWS, MAX_ROWS_CHOICES } from './model';
 
 const ID = /^[1-9]\d{0,8}$/;
 const FILE = /^([1-9]\d{0,8})\.json$/;
+const TARGET = 'target.json';
 const NAME_LENGTH = 40;
 
 export const emptyDraft = id => ({
@@ -38,6 +46,15 @@ const draftOf = (id, data) => {
     maxRows: MAX_ROWS_CHOICES.includes(d.maxRows) ? d.maxRows : DEFAULT_MAX_ROWS,
   };
 };
+
+const NOWHERE = { connKey: '', database: '' };
+
+const targetOf = (data) => {
+  const d = data && typeof data === 'object' ? data : {};
+  return { connKey: text(d.connKey), database: text(d.database) };
+};
+
+const sameTarget = (a, b) => a.connKey === b.connKey && a.database === b.database;
 
 const fnv1a = (s) => {
   let hash = 0x811c9dc5;
@@ -63,6 +80,7 @@ export const draftDir = (userDataDir, projectFile) => {
 };
 
 const memory = new Map();
+let memoryTarget = NOWHERE;
 
 // Whether a project without a file has query text that exists nowhere but here. The window
 // asks about it before it closes, whichever page is shown: the tab that typed it may be gone.
@@ -70,7 +88,7 @@ export const memoryDraftsHeld = () => memory.size > 0;
 
 const inMemory = () => ({
   ids: () => Array.from(memory.keys()).sort((a, b) => a - b),
-  read: id => memory.get(`${id}`) || emptyDraft(id),
+  read: id => memory.get(`${id}`) || { ...emptyDraft(id), ...memoryTarget },
   write: (draft) => {
     const d = draftOf(draft && draft.id, draft);
     if (ID.test(d.id) && d.text.trim()) {
@@ -79,19 +97,41 @@ const inMemory = () => ({
       memory.delete(d.id);
     }
   },
+  target: () => memoryTarget,
+  point: (target) => {
+    memoryTarget = targetOf(target);
+  },
 });
 
-// dir: of draftDir. -> {ids, read, write}
-//   ids()        the drafts that are kept, by number: ['1', '3']
-//   read(id)     the draft, or an empty one when there is none or its file cannot be read
-//   write(draft) the whole draft, through a temporary file renamed into place; a draft without
-//                text removes its file. Never throws: a draft that could not be saved must not
-//                stop the typing.
+// dir: of draftDir. -> {ids, read, write, target, point}
+//   ids()          the drafts that are kept, by number: ['1', '3']
+//   read(id)       the draft, or when there is none or its file cannot be read an empty one that
+//                  points where target() does
+//   write(draft)   the whole draft, through a temporary file renamed into place; a draft without
+//                  text removes its file. Never throws: a draft that could not be saved must not
+//                  stop the typing.
+//   target()       the Target remembered; NOWHERE when there is none or it cannot be read
+//   point(target)  remembers it, written as a draft is; NOWHERE removes the file. Pointing where
+//                  it already points writes nothing, so going from tab to tab does not touch the
+//                  disk. Never throws.
 export const openDrafts = (dir) => {
   if (!dir) {
     return inMemory();
   }
   const fileOf = id => path.join(dir, `${id}.json`);
+  const keep = (file, data) => {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const temp = `${file}.tmp`;
+    fs.writeFileSync(temp, JSON.stringify(data), { mode: 0o600 });
+    fs.renameSync(temp, file);
+  };
+  const target = () => {
+    try {
+      return targetOf(JSON.parse(fs.readFileSync(path.join(dir, TARGET), 'utf8')));
+    } catch (e) {
+      return NOWHERE;
+    }
+  };
   return {
     ids: () => {
       try {
@@ -103,11 +143,13 @@ export const openDrafts = (dir) => {
     },
     read: (id) => {
       try {
-        return ID.test(`${id}`) ? draftOf(id, JSON.parse(fs.readFileSync(fileOf(id), 'utf8')))
-          : emptyDraft(id);
+        if (ID.test(`${id}`)) {
+          return draftOf(id, JSON.parse(fs.readFileSync(fileOf(id), 'utf8')));
+        }
       } catch (e) {
-        return emptyDraft(id);
+        // none kept, or not readable: a new draft
       }
+      return { ...emptyDraft(id), ...target() };
     },
     write: (draft) => {
       const d = draftOf(draft && draft.id, draft);
@@ -119,12 +161,25 @@ export const openDrafts = (dir) => {
           fs.unlinkSync(fileOf(d.id));
           return;
         }
-        fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-        const temp = `${fileOf(d.id)}.tmp`;
-        fs.writeFileSync(temp, JSON.stringify(d), { mode: 0o600 });
-        fs.renameSync(temp, fileOf(d.id));
+        keep(fileOf(d.id), d);
       } catch (e) {
         // not there to remove, or the disk refused: the draft stays in the tab
+      }
+    },
+    target,
+    point: (to) => {
+      const t = targetOf(to);
+      if (sameTarget(t, target())) {
+        return;
+      }
+      try {
+        if (sameTarget(t, NOWHERE)) {
+          fs.unlinkSync(path.join(dir, TARGET));
+        } else {
+          keep(path.join(dir, TARGET), t);
+        }
+      } catch (e) {
+        // the disk refused: the next tab starts where the connection points
       }
     },
   };

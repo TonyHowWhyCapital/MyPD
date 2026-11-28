@@ -1,6 +1,8 @@
 // The draft of one query tab: read once when the tab opens, held in state, written back a moment
 // after the last change, at once when a run starts, when the tab goes and when the window
-// closes. This tab is the only writer of its draft.
+// closes. This tab is the only writer of its draft. While it is in front it also keeps the
+// project's target (lib/sqlconsole/drafts.js) where its draft points, so the next tab opened with
+// nothing kept starts there.
 import {
   useCallback, useEffect, useRef, useState,
 } from 'react';
@@ -12,11 +14,12 @@ export const SAVE_AFTER = 800;
 /**
  * @param {string} projectFile  '' before the first save: the draft then lasts as long as the window
  * @param {string} draftId
+ * @param {boolean} inFront  the tab is the one shown
  * @returns {{draft: Object, update: (patch: Object) => void, flush: () => void}}
  *   draft: {id, text, connKey, database, maxRows} of lib/sqlconsole/drafts.js
  *   update merges a patch; flush writes what there is now, without waiting
  */
-const useDraft = (projectFile, draftId) => {
+const useDraft = (projectFile, draftId, inFront) => {
   const fileRef = useRef(projectFile);
   fileRef.current = projectFile;
   const storeOf = () => openDrafts(draftDir(userDataDir(), fileRef.current));
@@ -43,6 +46,9 @@ const useDraft = (projectFile, draftId) => {
   // file before leaves nothing behind for the next project without a file
   const movedFrom = useRef(projectFile);
   useEffect(() => {
+    if (!movedFrom.current && projectFile) {
+      openDrafts('').point({ connKey: '', database: '' });
+    }
     if (movedFrom.current !== projectFile && latest.current.text.trim()) {
       if (!movedFrom.current) {
         openDrafts(draftDir(userDataDir(), '')).write({ ...latest.current, text: '' });
@@ -52,6 +58,12 @@ const useDraft = (projectFile, draftId) => {
     }
     movedFrom.current = projectFile;
   }, [projectFile]);
+  // after the effect above, so a project saved under a new name is pointed in its new directory
+  useEffect(() => {
+    if (inFront) {
+      storeOf().point({ connKey: draft.connKey, database: draft.database });
+    }
+  }, [inFront, draft.connKey, draft.database, projectFile]);
   useEffect(() => {
     // closing the window unmounts nothing
     window.addEventListener('beforeunload', flush);

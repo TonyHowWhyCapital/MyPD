@@ -22,22 +22,22 @@ export const KINDS = Object.freeze([
     id: 'table', icon: 'fa-table', label: 'sqlConsole.catalog.kind.table', opens: ['columns', 'indexes', 'keys', 'triggers'], details: 'table',
   },
   {
-    id: 'view', icon: 'icon-shitu', label: 'dbObject.type.view', opens: ['columns'], details: 'view',
+    id: 'view', icon: 'icon-shitu', label: 'sqlConsole.catalog.kind.view', opens: ['columns'], details: 'view',
   },
   {
-    id: 'procedure', icon: 'fa-cogs', label: 'dbObject.type.procedure', opens: [], details: 'routine',
+    id: 'procedure', icon: 'fa-cogs', label: 'sqlConsole.catalog.kind.procedure', opens: [], details: 'routine',
   },
   {
     id: 'function', icon: 'fa-code', label: 'sqlConsole.catalog.kind.function', opens: [], details: 'routine',
   },
   {
-    id: 'sequence', icon: 'fa-sort-numeric-asc', label: 'dbObject.type.sequence', opens: [], details: null,
+    id: 'sequence', icon: 'fa-sort-numeric-asc', label: 'sqlConsole.catalog.kind.sequence', opens: [], details: null,
   },
   {
-    id: 'trigger', icon: 'fa-bolt', label: 'dbObject.type.trigger', opens: [], details: null,
+    id: 'trigger', icon: 'fa-bolt', label: 'sqlConsole.catalog.kind.trigger', opens: [], details: null,
   },
   {
-    id: 'synonym', icon: 'fa-link', label: 'dbObject.type.synonym', opens: [], details: null,
+    id: 'synonym', icon: 'fa-link', label: 'sqlConsole.catalog.kind.synonym', opens: [], details: null,
   },
 ].map(Object.freeze));
 

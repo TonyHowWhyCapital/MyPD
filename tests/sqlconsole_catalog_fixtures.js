@@ -63,6 +63,8 @@ export const outlineOf = ({
  * the schemas given as [name, contents] pairs (name null for a dialect with no schema level).
  */
 export const viewOf = (outline, contents = [], more = {}) => ({
+  key: 'cat:t',
+  target: { key: 'cat:t', title: { conn: 'Main', database: 'sales' } },
   outline: ready(outline),
   schemas: new Map(contents.map(([name, one]) => [schemaKey(name), ready(one)])),
   details: new Map(),

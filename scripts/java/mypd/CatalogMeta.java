@@ -77,12 +77,14 @@ final class CatalogMeta {
       throws SQLException {
     boolean views = "view".equals(kind);
     String cat = catalogOf(s);
+    // the schema is a pattern to the driver: `a_b` unescaped also reads the schema `axb`
+    String like = pattern(s, schema);
     ResultSet rs;
     try {
-      rs = s.meta.getTables(cat, schema, "%", views ? new String[] {"VIEW", "MATERIALIZED VIEW"}
+      rs = s.meta.getTables(cat, like, "%", views ? new String[] {"VIEW", "MATERIALIZED VIEW"}
           : new String[] {"TABLE", "BASE TABLE", "PARTITIONED TABLE", "FOREIGN TABLE"});
     } catch (SQLException e) {
-      rs = s.meta.getTables(cat, schema, "%", null);
+      rs = s.meta.getTables(cat, like, "%", null);
     }
     Catalog.Rows out = new Catalog.Rows();
     try {
@@ -114,7 +116,8 @@ final class CatalogMeta {
       List<String> marks) throws SQLException {
     String cat = catalogOf(s);
     Catalog.Rows out = new Catalog.Rows();
-    try (ResultSet rs = s.meta.getColumns(cat, schema, name == null ? "%" : pattern(s, name), "%")) {
+    try (ResultSet rs = s.meta.getColumns(cat, pattern(s, schema), name == null ? "%" : pattern(s, name),
+        "%")) {
       while (rs.next()) {
         String table = rs.getString(3);
         if (name != null && !name.equals(table)) {

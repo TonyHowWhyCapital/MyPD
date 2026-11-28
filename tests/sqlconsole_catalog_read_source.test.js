@@ -133,7 +133,7 @@ describeLive('the source of an object on the containers', () => {
           expect(table.text).toMatch(/^-- assembled by MyPD/);
           expect(table.text).toContain('CREATE TABLE [mypdcat].[Orders] (');
           expect(table.text).toContain('[order_id] int NOT NULL');
-          expect(table.text).toContain('[total] decimal(10,2),');
+          expect(table.text).toContain('[total] decimal(10,2) NULL,');
           expect(table.text).toMatch(/PRIMARY KEY \(\[order_id\]\)/);
           expect(table.text).toMatch(/FOREIGN KEY \(\[customer_id\]\) REFERENCES \[mypdcat\]\.\[customers\] \(\[id\]\)/);
           expect(table.text).toContain('CREATE UNIQUE INDEX [orders_cust_idx] ON [mypdcat].[Orders] ([customer_id], [order_id]);');

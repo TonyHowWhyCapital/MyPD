@@ -319,6 +319,17 @@ describe('an opened table or view', () => {
     expect(new Set(rows.map(r => r.id)).size).toBe(rows.length);
   });
 
+  test('a foreign key into another schema, or another database of MySQL, says which', () => {
+    const away = {
+      ...tableDetails,
+      keys: [{
+        name: 'fk_far', type: 'foreign', columns: ['pid'], references: { table: refOf('table', 'archive', 'parent'), columns: ['id'] },
+      }],
+    };
+    const rows = rowsOf(pub(), withOpen(orders, folder(orders, 'keys')), [[orders.id, ready(away)]]);
+    expect(under(rows, orders).find(r => r.node.type === 'key').detail).toBe('pid → archive.parent (id)');
+  });
+
   test('a key the database gave no name is called by what it is, in words', () => {
     // SQLite names no foreign key
     const unnamed = { ...tableDetails, keys: [{ ...tableDetails.keys[1], name: '' }] };

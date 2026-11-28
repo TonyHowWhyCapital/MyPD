@@ -253,10 +253,14 @@ final class CatalogSql {
         + "SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid"
         + " AND d.deptype IN ('a', 'i')) ORDER BY c.relname"));
     // PostgreSQL names a trigger per table
-    put("trigger", "postgresql", alt(0, "S", "SELECT t.tgname, NULL, obj_description(t.oid, 'pg_trigger'),"
+    // A trigger of a partitioned table is copied to each partition, and a partition is not
+    // listed: the copies would be triggers of tables the tree does not show.
+    String pgTrigger = "SELECT t.tgname, NULL, obj_description(t.oid, 'pg_trigger'),"
         + " c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid"
-        + " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = ? AND NOT t.tgisinternal"
-        + " ORDER BY t.tgname, c.relname"));
+        + " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = ? AND NOT t.tgisinternal";
+    put("trigger", "postgresql",
+        alt(10, "S", pgTrigger + " AND NOT c.relispartition ORDER BY t.tgname, c.relname"),
+        alt(0, "S", pgTrigger + " ORDER BY t.tgname, c.relname"));
 
     put("procedure", "oracle", alt(0, "S", oracleObjects("PROCEDURE")));
     put("function", "oracle", alt(0, "S", oracleObjects("FUNCTION")));
@@ -286,24 +290,34 @@ final class CatalogSql {
    * in the order of the object, then of the column. Both read the same expressions, so a
    * details answer never writes a type another way than the outline did.
    */
-  static final Map<String, Alt> COLUMNS = new HashMap<String, Alt>();
+  static final Map<String, Alt[]> COLUMNS = new HashMap<String, Alt[]>();
   static final Map<String, Alt> COLUMNS_OF = new HashMap<String, Alt>();
 
   /**
-   * SQL Server's type text of a column or parameter `a` (sys.columns, sys.parameters):
-   * max_length is in bytes (two per character for nchar and nvarchar) and -1 is (max).
+   * SQL Server's type text of a column or parameter `a` (sys.columns, sys.parameters), as the
+   * server takes it back in a CREATE TABLE:
+   *   - a type somebody made from another (CREATE TYPE ... FROM), sysname and the CLR types are
+   *     written by their name alone, with their schema when it is not dbo: `Phone(20)` and
+   *     `sysname(128)` are syntax errors;
+   *   - max_length is in bytes (two per character for nchar and nvarchar) and -1 is (max);
+   *   - datetime2, time and datetimeoffset carry their scale: without it the server makes (7).
    */
   static String mssqlType(String a) {
-    return "TYPE_NAME(" + a + ".user_type_id) + CASE"
-        + " WHEN TYPE_NAME(" + a + ".system_type_id) IN ('varchar', 'char', 'varbinary', 'binary')"
-        + " THEN '(' + CASE WHEN " + a + ".max_length = -1 THEN 'max' ELSE CAST(" + a
-        + ".max_length AS varchar(10)) END + ')'"
-        + " WHEN TYPE_NAME(" + a + ".system_type_id) IN ('nvarchar', 'nchar')"
-        + " THEN '(' + CASE WHEN " + a + ".max_length = -1 THEN 'max' ELSE CAST(" + a
-        + ".max_length / 2 AS varchar(10)) END + ')'"
-        + " WHEN TYPE_NAME(" + a + ".system_type_id) IN ('decimal', 'numeric')"
+    String system = "TYPE_NAME(" + a + ".system_type_id)";
+    String length = "'(' + CASE WHEN " + a + ".max_length = -1 THEN 'max' ELSE CAST(" + a + ".max_length%s"
+        + " AS varchar(10)) END + ')'";
+    return "ISNULL((SELECT SCHEMA_NAME(ty.schema_id) + '.' FROM sys.types ty"
+        + " WHERE ty.user_type_id = " + a + ".user_type_id AND ty.is_user_defined = 1"
+        + " AND SCHEMA_NAME(ty.schema_id) <> 'dbo'), '')"
+        + " + TYPE_NAME(" + a + ".user_type_id) + CASE"
+        + " WHEN " + a + ".user_type_id <> " + a + ".system_type_id THEN ''"
+        + " WHEN " + system + " IN ('varchar', 'char', 'varbinary', 'binary') THEN " + String.format(length, "")
+        + " WHEN " + system + " IN ('nvarchar', 'nchar') THEN " + String.format(length, " / 2")
+        + " WHEN " + system + " IN ('decimal', 'numeric')"
         + " THEN '(' + CAST(" + a + ".precision AS varchar(10)) + ',' + CAST(" + a
         + ".scale AS varchar(10)) + ')'"
+        + " WHEN " + system + " IN ('datetime2', 'time', 'datetimeoffset')"
+        + " THEN '(' + CAST(" + a + ".scale AS varchar(10)) + ')'"
         + " ELSE '' END";
   }
 
@@ -342,14 +356,20 @@ final class CatalogSql {
         + " LEFT JOIN sys.extended_properties ep ON ep.class = 1 AND ep.major_id = c.object_id"
         + " AND ep.minor_id = c.column_id AND ep.name = 'MS_Description'"
         + " WHERE s.name = ? AND o.type IN ('U', 'V') AND o.is_ms_shipped = 0";
-    COLUMNS.put("mssql", alt(0, "S", ms + " ORDER BY o.name, c.column_id"));
+    COLUMNS.put("mssql", of(alt(0, "S", ms + " ORDER BY o.name, c.column_id")));
     COLUMNS_OF.put("mssql", alt(0, "SN", ms + " AND o.name = ? ORDER BY c.column_id"));
 
-    String my = "SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE, CASE WHEN IS_NULLABLE = 'YES' THEN 1 ELSE 0 END,"
-        + " CASE WHEN COLUMN_KEY = 'PRI' THEN 1 ELSE 0 END, NULLIF(COLUMN_COMMENT, '')"
-        + " FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()";
-    COLUMNS.put("mysql", alt(0, "", my + " ORDER BY TABLE_NAME, ORDINAL_POSITION"));
-    COLUMNS_OF.put("mysql", alt(0, "N", my + " AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION"));
+    // COLUMN_KEY says PRI for a NOT NULL UNIQUE column too when the table has no primary key
+    // (MySQL uses that index in its place), so the mark needs the constraint to exist
+    String my = "SELECT c.TABLE_NAME, c.COLUMN_NAME, c.COLUMN_TYPE,"
+        + " CASE WHEN c.IS_NULLABLE = 'YES' THEN 1 ELSE 0 END,"
+        + " CASE WHEN c.COLUMN_KEY = 'PRI' AND tc.CONSTRAINT_NAME IS NOT NULL THEN 1 ELSE 0 END,"
+        + " NULLIF(c.COLUMN_COMMENT, '') FROM information_schema.COLUMNS c"
+        + " LEFT JOIN information_schema.TABLE_CONSTRAINTS tc ON tc.TABLE_SCHEMA = c.TABLE_SCHEMA"
+        + " AND tc.TABLE_NAME = c.TABLE_NAME AND tc.CONSTRAINT_TYPE = 'PRIMARY KEY'"
+        + " WHERE c.TABLE_SCHEMA = DATABASE()";
+    COLUMNS.put("mysql", of(alt(0, "", my + " ORDER BY c.TABLE_NAME, c.ORDINAL_POSITION")));
+    COLUMNS_OF.put("mysql", alt(0, "N", my + " AND c.TABLE_NAME = ? ORDER BY c.ORDINAL_POSITION"));
 
     String pg = "SELECT c.relname, a.attname, format_type(a.atttypid, a.atttypmod),"
         + " CASE WHEN a.attnotnull THEN 0 ELSE 1 END,"
@@ -358,17 +378,20 @@ final class CatalogSql {
         + " FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace"
         + " JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped"
         + " WHERE n.nspname = ? AND c.relkind IN ('r', 'p', 'f', 'v', 'm')";
-    COLUMNS.put("postgresql", alt(0, "S", pg + " ORDER BY c.relname, a.attnum"));
+    COLUMNS.put("postgresql", of(
+        alt(10, "S", pg + " AND NOT c.relispartition ORDER BY c.relname, a.attnum"),
+        alt(0, "S", pg + " ORDER BY c.relname, a.attnum")));
     COLUMNS_OF.put("postgresql", alt(0, "SN", pg + " AND c.relname = ? ORDER BY a.attnum"));
 
-    COLUMNS.put("oracle", alt(0, "SS", String.format(ORACLE_COLUMNS, String.format(ORACLE_PK, ""), "")));
+    COLUMNS.put("oracle",
+        of(alt(0, "SS", String.format(ORACLE_COLUMNS, String.format(ORACLE_PK, ""), ""))));
     COLUMNS_OF.put("oracle", alt(0, "SNSN", String.format(ORACLE_COLUMNS,
         String.format(ORACLE_PK, " AND k.table_name = ?"), " AND c.table_name = ?")));
 
-    COLUMNS.put("sqlite", alt(0, "", "SELECT m.name, " + SQLITE_COLUMN
+    COLUMNS.put("sqlite", of(alt(0, "", "SELECT m.name, " + SQLITE_COLUMN
         + " FROM sqlite_master m JOIN pragma_table_info(m.name) p"
         + " WHERE m.type IN ('table', 'view') AND substr(m.name, 1, 7) <> 'sqlite_'"
-        + " ORDER BY m.name, p.cid"));
+        + " ORDER BY m.name, p.cid")));
     COLUMNS_OF.put("sqlite", alt(0, "NN", "SELECT ?, " + SQLITE_COLUMN
         + " FROM pragma_table_info(?) p ORDER BY p.cid"));
   }

@@ -214,16 +214,19 @@ final class CatalogOutline {
   /** The objects of one kind in one schema, at most what the outline may still hold. */
   private static Catalog.Rows objects(Catalog.Session s, String kind, String schema, Budget budget)
       throws Exception {
+    // With nothing left to list, one row is asked for: the kind is cut off when it holds
+    // something, and a kind that is empty is not.
+    int limit = Math.max(budget.left, 1);
+    Catalog.Rows rows = "generic".equals(s.dialect)
+        ? Catalog.guarded(s.conn, () -> CatalogMeta.objects(s, schema, kind, limit))
+        : Catalog.lookup(s, CatalogSql.objects(s.dialect, kind), new Catalog.Ref(kind, schema, null),
+            4, limit);
     if (budget.left <= 0) {
       Catalog.Rows none = new Catalog.Rows();
-      none.more = true;
+      none.more = !rows.list.isEmpty();
       return none;
     }
-    if ("generic".equals(s.dialect)) {
-      return Catalog.guarded(s.conn, () -> CatalogMeta.objects(s, schema, kind, budget.left));
-    }
-    return Catalog.lookup(s, CatalogSql.objects(s.dialect, kind), new Catalog.Ref(kind, schema, null),
-        4, budget.left);
+    return rows;
   }
 
   // ------------------------------------------------------------------ columns
@@ -262,7 +265,7 @@ final class CatalogOutline {
         }
         rows = Catalog.guarded(s.conn, () -> CatalogMeta.columns(s, schema, null, budget.left, marks));
       } else {
-        rows = Catalog.lookup(s, CatalogSql.of(CatalogSql.COLUMNS.get(s.dialect)),
+        rows = Catalog.lookup(s, CatalogSql.COLUMNS.get(s.dialect),
             new Catalog.Ref("table", schema, null), 6, budget.left);
       }
     } catch (Exception e) {

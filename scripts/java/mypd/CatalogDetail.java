@@ -191,7 +191,9 @@ final class CatalogDetail {
     int lastSeq = 0;
     try (ResultSet rs = s.meta.getImportedKeys(scope[0], scope[1], ref.name)) {
       while (rs.next()) {
-        String refSchema = "mysql".equals(s.dialect) ? null : rs.getString(2);
+        // MySQL has no schemas: what it names is the database, and only another one is said
+        String refSchema = "mysql".equals(s.dialect) ? otherDatabase(rs.getString(1), scope[0])
+            : rs.getString(2);
         String refTable = rs.getString(3);
         String name = rs.getString(12);
         int seq = rs.getInt(9);
@@ -214,6 +216,11 @@ final class CatalogDetail {
 
   private static boolean same(String a, String b) {
     return a == null ? b == null : a.equals(b);
+  }
+
+  /** The database a MySQL foreign key points into, or null when it is the table's own. */
+  private static String otherDatabase(String there, String here) {
+    return there == null || there.equalsIgnoreCase(here) ? null : there;
   }
 
   /** Indexes by name, their columns in order. Oracle's come from the dictionary. */

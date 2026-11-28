@@ -285,6 +285,9 @@ describe('failureOf and scrub', () => {
     expect(scrub('cannot reach jdbc:sqlserver://h:1433;databaseName=x;password=hunter2 now'))
       .toBe('cannot reach <jdbc url> now');
     expect(scrub('Login failed, PWD = hunter2; user x')).toBe('Login failed, PWD=***; user x');
+    // SQL Server writes a value with a space or a semicolon in braces
+    expect(scrub('cannot reach jdbc:sqlserver://h;password={a b;c} now')).toBe('cannot reach <jdbc url> now');
+    expect(scrub('bad password={a b;c}; next')).toBe('bad password=***; next');
     expect(scrub('a'.repeat(5000))).toHaveLength(2000);
   });
 });

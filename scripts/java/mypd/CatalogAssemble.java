@@ -25,9 +25,12 @@ final class CatalogAssemble {
     Map<String, CatalogDetail.Index> indexes = CatalogDetail.indexes(s, ref);
     String name = qualified(s, ref.schema, ref.name);
     List<String> lines = new ArrayList<String>();
+    // SQL Server decides by the type and by a session setting what a column without NULL or
+    // NOT NULL is (sysname is NOT NULL by itself), so there a column that takes NULL says so
+    String nullable = "mssql".equals(s.dialect) ? " NULL" : "";
     for (String[] c : columns) {
       lines.add(s.db.quote(c[1]) + " " + (c[2] == null || c[2].isEmpty() ? "?" : c[2])
-          + ("1".equals(c[3]) ? "" : " NOT NULL"));
+          + ("1".equals(c[3]) ? nullable : " NOT NULL"));
     }
     CatalogDetail.Key primary = null;
     for (CatalogDetail.Key k : keys) {

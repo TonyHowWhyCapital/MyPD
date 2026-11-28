@@ -262,7 +262,9 @@ final class CatalogSource {
         }
         int room = max - text.length();
         if (n - from > room) {
-          text.append(buffer, from, room);
+          // not between the two halves of one character
+          int keep = room > 0 && Character.isHighSurrogate(buffer[from + room - 1]) ? room - 1 : room;
+          text.append(buffer, from, keep);
           cut[0] = true;
           return;
         }

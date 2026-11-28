@@ -76,8 +76,10 @@ const bad = what => Object.assign(new Error(`The catalog answer cannot be used: 
  * @param {string} message
  */
 export const scrub = message => `${message === undefined || message === null ? '' : message}`
+  // the value first, braces and all (SQL Server's way to hold a space or a semicolon): a URL
+  // ends at the first space, and the rest of such a value would stay behind it
+  .replace(/(password|pwd)\s*=\s*(\{[^}]*\}|[^;&\s]*)/gi, '$1=***')
   .replace(/jdbc:[^\s'"]+/gi, '<jdbc url>')
-  .replace(/(password|pwd)\s*=\s*[^;&\s]*/gi, '$1=***')
   .slice(0, MAX_MESSAGE);
 
 /**

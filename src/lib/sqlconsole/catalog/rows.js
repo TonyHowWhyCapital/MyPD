@@ -135,6 +135,11 @@ const FOLDER_SOURCE = {
   }),
 };
 
+// the table a foreign key points at, with its schema (on MySQL its database) when that is not
+// the one of the table the key is on: the same name there is another table
+const farName = (there, owner) => (there.schema && there.schema !== owner.schema
+  ? `${there.schema}.${there.name}` : there.name);
+
 const ITEM_ROWS = {
   columns: (owner, column, level) => row({ type: 'column', owner, column }, level, {
     label: column.name,
@@ -149,7 +154,8 @@ const ITEM_ROWS = {
     // a key the database gave no name (SQLite names no foreign key) is called by what it is
     ...(key.name ? {} : { labelId: `sqlConsole.catalog.key.${key.type}` }),
     detail: key.references
-      ? `${key.columns.join(', ')} → ${key.references.table.name} (${key.references.columns.join(', ')})`
+      ? `${key.columns.join(', ')} → ${farName(key.references.table, owner)} (${
+        key.references.columns.join(', ')})`
       : key.columns.join(', '),
   }),
   triggers: (owner, object, level, under) => row({ type: 'object', object, under }, level, {

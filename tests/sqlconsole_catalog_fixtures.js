@@ -120,3 +120,12 @@ export const targetMock = () => ({
     } : null)),
   catalogKeyOfPlan: jest.fn((dataSource, plan) => `cat:${plan.conn.key}:${plan.database}`),
 });
+
+// ---------------------------------------------------------------- the store's tests
+
+/** What a call is given as its shell. */
+export const shell = { projectFile: 'p1', getDataSource: () => ({}), getConfig: () => ({}) };
+/** A target by its name, as catalogTarget would give one (no hash: the key says the name). */
+export const targetOf = (name = 'a') => ({
+  key: `cat:${name}`, connKey: 'c1', database: '', dialect: 'postgresql', title: { conn: name, database: '' },
+});

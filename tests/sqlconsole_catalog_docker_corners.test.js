@@ -77,7 +77,10 @@ const refOf = (schema, name) => ({
 });
 
 describeLive('corners of the catalog mode', () => {
-  const each = (dialect, run) => (live.includes(dialect) ? describe(dialect, run) : undefined);
+  // A dialect whose container is not up is one skipped test: jest fails a file that holds no
+  // test at all, and the hooks of a skipped describe would still run.
+  const each = (dialect, run) => (live.includes(dialect) ? describe(dialect, run)
+    : it.skip(`${dialect}: its container is not up`, () => {}));
 
   each('mssql', () => {
     const conn = connOf('mssql');

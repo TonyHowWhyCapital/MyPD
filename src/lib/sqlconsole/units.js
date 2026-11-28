@@ -19,7 +19,7 @@ import { batchRanges, splitRanges, tokensOf } from '../ddl_statements';
 // needs no `;` between statements, but every statement after the first starts with a keyword,
 // so the unit must hold none of the words a statement starts with. A column that is named like
 // one of them, unquoted, only makes the unit read to its end, which is the safe side.
-const STARTS_A_STATEMENT = ['ALTER', 'BACKUP', 'BEGIN', 'BREAK', 'BULK', 'CALL', 'CHECKPOINT',
+export const STARTS_A_STATEMENT = ['ALTER', 'BACKUP', 'BEGIN', 'BREAK', 'BULK', 'CALL', 'CHECKPOINT',
   'CLOSE', 'COMMIT', 'CONTINUE', 'CONVERSATION', 'CREATE', 'DBCC', 'DEALLOCATE', 'DECLARE',
   'DELETE', 'DENY', 'DISABLE', 'DROP', 'DUMP', 'ENABLE', 'EXEC', 'EXECUTE', 'GOTO', 'GRANT', 'IF',
   'INSERT', 'INTO', 'KILL', 'LOAD', 'MERGE', 'OPEN', 'PRINT', 'RAISERROR', 'READTEXT', 'RECEIVE',

@@ -164,6 +164,10 @@ export const rowOrder = (sorts, columns, rows) => {
   });
 };
 
+/** @returns {number[]} the rows top to bottom: the row order, or every row as it is */
+export const drawnOrder = (order, rowCount) => order
+  || Array.from({ length: rowCount }, (_, at) => at);
+
 /** The columns in the view's order. */
 export const shownColumns = (view, columns) => view.order.map(at => columns[at]);
 
@@ -178,7 +182,7 @@ export const shownRow = (view, row) => view.order.map(at => row[at]);
  * @param {number[]|null} order  rowOrder of the same rows
  * @returns {Cell[][]}
  */
-export const shownRows = (view, rows, order) => (order || rows.map((row, at) => at))
+export const shownRows = (view, rows, order) => drawnOrder(order, rows.length)
   .map(at => shownRow(view, rows[at]));
 
 export const FIT_LIMIT = 40;

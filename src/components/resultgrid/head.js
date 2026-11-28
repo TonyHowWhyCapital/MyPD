@@ -25,8 +25,9 @@ const classes = (...names) => names.filter(n => n).join(' ');
  *   selected: boolean, press: Function, openMenu: Function, resize: Function, fit: Function,
  *   scrollBy: (dx: number) => void}} props
  *   width: of the header beside the corner; total: of all the columns; selected: the corner is
- *   the selection; press(event, target): the corner was pressed; resize(place, px), fit(place): set
- *   the width of the column; scrollBy: scrolls the grid, and the header with it
+ *   the selection; press(event, target): the corner was pressed; resize(place, px): sets the
+ *   width of the column; fit(places): sets the best width of those columns; scrollBy: scrolls
+ *   the grid, and the header with it
  */
 const Head = ({
   base, columns, view, onView, widths, height, numberWidth, width, total, headRef, selected,
@@ -132,7 +133,7 @@ const Head = ({
               onClick={e => e.stopPropagation()}
               onDoubleClick={(e) => {
                 e.stopPropagation();
-                fit(at);
+                fit([at]);
               }}
             />
           </div>;

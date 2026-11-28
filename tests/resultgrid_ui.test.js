@@ -173,7 +173,7 @@ describe('the result grid', () => {
   });
 });
 
-describe('C4: what is drawn again', () => {
+describe('C4, C5: what is drawn again', () => {
   let drawn;
   beforeEach(() => {
     drawn = jest.spyOn(cellsLib, 'displayCell');
@@ -183,5 +183,14 @@ describe('C4: what is drawn again', () => {
   test('C4: on mount each cell in view is drawn once', () => {
     mount();
     expect(drawn.mock.calls.length).toBe(cells().length);
+  });
+
+  test('C5: a right click inside the selection opens the menu and draws no cell again', () => {
+    mount();
+    mouseDownOn(cellOf('r2c1'));
+    drawn.mockClear();
+    act(() => Simulate.contextMenu(cellOf('r2c1'), { clientX: 5, clientY: 5 }));
+    expect(container.querySelector('.menu')).not.toBeNull();
+    expect(drawn).not.toHaveBeenCalled();
   });
 });

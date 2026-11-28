@@ -31,15 +31,14 @@
 import React, {
   useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
-import { FixedSizeList, VariableSizeGrid } from 'react-window';
+import { FixedSizeList, VariableSizeGrid, areEqual } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { ContextMenu, FormatMessage } from 'components';
 import { Copy } from '../../lib/event_tool';
 import { getPrefix } from '../../lib/prefixUtil';
-import { displayCell, measureColumns, resultText, MIN_WIDTH } from '../../lib/sqlconsole/cells';
-import { shownColumns, shownRows } from '../../lib/sqlconsole/grid_view';
+import { displayCell, measureColumns, MIN_WIDTH } from '../../lib/sqlconsole/cells';
 import {
-  covers, holds, holdsRow, pick, rowsOf, rowsText, selectionText,
+  covers, holds, holdsRow, pick, rowsOf, rowsText, selectionText, shapeOf,
 } from '../../lib/sqlconsole/grid_select';
 import Head from './head';
 import usePointer from './pointer';
@@ -67,7 +66,8 @@ const titleOf = (shown) => {
   return shown.partial ? tr('textClipped', { length: shown.length, shown: shown.full.length }) : '';
 };
 
-const Cell = ({
+// react-window draws every item of a render again unless the item is memoized on its props
+const Cell = React.memo(({
   columnIndex, rowIndex, style, data,
 }) => {
   const {
@@ -94,10 +94,10 @@ const Cell = ({
   >
     {shown.text}
   </div>;
-};
+}, areEqual);
 
 // the numbers count the lines drawn, 1, 2, 3 from the top; the record on a line is another matter
-const RowNumber = ({ index, style, data }) => {
+const RowNumber = React.memo(({ index, style, data }) => {
   const {
     base, rowCount, order, selection, press, enter, openMenu,
   } = data;
@@ -115,7 +115,7 @@ const RowNumber = ({ index, style, data }) => {
   >
     {index + 1}
   </div>;
-};
+}, areEqual);
 
 const Body = ({
   width, height, base, columns, rows, view, order, onView, widths, selection, press, enter,
@@ -141,9 +141,11 @@ const Body = ({
   const scrollBy = dx => gridRef.current.scrollTo({
     scrollLeft: Math.max(0, headRef.current.scrollLeft + dx),
   });
-  const data = {
+  // the same object while what it holds is the same, so a render that changes none of it (the
+  // menu opening) draws no cell again
+  const data = useMemo(() => ({
     base, columns, rows, view, order, selection, press, enter, openMenu, rowCount: rows.length,
-  };
+  }), [base, columns, rows, view, order, selection, press, enter, openMenu]);
   return <div style={{ width, height }}>
     <Head
       base={base}
@@ -209,9 +211,7 @@ const ResultGrid = ({
   const [menu, setMenu] = useState(null);
   const rootRef = useRef(null);
   // the drawn order, which a range is taken in
-  const shape = useMemo(
-    () => ({ columns: view.order, rows: order, rowCount: rows.length }), [view.order, order, rows],
-  );
+  const shape = useMemo(() => shapeOf(view, order, rows), [view.order, order, rows]);
   const { press, enter } = usePointer({ shape, selection, setSelection });
   const copy = text => Copy(text, FormatMessage.string({ id: 'copySuccess' }));
   const resize = useCallback((at, width) => setWidths(pre => pre.map(
@@ -222,7 +222,6 @@ const ResultGrid = ({
     const fitted = new Map(places.map(at => [at, best(columns[at], rows.map(row => row[at]))]));
     setWidths(pre => pre.map((w, at) => (fitted.has(at) ? fitted.get(at) : w)));
   }, [columns, rows]);
-  const fitOne = useCallback(at => fit([at]), [fit]);
   // the parent reaches the grid through the ref it gave, as the query tab's hostRef does
   useLayoutEffect(() => {
     if (!actions) {
@@ -288,7 +287,7 @@ const ResultGrid = ({
     } else if (item.key === 'copyRow') {
       copy(rowsText(picked, view, order, rows));
     } else if (item.key === 'copyAll') {
-      copy(resultText(shownColumns(view, columns), shownRows(view, rows, order)));
+      copy(selectionText({ kind: 'all' }, view, order, columns, rows));
     } else if ((rowMenu || []).some(own => own.key === item.key)) {
       onRowMenu(item.key, rowsOf(picked, shape));
     } else {
@@ -319,7 +318,7 @@ const ResultGrid = ({
           enter={enter}
           openMenu={openMenu}
           resize={resize}
-          fit={fitOne}
+          fit={fit}
         />}
       </AutoSizer>
     </div>

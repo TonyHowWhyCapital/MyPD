@@ -48,7 +48,7 @@
 // when there is none, so a table is never written without one. Notes per dialect, each a rule of
 // the database and not a taste:
 //   mssql       parameter names are stored with their @. An output parameter needs a variable and
-//               the word OUTPUT. A function is written with its schema, the working one
+//               the word OUTPUT, and is read as inout: the variable is declared without a value. A function is written with its schema, the working one
 //               included: SQL Server finds no scalar function by a bare name.
 //   postgresql  an OUT parameter of a procedure takes NULL in a CALL. A function is called with
 //               SELECT * FROM, which works for a scalar, a set and one with OUT parameters, and
@@ -148,10 +148,11 @@ const arguments_ = (params, show) => params.map(show).join(', ');
 const CALLS = {
   mssql: {
     procedure: (name, params) => {
+      // T-SQL has no parameter that only comes out: OUTPUT takes a value too, and the catalog
+      // says only is_output, which is read as inout. The variable is declared without a value,
+      // so NULL goes in, as in nearly every call; whoever passes one sets the variable.
       const outs = params.filter(comesOut);
-      const declare = outs.map(p => (goesIn(p)
-        ? `DECLARE ${p.name} ${p.type} = ${placeholder(p.name, p.type)};`
-        : `DECLARE ${p.name} ${p.type};`));
+      const declare = outs.map(p => `DECLARE ${p.name} ${p.type};`);
       const passed = params.map(p => (comesOut(p) ? `${p.name} = ${p.name} OUTPUT`
         : `${p.name} = ${placeholder(p.name, p.type)}`));
       const show = outs.length > 0

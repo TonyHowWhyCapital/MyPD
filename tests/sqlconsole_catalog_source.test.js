@@ -94,7 +94,7 @@ describe('the definition of an object', () => {
     open();
     fake.log.source[0].resolve(source({ origin: 'assembled', truncated: true, length: 5000000 }));
     await settle();
-    expect(text()).toContain('根據資料庫的中繼資料拼出來的');
+    expect(text()).toContain('根據資料庫的中繼資料組出來的');
     expect(text()).toContain('共 5000000 個字元，只顯示前 40 個');
   });
 

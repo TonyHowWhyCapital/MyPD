@@ -319,6 +319,14 @@ describe('an opened table or view', () => {
     expect(new Set(rows.map(r => r.id)).size).toBe(rows.length);
   });
 
+  test('a key the database gave no name is called by what it is, in words', () => {
+    // SQLite names no foreign key
+    const unnamed = { ...tableDetails, keys: [{ ...tableDetails.keys[1], name: '' }] };
+    const rows = rowsOf(pub(), withOpen(orders, folder(orders, 'keys')), [[orders.id, ready(unnamed)]]);
+    const [key] = under(rows, orders).filter(r => r.node.type === 'key');
+    expect([key.label, key.labelId]).toEqual(['', 'sqlConsole.catalog.key.foreign']);
+  });
+
   test('a folder with nothing in it says so', () => {
     const empty = { kind: 'table', columns: [], indexes: [], keys: [] };
     const rows = rowsOf(pub(), withOpen(orders, folder(orders, 'indexes')), [[orders.id, ready(empty)]]);

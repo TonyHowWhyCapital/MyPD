@@ -140,6 +140,10 @@ export default {
           notNull: '非空',
           unique: '唯一',
         },
+        key: {
+          primary: '主键',
+          foreign: '外键',
+        },
         action: {
           firstRows: '查看前几行',
           showSource: '查看源码',
@@ -159,7 +163,7 @@ export default {
         busy: '这个标签页正在执行查询，请先停止它，或等它结束。',
         copied: '已复制',
         source: {
-          assembled: '这段定义是根据数据库的元数据拼出来的，不是原始文本。',
+          assembled: '这段定义是根据数据库的元数据拼出来的，不是原始文本；默认值、检查约束等可能没有列出。',
           truncated: '共 {length} 个字符，只显示前 {shown} 个。',
           copy: '复制',
         },
@@ -317,6 +321,10 @@ export default {
           notNull: 'not null',
           unique: 'unique',
         },
+        key: {
+          primary: 'primary key',
+          foreign: 'foreign key',
+        },
         action: {
           firstRows: 'Show first rows',
           showSource: 'Show source',
@@ -336,7 +344,7 @@ export default {
         busy: 'A query is running in this tab. Stop it or wait for it first.',
         copied: 'Copied',
         source: {
-          assembled: 'Assembled from the catalog of the database; this is not the original text.',
+          assembled: 'Assembled from the catalog of the database; this is not the original text, and defaults, check constraints and the like may be missing.',
           truncated: '{length} characters in all, the first {shown} shown.',
           copy: 'Copy',
         },
@@ -368,6 +376,8 @@ export default {
       },
       catalog: {
         notOffered: 'Oracle 連線目前不提供資料庫樹；執行查詢與資料表名稱提示不受影響。',
+        key: { primary: '主索引鍵', foreign: '外部索引鍵' },
+        source: { assembled: '這段定義是根據資料庫的中繼資料組出來的，不是原始文字；預設值、檢查條件約束等可能沒有列出。' },
         kind: { table: '資料表' },
         folder: { columns: '欄位', keys: '索引鍵' },
         action: { firstRows: '檢視前幾列' },

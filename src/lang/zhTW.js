@@ -2402,6 +2402,10 @@ export default {
         "notNull": "不可為空",
         "unique": "唯一"
       },
+      "key": {
+        "primary": "主索引鍵",
+        "foreign": "外部索引鍵"
+      },
       "action": {
         "firstRows": "檢視前幾列",
         "showSource": "檢視原始碼",
@@ -2421,7 +2425,7 @@ export default {
       "busy": "這個分頁正在執行查詢，請先停止它，或等它結束。",
       "copied": "已複製",
       "source": {
-        "assembled": "這段定義是根據資料庫的中繼資料拼出來的，不是原始文字。",
+        "assembled": "這段定義是根據資料庫的中繼資料組出來的，不是原始文字；預設值、檢查條件約束等可能沒有列出。",
         "truncated": "共 {length} 個字元，只顯示前 {shown} 個。",
         "copy": "複製"
       },

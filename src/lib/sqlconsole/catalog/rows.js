@@ -145,7 +145,9 @@ const ITEM_ROWS = {
     label: index.name, detail: index.columns.join(', '), flags: index.unique ? ['unique'] : [],
   }),
   keys: (owner, key, level) => row({ type: 'key', owner, key }, level, {
-    label: key.name || key.type,
+    label: key.name,
+    // a key the database gave no name (SQLite names no foreign key) is called by what it is
+    ...(key.name ? {} : { labelId: `sqlConsole.catalog.key.${key.type}` }),
     detail: key.references
       ? `${key.columns.join(', ')} → ${key.references.table.name} (${key.references.columns.join(', ')})`
       : key.columns.join(', '),

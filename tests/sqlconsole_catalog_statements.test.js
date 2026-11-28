@@ -20,7 +20,8 @@ const CASES = {
     table: ['sales', 'orders'],
     columns: [col('id', 'int', 'primary'), col('customer_id', 'int'), col('note', 'varchar(200)')],
     proc: ['sales', 'close_month'],
-    params: [param('@p_from', 'date'), param('@p_to', 'date'), param('@p_total', 'numeric', 'out')],
+    // as mypd.Catalog reads it: sys.parameters knows only is_output, and OUTPUT takes a value too
+    params: [param('@p_from', 'date'), param('@p_to', 'date'), param('@p_total', 'numeric', 'inout')],
     fn: ['sales', 'order_total'],
     fnParams: [param('@p_id', 'int')],
   },
@@ -166,8 +167,9 @@ describe('INOUT parameters', () => {
   test('take a value in and give it back', () => {
     expect(call('mysql')).toBe([
       'SET @a = <a int>;', 'CALL p(@a, <b int>);', 'SELECT @a AS a;'].join('\n'));
+    // SQL Server's is the exception: every OUTPUT parameter is one, so its variable gets no value
     expect(call('mssql', [param('@a', 'int', 'inout')])).toBe([
-      'DECLARE @a int = <@a int>;', 'EXEC p @a = @a OUTPUT;', 'SELECT @a AS a;'].join('\n'));
+      'DECLARE @a int;', 'EXEC p @a = @a OUTPUT;', 'SELECT @a AS a;'].join('\n'));
     expect(call('postgresql')).toBe('CALL p(<a int>, <b int>);');
     expect(call('oracle', [param('A', 'NUMBER', 'inout'), param('B', 'NUMBER')])).toBe([
       'DECLARE', '  v_A NUMBER := <A NUMBER>;', 'BEGIN', '  P(A => v_A, B => <B NUMBER>);', 'END;',

@@ -4,7 +4,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
-import { Host } from './resultgrid_fake';
+import { Host, mouseDownOn } from './resultgrid_fake';
 import { Copy } from '../src/lib/event_tool';
 
 /* eslint-disable global-require */
@@ -129,7 +129,7 @@ describe('sorting the result grid', () => {
 
   test('a selected row is the same record after a sort, wherever it is drawn', () => {
     mount();
-    act(() => Simulate.click(container.querySelectorAll('.chiner-resultgrid-number')[1]));
+    mouseDownOn(container.querySelectorAll('.chiner-resultgrid-number')[1]);
     click(mark('id'));
     const on = Array.from(container.querySelectorAll('.chiner-resultgrid-cell-on')).map(c => c.textContent);
     expect(on).toEqual(['1', 'bb', 'y']);
@@ -139,8 +139,8 @@ describe('sorting the result grid', () => {
 
   test('a selected cell is the same value after a sort and after the column is moved', () => {
     const root = mount();
-    act(() => Simulate.click(Array.from(container.querySelectorAll('.chiner-resultgrid-cell'))
-      .find(c => c.textContent === 'bb')));
+    mouseDownOn(Array.from(container.querySelectorAll('.chiner-resultgrid-cell'))
+      .find(c => c.textContent === 'bb'));
     click(mark('id'));
     drag('name', 'kind');
     expect(container.querySelector('.chiner-resultgrid-cell-focus').textContent).toBe('bb');
@@ -265,7 +265,7 @@ describe('what is copied and handed on follows the view, by the record', () => {
     const root = mount();
     click(mark('id'));
     drag('id', 'kind');
-    act(() => Simulate.click(container.querySelectorAll('.chiner-resultgrid-number')[1]));
+    mouseDownOn(container.querySelectorAll('.chiner-resultgrid-number')[1]);
     press(root, 'c');
     expect(Copy.mock.calls[0][0]).toBe(line('bb', 'y', '1'));
   });

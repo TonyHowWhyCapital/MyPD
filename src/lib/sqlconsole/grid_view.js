@@ -9,9 +9,7 @@
 // column cannot make any of them point at something else. A row order is the list of the
 // result's row indexes top to bottom, or null while no sort holds and the rows are as the
 // database gave them.
-import {
-  NUMERIC_TYPES, cellText, displayCell, resultText, rowText, widthOf,
-} from './cells';
+import { NUMERIC_TYPES, displayCell, widthOf } from './cells';
 
 /** @typedef {import('./model').Cell} Cell */
 /** @typedef {import('./model').Column} Column */
@@ -230,28 +228,4 @@ export const fitTexts = (column, cells, limit = FIT_LIMIT) => {
     }
   });
   return [column.name, ...best.map(item => displayCell(item.cell, column).text)];
-};
-
-/**
- * What a selection copies, the columns in the view's order and the rows in the sort's: a cell is
- * its value, a row is that record's cells as shown, all is the whole result as shown. The
- * selection names places in the result.
- * @param {{order: number[]}} view
- * @param {number[]|null} order  rowOrder of the same rows
- * @param {Object|null} selection  as clampSelection returns it
- * @param {Column[]} columns
- * @param {Cell[][]} rows
- * @returns {string|null}  null: nothing is selected
- */
-export const shownSelectionText = (view, order, selection, columns, rows) => {
-  if (!selection) {
-    return null;
-  }
-  if (selection.kind === 'all') {
-    return resultText(shownColumns(view, columns), shownRows(view, rows, order));
-  }
-  if (selection.kind === 'row') {
-    return rowText(shownRow(view, rows[selection.row]));
-  }
-  return cellText(rows[selection.row][selection.col]);
 };

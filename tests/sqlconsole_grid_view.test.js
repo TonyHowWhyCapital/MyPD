@@ -1,5 +1,5 @@
 import {
-  compareCells, rowOrder, shownColumns, shownRow, shownRows, shownSelectionText, plainView, isMoved,
+  compareCells, rowOrder, shownColumns, shownRow, shownRows, plainView, isMoved,
   fitTexts,
 } from '../src/lib/sqlconsole/grid_view';
 
@@ -190,18 +190,6 @@ describe('the shown columns and rows', () => {
     shownRows(view, rows, [2, 1, 0]);
     expect(rows[0]).toEqual([1, 2, 3]);
     expect(view.order).toEqual([2, 0, 1]);
-  });
-
-  test('a selection names places in the result; what it copies is as shown', () => {
-    const quoted = [[1, 'say "hi"', 3], [4, 5, 6]];
-    expect(shownSelectionText(view, null, { kind: 'cell', row: 0, col: 1 }, columns, quoted))
-      .toBe('say "hi"');
-    expect(shownSelectionText(view, [1, 0], { kind: 'row', row: 1 }, columns, quoted)).toBe('6\t4\t5');
-    expect(shownSelectionText(view, [1, 0], { kind: 'all' }, columns, quoted))
-      .toBe(['c\ta\tb', '6\t4\t5', '3\t1\t"say ""hi"""'].join('\n'));
-    expect(shownSelectionText(plainView(3), null, { kind: 'all' }, columns, rows.slice(0, 1)))
-      .toBe('a\tb\tc\n1\t2\t3');
-    expect(shownSelectionText(view, null, null, columns, rows)).toBeNull();
   });
 });
 

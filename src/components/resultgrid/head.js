@@ -22,15 +22,15 @@ const classes = (...names) => names.filter(n => n).join(' ');
 /**
  * @param {{base: string, columns: Object[], view: Object, onView: Function, widths: number[],
  *   height: number, numberWidth: number, width: number, total: number, headRef: {current: Element},
- *   selected: boolean, select: Function, openMenu: Function, resize: Function, fit: Function,
+ *   selected: boolean, press: Function, openMenu: Function, resize: Function, fit: Function,
  *   scrollBy: (dx: number) => void}} props
  *   width: of the header beside the corner; total: of all the columns; selected: the corner is
- *   the selection; resize(place, px), fit(place): set the width of the column; scrollBy: scrolls
- *   the grid, and the header with it
+ *   the selection; press(event, target): the corner was pressed; resize(place, px), fit(place): set
+ *   the width of the column; scrollBy: scrolls the grid, and the header with it
  */
 const Head = ({
   base, columns, view, onView, widths, height, numberWidth, width, total, headRef, selected,
-  select, openMenu, resize, fit, scrollBy,
+  press, openMenu, resize, fit, scrollBy,
 }) => {
   const dragging = useRef(null);
   const toggle = useCallback(key => onView({ ...view, sorts: toggleSort(view.sorts, key) }),
@@ -97,7 +97,7 @@ const Head = ({
     <div
       className={classes(`${base}-corner`, selected && `${base}-number-on`)}
       style={{ width: numberWidth }}
-      onClick={() => select({ kind: 'all' })}
+      onMouseDown={e => press(e, { kind: 'all' })}
       onContextMenu={e => openMenu(e, { kind: 'all' })}
     >
       #

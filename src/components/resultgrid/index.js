@@ -17,9 +17,14 @@
 //   onExport (kind: 'csv' | 'xlsx') => void; the context menu offers the export when it is given
 //   rowMenu  [{key, name, icon, disabled}] more items for the context menu, after a divider; the
 //            grid knows nothing of what they do
-//   onRowMenu (key, rowIndexes) => void; the rows of the item clicked: the row or cell under the
-//            pointer, or every row for the corner, in the order drawn
+//   onRowMenu (key, rowIndexes) => void; the rows of the item clicked: every row the selection
+//            touches, or every row when all is selected, in the order drawn
 //
+// The selection is one or several rows or cells, or all (lib/sqlconsole/grid_select.js). The mouse
+// makes it: a press, Cmd (Ctrl elsewhere) to add, Shift for a range, a drag for a span. A right
+// click inside the selection keeps it, and the menu then acts on all of it; outside, it selects
+// the row or cell it is on.
+
 // The parent gives the grid a `key` of the result it shows. A new result is a new grid, so the
 // selection, the widths and the scroll position start again and the columns and rows never change
 // under a mounted grid.
@@ -31,13 +36,13 @@ import AutoSizer from 'react-virtualized-auto-sizer';
 import { ContextMenu, FormatMessage } from 'components';
 import { Copy } from '../../lib/event_tool';
 import { getPrefix } from '../../lib/prefixUtil';
+import { displayCell, measureColumns, resultText, MIN_WIDTH } from '../../lib/sqlconsole/cells';
+import { shownColumns, shownRows } from '../../lib/sqlconsole/grid_view';
 import {
-  clampSelection, displayCell, measureColumns, resultText, rowText, cellText, MIN_WIDTH,
-} from '../../lib/sqlconsole/cells';
-import {
-  shownColumns, shownRow, shownRows, shownSelectionText,
-} from '../../lib/sqlconsole/grid_view';
+  covers, holds, holdsRow, pick, rowsOf, rowsText, selectionText,
+} from '../../lib/sqlconsole/grid_select';
 import Head from './head';
+import usePointer from './pointer';
 import { bestWidthIn } from './fit';
 import './style/index.less';
 
@@ -62,29 +67,30 @@ const titleOf = (shown) => {
   return shown.partial ? tr('textClipped', { length: shown.length, shown: shown.full.length }) : '';
 };
 
-const selectedIn = (selection, row, col) => !!selection && (selection.kind === 'all'
-  || (selection.kind === 'row' && selection.row === row)
-  || (selection.kind === 'cell' && selection.row === row && selection.col === col));
-
 const Cell = ({
   columnIndex, rowIndex, style, data,
 }) => {
   const {
-    columns, rows, view, order, selection, base, select, openMenu,
+    columns, rows, view, order, selection, base, press, enter, openMenu,
   } = data;
   // what is drawn at this place is the cell of this record and this column of the result
   const row = order ? order[rowIndex] : rowIndex;
   const col = view.order[columnIndex];
   const shown = displayCell(rows[row][col], columns[col]);
   const note = titleOf(shown);
-  const on = selectedIn(selection, row, col);
+  const on = holds(selection, row, col);
+  // only the cell last picked is ringed; the rest of a selection is shaded
+  const focus = on && selection.kind === 'cells'
+    && selection.anchor.row === row && selection.anchor.col === col;
+  const target = { kind: 'cell', row, col };
   return <div
     className={classes(`${base}-cell`, `${base}-cell-${shown.kind}`, on && `${base}-cell-on`,
-      on && selection.kind === 'cell' && `${base}-cell-focus`)}
+      focus && `${base}-cell-focus`)}
     style={{ ...style, textAlign: shown.align }}
     title={note ? `${shown.full}\n${note}` : shown.full}
-    onClick={() => select({ kind: 'cell', row, col })}
-    onContextMenu={e => openMenu(e, { kind: 'cell', row, col })}
+    onMouseDown={e => press(e, target)}
+    onMouseEnter={() => enter(target)}
+    onContextMenu={e => openMenu(e, target)}
   >
     {shown.text}
   </div>;
@@ -93,27 +99,27 @@ const Cell = ({
 // the numbers count the lines drawn, 1, 2, 3 from the top; the record on a line is another matter
 const RowNumber = ({ index, style, data }) => {
   const {
-    base, rowCount, order, selection, select, openMenu,
+    base, rowCount, order, selection, press, enter, openMenu,
   } = data;
   if (index >= rowCount) {
     return <div style={style} />;
   }
   const row = order ? order[index] : index;
-  const on = !!selection && (selection.kind === 'all'
-    || (selection.kind === 'row' && selection.row === row));
+  const target = { kind: 'row', row };
   return <div
-    className={classes(`${base}-number`, on && `${base}-number-on`)}
+    className={classes(`${base}-number`, holdsRow(selection, row) && `${base}-number-on`)}
     style={style}
-    onClick={() => select({ kind: 'row', row })}
-    onContextMenu={e => openMenu(e, { kind: 'row', row })}
+    onMouseDown={e => press(e, target)}
+    onMouseEnter={() => enter(target)}
+    onContextMenu={e => openMenu(e, target)}
   >
     {index + 1}
   </div>;
 };
 
 const Body = ({
-  width, height, base, columns, rows, view, order, onView, widths, selection, select, openMenu,
-  resize, fit,
+  width, height, base, columns, rows, view, order, onView, widths, selection, press, enter,
+  openMenu, resize, fit,
 }) => {
   const gridRef = useRef(null);
   const numbersRef = useRef(null);
@@ -131,7 +137,7 @@ const Body = ({
     scrollLeft: Math.max(0, headRef.current.scrollLeft + dx),
   });
   const data = {
-    base, columns, rows, view, order, selection, select, openMenu, rowCount: rows.length,
+    base, columns, rows, view, order, selection, press, enter, openMenu, rowCount: rows.length,
   };
   return <div style={{ width, height }}>
     <Head
@@ -146,7 +152,7 @@ const Body = ({
       total={total + SPACE}
       headRef={headRef}
       selected={!!selection && selection.kind === 'all'}
-      select={select}
+      press={press}
       openMenu={openMenu}
       resize={resize}
       fit={fit}
@@ -194,10 +200,14 @@ const ResultGrid = ({
   useEffect(() => {
     onWidths && onWidths(widths);
   }, [widths]);
-  const [picked, setPicked] = useState(null);
+  const [selection, setSelection] = useState(null);
   const [menu, setMenu] = useState(null);
   const rootRef = useRef(null);
-  const selection = clampSelection(picked, rows.length, columns.length);
+  // the drawn order, which a range is taken in
+  const shape = useMemo(
+    () => ({ columns: view.order, rows: order, rowCount: rows.length }), [view.order, order, rows],
+  );
+  const { press, enter } = usePointer({ shape, selection, setSelection });
   const copy = text => Copy(text, FormatMessage.string({ id: 'copySuccess' }));
   const resize = useCallback((at, width) => setWidths(pre => pre.map(
     (w, i) => (i === at ? Math.max(MIN_WIDTH, Math.round(width)) : w))), []);
@@ -222,9 +232,10 @@ const ResultGrid = ({
   }, [actions, fit, columns]);
   const openMenu = useCallback((e, target) => {
     e.preventDefault();
-    setPicked(target);
-    setMenu({ target, position: { left: e.clientX, top: e.clientY } });
-  }, []);
+    const next = covers(selection, target) ? selection : pick(null, target, {}, shape);
+    setSelection(next);
+    setMenu({ selection: next, position: { left: e.clientX, top: e.clientY } });
+  }, [selection, shape]);
   const onKeyDown = (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey) {
       return;
@@ -233,9 +244,9 @@ const ResultGrid = ({
     if (key === 'a') {
       e.preventDefault();
       e.stopPropagation();
-      setPicked({ kind: 'all' });
+      setSelection({ kind: 'all' });
     } else if (key === 'c') {
-      const text = shownSelectionText(view, order, selection, columns, rows);
+      const text = selectionText(selection, view, order, columns, rows);
       if (text !== null) {
         e.preventDefault();
         e.stopPropagation();
@@ -244,12 +255,12 @@ const ResultGrid = ({
     }
   };
   const menus = useMemo(() => {
-    const target = menu ? menu.target : {};
+    const kind = menu && menu.selection ? menu.selection.kind : null;
     const items = [];
-    if (target.kind === 'cell') {
+    if (kind === 'cells') {
       items.push({ key: 'copyCell', name: tr('copyCell'), icon: 'fa-files-o' });
     }
-    if (target.kind === 'cell' || target.kind === 'row') {
+    if (kind === 'cells' || kind === 'rows') {
       items.push({ key: 'copyRow', name: tr('copyRow'), icon: 'fa-list' });
     }
     items.push({ key: 'copyAll', name: tr('copyAll'), icon: 'fa-table' });
@@ -266,17 +277,15 @@ const ResultGrid = ({
     return items;
   }, [menu, onExport, rowMenu]);
   const menuClick = (e, item) => {
-    const { target } = menu;
+    const picked = menu.selection;
     if (item.key === 'copyCell') {
-      copy(cellText(rows[target.row][target.col]));
+      copy(selectionText(picked, view, order, columns, rows));
     } else if (item.key === 'copyRow') {
-      copy(rowText(shownRow(view, rows[target.row])));
+      copy(rowsText(picked, view, order, rows));
     } else if (item.key === 'copyAll') {
       copy(resultText(shownColumns(view, columns), shownRows(view, rows, order)));
     } else if ((rowMenu || []).some(own => own.key === item.key)) {
-      // the rows of the result, the corner's in the order they are drawn
-      const all = order || rows.map((row, at) => at);
-      onRowMenu(item.key, target.kind === 'all' ? all.slice() : [target.row]);
+      onRowMenu(item.key, rowsOf(picked, shape));
     } else {
       onExport(item.key);
     }
@@ -301,7 +310,8 @@ const ResultGrid = ({
           onView={onView}
           widths={widths}
           selection={selection}
-          select={setPicked}
+          press={press}
+          enter={enter}
           openMenu={openMenu}
           resize={resize}
           fit={fitOne}

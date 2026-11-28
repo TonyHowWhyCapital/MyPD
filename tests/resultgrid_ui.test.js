@@ -4,7 +4,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
-import { Host } from './resultgrid_fake';
+import { Host, mouseDownOn } from './resultgrid_fake';
 import { Copy } from '../src/lib/event_tool';
 
 jest.mock('components', () => {
@@ -71,7 +71,7 @@ describe('the result grid', () => {
 
   test('a selected cell is copied by Ctrl+C on the grid', () => {
     const root = mount();
-    act(() => Simulate.click(cellOf('r2c1')));
+    mouseDownOn(cellOf('r2c1'));
     expect(cellOf('r2c1').className).toContain('chiner-resultgrid-cell-on');
     press(root, 'c');
     expect(Copy).toHaveBeenCalledTimes(1);
@@ -80,7 +80,7 @@ describe('the result grid', () => {
 
   test('a key pressed outside the grid copies nothing', () => {
     const root = mount();
-    act(() => Simulate.click(cellOf('r2c1')));
+    mouseDownOn(cellOf('r2c1'));
     act(() => {
       document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', ctrlKey: true, bubbles: true }));
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'c', metaKey: true }));
@@ -98,7 +98,7 @@ describe('the result grid', () => {
 
   test('a row picked at the gutter is copied as one line of tab separated cells', () => {
     const root = mount();
-    act(() => Simulate.click(container.querySelectorAll('.chiner-resultgrid-number')[3]));
+    mouseDownOn(container.querySelectorAll('.chiner-resultgrid-number')[3]);
     press(root, 'c');
     const line = Copy.mock.calls[0][0];
     expect(line.startsWith('3\tr3c1\tr3c2\t')).toBe(true);

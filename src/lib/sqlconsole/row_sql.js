@@ -164,7 +164,8 @@ export const rowSql = (form, table, columns, rows) => {
     type: columns[entry.index].typeName,
     auto: columns[entry.index].auto === true,
     // an identity is read-only too, and whether it is written is the form's own business
-    skip: entry.fixed || (columns[entry.index].readOnly === true && columns[entry.index].auto !== true),
+    skip: entry.fixed
+      || (columns[entry.index].readOnly === true && columns[entry.index].auto !== true),
   }));
   const keyColumns = full.filter(entry => entry.key).sort((a, b) => a.order - b.order);
   const keyed = table.columns !== null && keyColumns.length > 0

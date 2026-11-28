@@ -50,6 +50,10 @@ const withDepth = (tokens) => {
   });
 };
 
+// the tokens of `sql` with the text of each
+const textTokens = (sql, dialect) => tokensOf(sql, dialect)
+  .map(token => ({ ...token, text: sql.slice(token.start, token.end) }));
+
 const isText = (token, text) => !!token && token.type === 'other' && token.text === text;
 
 // `@x =` or `@@x =` at tokens[i]
@@ -119,7 +123,7 @@ const segmentsOf = (tokens) => {
  * @returns {string|null}
  */
 export const statementOfResult = (sql, dialect, at, count) => {
-  const tokens = tokensOf(sql, dialect).map(token => ({ ...token, text: sql.slice(token.start, token.end) }));
+  const tokens = textTokens(sql, dialect);
   if (tokens.some(token => token.open || token.type === 'sep')) {
     return null;
   }
@@ -321,7 +325,7 @@ export const plainColumns = (items, columns) => {
  *   items:  the select list in order
  */
 export const tableOfQuery = (sql, dialect) => {
-  const all = tokensOf(sql, dialect).map(token => ({ ...token, text: sql.slice(token.start, token.end) }));
+  const all = textTokens(sql, dialect);
   const last = all.length > 0 && all[all.length - 1].type === 'semi' ? all.length - 1 : all.length;
   const tokens = all.slice(0, last);
   if (tokens.some(token => token.open) || !isWord(tokens[0], ['SELECT'])) {

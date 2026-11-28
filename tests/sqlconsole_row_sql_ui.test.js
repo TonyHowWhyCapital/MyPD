@@ -9,6 +9,8 @@ import SqlConsole from '../src/app/container/sqlconsole';
 import { Copy } from '../src/lib/event_tool';
 import { schemaKey } from '../src/lib/sqlconsole/catalog/model';
 import { setCalls } from '../src/lib/sqlconsole/catalog/store';
+import { toUnits } from '../src/lib/sqlconsole/units';
+import { catalogKeyFor } from '../src/app/container/sqlconsole/rowSql';
 import {
   contentsOf, fakeCalls, flush, outlineOf, table,
 } from './sqlconsole_catalog_fixtures';
@@ -309,5 +311,26 @@ describe('the items that copy rows as SQL', () => {
     expect(Copy).not.toHaveBeenCalled();
     expect(text()).toContain('沒有資料列');
     expect(grid()).not.toBeNull();
+  });
+});
+
+describe('M2: the catalog of a run that moves where names point', () => {
+  const target = { key: 'cat', connKey: 'c1', database: 'sales' };
+  const keyOf = (sql, dialect = 'postgresql') => catalogKeyFor({
+    units: toUnits({ text: sql }, dialect), dialect, conn: { key: 'c1' }, database: 'sales',
+  }, target);
+
+  test('is none after USE, SET search_path, SET SCHEMA, SET CURRENT_SCHEMA or ALTER SESSION', () => {
+    ['USE archive;\nSELECT * FROM t', 'SET search_path TO archive;\nSELECT * FROM t',
+      'SET LOCAL search_path = archive;\nSELECT * FROM t', "SET SCHEMA 'archive';\nSELECT * FROM t",
+      '/* moved */ SET CURRENT_SCHEMA archive;\nSELECT * FROM t', 'SET CURRENT SCHEMA archive;\nSELECT * FROM t',
+      'ALTER SESSION SET CURRENT_SCHEMA = archive;\nSELECT * FROM t',
+    ].forEach(sql => expect([sql, keyOf(sql)]).toEqual([sql, null]));
+    expect(keyOf('USE archive\nGO\nSELECT * FROM t', 'mssql')).toBeNull();
+  });
+
+  test('is the tab\'s for any other run, and for those words in a string or a comment', () => {
+    expect(keyOf('SET TIME ZONE \'UTC\';\nSELECT * FROM t')).toBe('cat');
+    expect(keyOf("SELECT 'USE x' FROM t -- SET search_path\n")).toBe('cat');
   });
 });

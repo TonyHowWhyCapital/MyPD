@@ -432,3 +432,33 @@
     color: @third-font-color;
   }
 }
+
+// The name list of the query editor, mounted by ace on document.body. ace lets only the rest of a
+// name shrink and never the description, so a long description hid the name. Here the description
+// shrinks a million times faster than the name, so the name gives way only once the description
+// is gone; the spacer no longer grows, so the description follows the name; the kind (message)
+// takes the free space on its left and keeps the right edge. A row of another completer has a
+// meta and no message, and its meta keeps the right edge as before.
+.ace_editor.ace_autocomplete.@{prefix}-sqlconsole-names {
+  min-width: 300px;
+  max-width: ~"min(640px, calc(100vw - 24px))";
+  .ace_line {
+    .ace_completion-spacer {
+      flex: 0 0 auto;
+    }
+    .ace_completion-meta {
+      flex: 0 1000000 auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      &:last-child {
+        margin-left: auto;
+      }
+    }
+    .ace_completion-message {
+      margin-left: auto;
+      padding-left: 0.9em;
+      color: inherit;
+      opacity: 0.5;
+    }
+  }
+}

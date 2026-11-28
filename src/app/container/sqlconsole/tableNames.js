@@ -10,8 +10,8 @@
 //
 // State and its owner, all in the closure of attachTableNames: `shown`, the captions of our rows
 // in the last gather, `alone`, whether those rows are all the popup lists, and, in acceptDrops,
-// the drop caret and how many elements of the editor a table drag has entered. Nothing else is kept; the model, the dialect and the labels are read
-// through `read` whenever they are needed.
+// the drop caret and how many elements of the editor a table drag has entered. Nothing else is
+// kept; the model, the dialect and the labels are read through `read` whenever they are needed.
 
 import { WORD_CHAR } from '../../../lib/ddl_statements';
 import { getPrefix } from '../../../lib/prefixUtil';
@@ -23,7 +23,10 @@ import { applyEdit } from './editor';
 const COMPLETER_ID = 'sqlConsoleTableNames';
 // above every score ace gives: a keyword scores 0, a local word at most the words of the text
 const TOP = 1e9;
-const META_NAME_MAX = 24;
+const NAMES_CLASS = `${getPrefix()}-sqlconsole-names`;
+// beside the text of a row, in px: the popup's padding and scrollbar and the gaps between the
+// name, the description and the kind
+const ROW_EXTRA = 64;
 
 /**
  * What the completer reads, at the moment it needs it, so a change of the model, of the
@@ -93,7 +96,28 @@ const wordBefore = (line, column) => {
   return line.slice(from, column);
 };
 
-const clip = (text, max) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+// Marks the popup for the stylesheet and makes it as wide as the widest row; its limits are in the
+// stylesheet. ace's getPopup makes the popup when there is none yet, and a gather runs before ace
+// places it. The columns are ace's own count, in which a full-width character takes two, as the
+// popup draws it, and `ch` is one column of the popup's font. With no row of ours ace's own
+// width holds again.
+const fitPopup = (editor, rows) => {
+  const popup = editor.completer && editor.completer.getPopup && editor.completer.getPopup();
+  if (!popup) {
+    return;
+  }
+  const columns = text => editor.session.$getStringScreenWidth(text || '')[0];
+  const widest = rows.reduce((most, row) => Math.max(most,
+    columns(row.caption) + columns(row.meta) + columns(row.message)), 0);
+  const width = rows.length > 0 ? `calc(${widest}ch + ${ROW_EXTRA}px)` : '';
+  popup.container.classList.add(NAMES_CLASS);
+  if (popup.container.style.width !== width) {
+    popup.container.style.width = width;
+    // tryShow (ext-language_tools.js:1241) keeps the old left of an open popup whose anchor is
+    // unchanged, so a wider popup could stand out of the window; without it ace places it again
+    popup.anchorPos = null;
+  }
+};
 
 // The editor text up to the cursor and what stands there. Offsets of an Edit are offsets into
 // the whole text, so they start at the first character of the document.
@@ -223,15 +247,17 @@ export const attachTableNames = (ace, read) => {
   // rows), and ace sorts by exactMatch, $score, caption (:2293-2296).
   //   caption      the physical name, whole; ace highlights the typed letters in it
   //   value        read by ace to close the popup when its only row is what was typed
-  //   meta         `訂單日誌 · 資料表`: the display name, cut, and the kind; the mark of the
-  //                database after a name it gave
+  //   meta         `訂單日誌`: the display name, whole, or '' (ace then draws none); the
+  //                stylesheet cuts it where the row ends
+  //   message      `資料表`: the kind, and the mark of the database after a name it gave
   //   entry        what insertMatch writes: an entry knows how it is written (writeName)
   const rowOf = ({ entry }, index, table, labels) => ({
     caption: entry.name,
     value: entry.name,
     entry,
-    meta: [clip(entry.display, META_NAME_MAX), labels[entry.kind],
-      entry.source === 'database' ? labels.database : ''].filter(Boolean).join(' · '),
+    meta: entry.display || '',
+    message: [labels[entry.kind], entry.source === 'database' ? labels.database : '']
+      .filter(Boolean).join(' · '),
     score: TOP - index,
     // a table is expected: above every keyword and local word (and they are not listed at all
     // when a name starts with what was typed). Elsewhere: below every row of ace that starts
@@ -277,6 +303,7 @@ export const attachTableNames = (ace, read) => {
         alone = false;
       }
       shown = new Set(rows.map(row => row.caption));
+      fitPopup(editor, rows);
       // the completer on each row is what makes ace call our insertMatch, inside one operation
       // (CompletionProvider.insertMatch, :2158), so the replacement is one undo step
       callback(null, rows.map(row => ({ ...row, completer })));

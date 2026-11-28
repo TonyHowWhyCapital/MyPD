@@ -15,7 +15,7 @@ import { TOOL_FAILED, closeRun, parseUnitFile } from './model';
 const unitFile = (spool, index) => path.join(spool, `unit-${index}.json`);
 
 // The connection with its address pointing at the database chosen for the run
-const targetOf = (conn, database) => {
+export const targetOf = (conn, database) => {
   const properties = (conn && conn.properties) || {};
   return database
     ? { ...conn, properties: { ...properties, url: withDatabase(properties.url, database) } }

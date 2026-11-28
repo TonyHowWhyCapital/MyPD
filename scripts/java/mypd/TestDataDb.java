@@ -103,6 +103,7 @@ final class TestDataDb implements AutoCloseable {
         // one multi-row INSERT per batch instead of one round trip per row (about 10 times faster)
         props.setProperty("rewriteBatchedStatements", "true");
       }
+      Catalog.openToRead(p, secretUrl, props);
       conn = DriverManager.getConnection(secretUrl, props);
     } catch (SQLException e) {
       String code = classify(e);

@@ -25,8 +25,11 @@
 //                 units: those that were begun, in order; the others are
 //                 plan.units.slice(units.length)
 // RunPlan     = {units: Unit[], dialect, conn: {key, name, host, database}, database, maxRows,
-//                scope: 'selection' | 'all'}
+//                scope: 'selection' | 'all' | 'object', text: string | null, subject}
 //                 no user name and no password: the connection itself goes to startRun apart
+//                 object: a run from the database tree. `text` is null (the spans are not
+//                 offsets into the editor, so nothing is marked or selected there) and `subject`
+//                 is the ObjectRef the rows are of, never a credential; null otherwise
 
 import { lineBreaks } from './units';
 

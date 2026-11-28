@@ -443,3 +443,18 @@ export const runSqlUnits = (dataSource, config, conn, options, onProgress) => {
   return runTool(dataSource, config, conn, 'sql', options, onProgress || (() => {}),
     { stopByStdin: true, jvm: quickStart });
 };
+
+// Reads what a database holds, never what is in it (mypd.Catalog, mode `catalog`; the wire
+// format is written in Catalog.java and parsed by ../sqlconsole/catalog/read.js). Returns
+// {promise, cancel}. The tool sets the connection read-only, never commits, and ends when its
+// standard input does, so cancel() takes effect at once and nothing is left running.
+// options: {op: 'outline', schemas, maxObjects, columnsUpTo, maxColumns}
+//        | {op: 'details', objects}
+//        | {op: 'source', object, maxChars}
+// promise -> the body of the answer. It rejects with {code, message} (cleaned) when the tool
+// could not work at all, and with code CANCELLED after cancel(). A kind or an object that
+// cannot be read is reported inside the body.
+export const readCatalog = (dataSource, config, conn, options) => {
+  return runTool(dataSource, config, conn, 'catalog', options, undefined,
+    { stopByStdin: true, jvm: quickStart });
+};

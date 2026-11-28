@@ -101,9 +101,10 @@ export const quoteTable = (defKey, dialect) => tableParts(defKey)
 // What a person may write without quotes, per dialect. Mixed case alone never needs quotes: the
 // project's DDL writes names unquoted, so the database folded them the way it folds a bare name
 // typed now (see FOLD). Non-ASCII letters are legal in a bare name on the four real databases;
-// standard SQL keeps to PLAIN.
+// standard SQL keeps to PLAIN. SQL Server takes letters and digits only: a full-width bracket is
+// a syntax error there and an ideographic space ends the name (both measured on 2022).
 const BARE = {
-  mssql: /^[A-Za-z_#\u0080-\uFFFE][A-Za-z0-9_@#$\u0080-\uFFFE]*$/,
+  mssql: new RegExp('^[A-Za-z_#\\p{L}][A-Za-z0-9_@#$\\p{L}\\p{Nd}]*$', 'u'),
   mysql: /^[A-Za-z_$\u0080-\uFFFE][A-Za-z0-9_$\u0080-\uFFFE]*$/,
   postgresql: FOLD.postgresql,
   oracle: FOLD.oracle,
@@ -159,6 +160,14 @@ const RESERVED_IN = {
 
 export const NAME_CLOSE = { '"': '"', '[': ']', '`': '`' };
 
+// Whether a part may be written without quotes: the shape of a bare name of the dialect, and not
+// reserved there. One rule for writtenName (model names) and catalogName (names read from the
+// database); sqlite reads as generic, as writtenName has it.
+export const canBeBare = (part, dialect) => {
+  const d = checkDialect(dialect === 'sqlite' ? 'generic' : dialect);
+  return BARE[d].test(part) && !RESERVED_IN[d].has(part.toLowerCase());
+};
+
 // one part in the style of the opener the user typed, folded as the dialect folds a bare name
 const quoteWith = (opener, part, dialect) => {
   const close = NAME_CLOSE[opener];
@@ -197,8 +206,7 @@ export const writtenName = (defKey, dialect, { opener = '', skip = 0 } = {}) => 
   const d = checkDialect(dialect === 'sqlite' ? 'generic' : dialect);
   const parts = tableParts(defKey);
   return parts.slice(Math.min(skip, parts.length - 1))
-    .map(p => (opener ? quoteWith(opener, p, d)
-      : (BARE[d].test(p) && !RESERVED_IN[d].has(p.toLowerCase()) ? p : quoteName(p, d))))
+    .map(p => (opener ? quoteWith(opener, p, d) : (canBeBare(p, d) ? p : quoteName(p, d))))
     .join('.');
 };
 

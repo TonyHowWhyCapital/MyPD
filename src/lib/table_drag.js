@@ -1,6 +1,15 @@
-// The drag of table names from the model tree: what travels with it and how it is read back.
-// Pure, apart from the DataTransfer it is handed. The tree (components/menu) writes, the query
-// tab reads; this file is the only place that knows the format.
+// The drag of table names from the model tree and from the database tree: what travels with it
+// and how it is read back. Pure, apart from the DataTransfer it is handed. The trees
+// (components/menu, the catalog tree) write, the query tab reads; this file is the only place
+// that knows the format.
+//
+//   {names: ['Orders']}                                     the model tree
+//   {names: ['sales.Orders'], objects: [{parts: ['sales', 'Orders'],
+//     style: {dialect: 'postgresql', fold: 'lower', quote: '"'}}]}      the database tree
+//
+// `objects` rides beside `names`: a reader that does not know it still gets a plain name per
+// object. The style travels because it belongs to the database the drag came from, and the tab's
+// connection may change between dragstart and drop.
 //
 // The drag carries one type of its own and no text/plain on purpose. A text input, the entity
 // editor and every other ace editor accept text/plain by themselves; a type of our own is
@@ -12,6 +21,14 @@ export const TABLE_DRAG_TYPE = 'application/x-mypd-table-names';
 export const MAX_NAMES = 500;
 // A physical name, schema included, is far shorter than this on every database
 const MAX_NAME_LENGTH = 512;
+// schema.table, or catalog.schema.table
+const MAX_PARTS = 3;
+const DIALECTS = ['mssql', 'mysql', 'postgresql', 'oracle', 'sqlite', 'generic'];
+const FOLDS = ['upper', 'lower', 'none'];
+const QUOTES = ['"', '`', '['];
+// The most text a drag is read from. The writer cuts what it carries to fit, so a drag too large
+// is its first names and not nothing.
+const MAX_TEXT = 1e6;
 
 /**
  * @typedef {Object} TreeNode   a node of the model tree as main/index.js builds it
@@ -26,6 +43,14 @@ const MAX_NAME_LENGTH = 512;
 const isNamed = node => node.type === 'entity' || node.type === 'view';
 
 const nameOf = node => (isNamed(node) && typeof node.defKey === 'string' ? node.defKey.trim() : '');
+
+const isPart = part => typeof part === 'string' && part !== '' && part.length <= MAX_NAME_LENGTH;
+
+// the one check of the database name, on the way out and on the way in
+const wellFormed = object => !!object && Array.isArray(object.parts)
+  && object.parts.length >= 1 && object.parts.length <= MAX_PARTS && object.parts.every(isPart)
+  && !!object.style && DIALECTS.includes(object.style.dialect)
+  && FOLDS.includes(object.style.fold) && QUOTES.includes(object.style.quote);
 
 /**
  * The physical names a drag of `row` carries.
@@ -76,6 +101,27 @@ export const writeTableDrag = (dataTransfer, names) => {
 };
 
 /**
+ * A drag of names read from the database (objects or columns of the catalog tree). Only what
+ * readTableDrag takes is written: at most MAX_NAMES objects, parts that fit.
+ * @param {DataTransfer} dataTransfer
+ * @param {Array<{parts: string[], style: import('./sqlconsole/catalog/model').NameStyle}>} objects
+ *   non-empty
+ */
+export const writeCatalogDrag = (dataTransfer, objects) => {
+  // each object is written twice: as itself and as its name for the readers that know no objects
+  let size = 100;
+  const taken = objects.filter(wellFormed).slice(0, MAX_NAMES).filter((object) => {
+    size += 2 * JSON.stringify(object).length;
+    return size <= MAX_TEXT;
+  });
+  dataTransfer.effectAllowed = 'copy';
+  dataTransfer.setData(TABLE_DRAG_TYPE, JSON.stringify({
+    names: taken.map(o => o.parts.join('.')).filter(name => name.length <= MAX_NAME_LENGTH),
+    objects: taken.map(o => ({ parts: o.parts, style: o.style })),
+  }));
+};
+
+/**
  * True for a drag of table names. Readable during dragenter and dragover, when the browser
  * shows the types of a drag but not its data.
  * @param {DataTransfer | null | undefined} dataTransfer
@@ -85,22 +131,33 @@ export const isTableDrag = dataTransfer => !!dataTransfer
 
 /**
  * The names of a dropped drag; [] for anything that is not a well-formed table drag, so a drop
- * handler never throws on foreign data. Entries that are no text, are empty or are too long are
- * left out, and at most MAX_NAMES are read.
+ * handler never throws on foreign data. At most MAX_NAMES are read.
+ *   - `objects` is a list: one database name per object that is well formed (1 to MAX_PARTS
+ *     parts of at most MAX_NAME_LENGTH characters, a known dialect, fold and quote). An object
+ *     that fails is left out and `names` does not stand in for it: it would be written by the
+ *     model's rule, which folds.
+ *   - else `names`: one model name each, left out when it is no text, is empty or is too long.
  * @param {DataTransfer} dataTransfer
- * @returns {string[]}
+ * @returns {import('./sqlconsole/names').NameRef[]}
  */
 export const readTableDrag = (dataTransfer) => {
   try {
     const text = dataTransfer.getData(TABLE_DRAG_TYPE);
-    if (typeof text !== 'string' || text.length > MAX_NAMES * (MAX_NAME_LENGTH + 4) + 32) {
+    if (typeof text !== 'string' || text.length > MAX_TEXT) {
       return [];
     }
-    const { names } = JSON.parse(text);
+    const { names, objects } = JSON.parse(text);
+    if (Array.isArray(objects)) {
+      return objects.filter(wellFormed).slice(0, MAX_NAMES).map(({ parts, style }) => ({
+        source: 'database',
+        parts: parts.slice(),
+        style: { dialect: style.dialect, fold: style.fold, quote: style.quote },
+      }));
+    }
     return (Array.isArray(names) ? names : [])
       .filter(name => typeof name === 'string' && name.trim() && name.length <= MAX_NAME_LENGTH)
       .slice(0, MAX_NAMES)
-      .map(name => name.trim());
+      .map(name => ({ source: 'model', name: name.trim() }));
   } catch (e) {
     return [];
   }

@@ -1,0 +1,44 @@
+// The tones of the night theme for the database tree (only the variables are taken)
+@import "~style";
+@import (reference) "../../../../../style/night.less";
+
+body[theme='themeNigh'] {
+  .@{prefix}-sqlconsole-catalog {
+    color: @n-text !important;
+    border-color: @n-border !important;
+    background-color: @n-surface !important;
+    &-head {
+      border-color: @n-border !important;
+    }
+    &-title {
+      color: @n-text !important;
+    }
+    &-head, &-caret, &-count, &-detail, &-empty, &-flag, &-row-folder, &-row-note,
+    &-source-head {
+      color: @n-dim !important;
+    }
+    &-flag > span {
+      border-color: @n-border !important;
+    }
+    &-search input {
+      color: @n-text !important;
+      border-color: @n-border !important;
+      background-color: @n-field !important;
+    }
+    &-row:hover {
+      background-color: @n-hover !important;
+    }
+    &-row-note:hover {
+      background: none !important;
+    }
+    &-row-selected, &-row-selected:hover {
+      background-color: @n-selected !important;
+    }
+    &-label b, &-note-link, &-action:hover, &-source-link {
+      color: @n-accent !important;
+    }
+    &-failed {
+      color: #ff7b86 !important;
+    }
+  }
+}

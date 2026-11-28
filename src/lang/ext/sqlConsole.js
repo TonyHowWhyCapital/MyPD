@@ -118,6 +118,7 @@ export default {
         fold: '收起数据库树',
         unfold: '展开数据库树',
         noTarget: '选好数据库连接后，这里会显示它的结构。',
+        notOffered: 'Oracle 连接目前不提供数据库树；执行查询和表名提示不受影响。',
         crashed: '数据库树出了问题：{message}',
         stale: '刚才的查询改动了这个数据库的对象',
         kind: {
@@ -294,6 +295,7 @@ export default {
         fold: 'Hide the database tree',
         unfold: 'Show the database tree',
         noTarget: 'Choose a connection and its structure shows here.',
+        notOffered: 'The database tree is not offered on Oracle connections yet. Running queries and table names work as before.',
         crashed: 'The database tree failed: {message}',
         stale: 'A query changed objects of this database',
         kind: {
@@ -365,6 +367,7 @@ export default {
         scopeObject: '{name} 的前幾列',
       },
       catalog: {
+        notOffered: 'Oracle 連線目前不提供資料庫樹；執行查詢與資料表名稱提示不受影響。',
         kind: { table: '資料表' },
         folder: { columns: '欄位', keys: '索引鍵' },
         action: { firstRows: '檢視前幾列' },

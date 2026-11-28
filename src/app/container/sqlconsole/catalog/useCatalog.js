@@ -1,6 +1,7 @@
 // React glue to the catalog store. The only React code that calls it besides the sidebar.
 //
-//   useCatalogTarget(dataSource, draft, projectFile)   the tab's target, by the tab's own rules
+//   useCatalogTarget(dataSource, draft, projectFile)   the tab's target, by the tab's own rules,
+//                                                      or why it has none
 //   useCatalogHold(target, projectFile)               the tab holds the entry of its target
 //   useCatalogView(key)                                hear its changes, and read its view
 //   useStaleAfterRun(runState, getDataSource, projectFile)
@@ -14,6 +15,7 @@ import {
 } from 'react';
 import { pickConn } from '../../tools/testdata/generate/connInfo';
 import { databaseOf } from '../target';
+import { NOT_OFFERED } from '../../../../lib/sqlconsole/catalog/model';
 import { catalogKeyOfPlan, catalogTarget } from '../../../../lib/sqlconsole/catalog/target';
 import {
   acquire, markStale, subscribe, view,
@@ -25,9 +27,12 @@ const sameTarget = (a, b) => (a && a.key) === (b && b.key)
   && (!a || (a.title.conn === b.title.conn && a.title.database === b.title.database));
 
 /**
- * The tab's target. Its identity changes only when its key or the names it shows do, so what
- * hangs on it holds across keystrokes.
- * @returns {import('../../../../lib/sqlconsole/catalog/target').CatalogTarget | null}
+ * The tab's target, or why it has none: `noTarget` (no connection, or one that is not complete)
+ * or `notOffered` (a database of NOT_OFFERED). Whatever hangs on a target (the hold, the tree,
+ * the names of the database) then has none, so nothing is read. The target's identity changes
+ * only when its key or the names it shows do, so what hangs on it holds across keystrokes.
+ * @returns {{target: import('../../../../lib/sqlconsole/catalog/target').CatalogTarget,
+ *   absent: null} | {target: null, absent: 'noTarget'|'notOffered'}}
  */
 export const useCatalogTarget = (dataSource, draft, projectFile) => {
   // a keystroke changes none of these, so it costs no hash. A target that cannot be made is no
@@ -44,7 +49,12 @@ export const useCatalogTarget = (dataSource, draft, projectFile) => {
   if (!sameTarget(next, kept.current)) {
     kept.current = next;
   }
-  return kept.current;
+  const pointed = kept.current;
+  if (!pointed) {
+    return { target: null, absent: 'noTarget' };
+  }
+  return NOT_OFFERED.includes(pointed.dialect)
+    ? { target: null, absent: 'notOffered' } : { target: pointed, absent: null };
 };
 
 /**

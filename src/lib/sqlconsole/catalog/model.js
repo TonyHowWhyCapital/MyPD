@@ -11,6 +11,13 @@
 
 /** @typedef {'mssql'|'mysql'|'postgresql'|'oracle'|'sqlite'|'generic'} Dialect */
 
+// The dialects the tree is held back on: the tab makes no target for them, so nothing is read,
+// and the sidebar says so (`sqlConsole.catalog.notOffered`, which names them). Oracle's queries
+// are in mypd.Catalog and passed their container tests, but the tree has had no real run on an
+// Oracle database. Offering it there is that run, then taking the entry out.
+/** @type {ReadonlyArray<Dialect>} */
+export const NOT_OFFERED = Object.freeze(['oracle']);
+
 /**
  * The kinds an outline lists. Columns, indexes and keys are not kinds: they are parts of a
  * table's Details and have no identity of their own outside it.

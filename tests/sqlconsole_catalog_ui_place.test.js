@@ -7,6 +7,7 @@ import { act, Simulate } from 'react-dom/test-utils';
 import SqlConsole from '../src/app/container/sqlconsole';
 import { getUiState, setUiState } from '../src/lib/middle';
 import { schemaKey } from '../src/lib/sqlconsole/catalog/model';
+import { view } from '../src/lib/sqlconsole/catalog/store';
 import { openDrafts } from '../src/lib/sqlconsole/drafts';
 import { dataSource, mount, runs, tab, unmount } from './sqlconsole_ui_fake';
 import { splitters } from './sqlconsole_components_fake';
@@ -240,6 +241,24 @@ describe('the editor works whatever the sidebar is doing', () => {
     expect(sidebar().textContent).toContain('選好資料庫連線後');
     act(() => ace.type('SELECT 1'));
     expect(ace.getValue()).toBe('SELECT 1');
+  });
+
+  test('on a database the tree is not offered on, the sidebar says so and reads nothing', async () => {
+    const usual = catalogTarget.getMockImplementation();
+    catalogTarget.mockImplementation((source, conn, database) => ({
+      ...usual(source, conn, database), key: 'cat:held-back', dialect: 'oracle',
+    }));
+    try {
+      const ace = mount();
+      await settle();
+      expect(sidebar().textContent).toContain('Oracle 連線目前不提供資料庫樹');
+      expect(fake.log.outline).toHaveLength(0);
+      expect(view('cat:held-back')).toBeNull();
+      act(() => ace.type('SELECT 1'));
+      expect(ace.getValue()).toBe('SELECT 1');
+    } finally {
+      catalogTarget.mockImplementation(usual);
+    }
   });
 
   test('a tree that cannot be drawn says so with Retry, and the editor keeps what was typed', async () => {

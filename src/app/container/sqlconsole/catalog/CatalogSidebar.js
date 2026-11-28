@@ -244,7 +244,9 @@ const CatalogPane = ({
 /**
  * @param {Object} props
  * @param {import('../../../../lib/sqlconsole/catalog/target').CatalogTarget|null} props.target
- *   the tab's target; null when it has no complete connection. Stable while its key is.
+ *   the tab's target; null when it has none. Stable while its key is.
+ * @param {'noTarget'|'notOffered'|null} props.absent   why there is no target: the text id of
+ *   what the sidebar says in its place
  * @param {string} props.draftId
  * @param {boolean} props.shown       the tab is the one in front: nothing is asked of a tab that
  *   is not
@@ -255,7 +257,7 @@ const CatalogPane = ({
  * @param {{current: {shell: Object}}} props.hostRef  stable; .current is new on each tab render
  */
 const CatalogSidebar = ({
-  target, draftId, shown, idle, width, folded, onFold, hostRef,
+  target, absent, draftId, shown, idle, width, folded, onFold, hostRef,
 }) => {
   const base = `${getPrefix()}-sqlconsole-catalog`;
   if (folded) {
@@ -284,7 +286,7 @@ const CatalogSidebar = ({
           <Icon type='fa-database'/>
           <Icon type='fa-angle-double-left' className={`${base}-action`} title={tr('fold')} onClick={() => onFold(true)}/>
         </div>
-        <div className={`${base}-empty`}>{tr('noTarget')}</div>
+        <div className={`${base}-empty`}>{tr(absent)}</div>
       </React.Fragment>}
   </div>;
 };

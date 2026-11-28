@@ -148,7 +148,7 @@ const SqlConsole = ({
   // What the editor's table names read, at the moment they read it: the latest model (a closure
   // from onLoad would keep the first one), the names of the database the tab points at, and the
   // dialect of the draft's connection, which changes when the user picks another connection.
-  const catalogTarget = useCatalogTarget(dataSource, draft, projectFile);
+  const { target: catalogTarget, absent } = useCatalogTarget(dataSource, draft, projectFile);
   useCatalogHold(catalogTarget, projectFile);
   useStaleAfterRun(run.state, getDataSource, projectFile);
   const dialectNow = () => {
@@ -251,6 +251,7 @@ const SqlConsole = ({
       <CatalogBoundary width={sidebar.width}>
         <CatalogSidebar
           target={catalogTarget}
+          absent={absent}
           draftId={draftId}
           shown={activeKey === tabKey}
           idle={run.state.phase === 'idle'}

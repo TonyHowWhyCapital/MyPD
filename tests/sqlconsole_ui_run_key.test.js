@@ -1,12 +1,9 @@
 /**
  * @jest-environment jsdom
  */
-import React from 'react';
-import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
-import SqlConsole from '../src/app/container/sqlconsole';
 import {
-  harness, key, mount, outcomeOf, rowsItem, runs, tab,
+  harness, key, mount, outcomeOf, rowsItem, runs, tab, unmount,
 } from './sqlconsole_ui_fake';
 
 /* eslint-disable global-require */
@@ -81,12 +78,6 @@ describe('the run key in the whole tab', () => {
     expect(plain.defaultPrevented).toBe(false);
     expect(shifted.defaultPrevented).toBe(false);
   });
-
-  test('a key pressed outside the tab, as in a dialog, runs nothing', () => {
-    typed();
-    key(CTRL_ENTER, document.body);
-    expect(runs).toHaveLength(0);
-  });
 });
 
 describe('the toolbar above the editor', () => {
@@ -101,25 +92,67 @@ describe('the toolbar above the editor', () => {
   });
 });
 
-describe('the tab that comes to the front', () => {
-  const toFront = () => act(() => {
-    ReactDOM.render(<SqlConsole {...tab.props} activeKey='tab'/>, tab.container);
+describe('the run key when nothing holds the focus', () => {
+  // jsdom lays nothing out: the tab is given a size here, and `over` says what stands at its middle
+  const shown = (over) => {
+    const root = tab.container.firstChild;
+    root.getBoundingClientRect = () => ({
+      left: 0, top: 0, width: 800, height: 600,
+    });
+    document.elementFromPoint = () => over(root);
+    return root;
+  };
+  const outside = (tag) => {
+    const element = document.createElement(tag);
+    document.body.appendChild(element);
+    return element;
+  };
+  afterEach(() => {
+    delete document.elementFromPoint;
   });
 
-  test('gives the cursor to its editor when nothing holds the focus, so its keys reach it', () => {
-    const ace = mount({ activeKey: 'other' });
-    expect(ace.focus).not.toHaveBeenCalled();
-    toFront();
-    expect(ace.focus).toHaveBeenCalledTimes(1);
+  test('runs the tab that is in front', () => {
+    typed();
+    shown(root => root.querySelector('.chiner-sqlconsole-panel'));
+    const event = key(CTRL_ENTER, document.body);
+    expect(runs).toHaveLength(1);
+    expect(event.defaultPrevented).toBe(true);
   });
 
-  test('leaves the focus with a field or a dialog that holds it', () => {
-    const ace = mount({ activeKey: 'other' });
-    const field = document.createElement('input');
-    document.body.appendChild(field);
-    field.focus();
-    toFront();
+  test('runs nothing while a dialog lies over the tab', () => {
+    typed();
+    const dialog = outside('div');
+    shown(() => dialog);
+    const event = key(CTRL_ENTER, document.body);
+    dialog.remove();
+    expect(runs).toHaveLength(0);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  test('runs nothing for a tab that is not in front, which has no size', () => {
+    typed();
+    document.elementFromPoint = () => tab.container.firstChild;
+    const event = key(CTRL_ENTER, document.body);
+    expect(runs).toHaveLength(0);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  test('runs nothing when the key is pressed in a field outside the tab', () => {
+    typed();
+    shown(root => root);
+    const field = outside('input');
+    const event = key(CTRL_ENTER, field);
     field.remove();
-    expect(ace.focus).not.toHaveBeenCalled();
+    expect(runs).toHaveLength(0);
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  test('a tab that was closed takes no key any more', () => {
+    typed();
+    const root = shown(element => element);
+    unmount();
+    const event = key(CTRL_ENTER, document.body);
+    expect(event.defaultPrevented).toBe(false);
+    expect(root.isConnected).toBe(false);
   });
 });

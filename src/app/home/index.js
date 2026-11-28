@@ -8,6 +8,7 @@ import Home from './Home';
 import {getPrefix} from '../../lib/prefixUtil';
 import { closeGateIpc } from '../../lib/electron-window-opt';
 import { connectCloseGate } from '../../lib/close_guard';
+import { useUnsaved } from '../../lib/unsaved';
 
 export default React.memo(({prefix, open, create, rename, updateHistory, openTemplate,
                              ...restProps}) => {
@@ -47,6 +48,8 @@ export default React.memo(({prefix, open, create, rename, updateHistory, openTem
       connectCloseGate(closeGateIpc());
     }
   }, [lang]);
+  // a save or a DDL apply behind the mask is a write that a second save must not race
+  useUnsaved(() => (restProps?.common?.loading ? { kind: 'running', blocksSave: true } : null));
   return <Loading visible={restProps?.common.loading} title={restProps?.common.title}>
     <ToolBar
       mode={restProps?.mode}

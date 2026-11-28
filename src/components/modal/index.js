@@ -7,6 +7,7 @@ import { ConfigContent } from '../../lib/context';
 import Icon from '../icon';
 import DragCom from '../dragcom';
 import {getMemoryCache} from '../../lib/cache';
+import { DialogScope, openDialogSource, titleText } from '../../lib/unsaved';
 import './style/index.less';
 import {getPrefix} from '../../lib/prefixUtil';
 
@@ -102,12 +103,17 @@ export const Modal = DragCom(React.memo(React.forwardRef(({prefix, title, onClos
 })));
 
 const modalInstance = {};
+// `plain: true` in the parameters says nothing can be typed here that is not applied (message
+// boxes and questions). Every other dialog counts as something the close guard asks about
+// while it is open, so a dialog nobody thought about is never closed over silently.
 export const openModal = (com, params) => {
   const dom = document.createElement('div');
   document.body.appendChild(dom);
+  const counted = params.plain ? null : openDialogSource(() => titleText(params.title));
   const close = () => {
     const result = ReactDom.unmountComponentAtNode(dom);
     if (result) {
+      counted && counted.end();
       if (params.id) {
         delete modalInstance[params.id];
       }
@@ -133,24 +139,26 @@ export const openModal = (com, params) => {
     };
     return (
       <ConfigContent.Provider value={getMemoryCache(CONFIG)}>
-        <Modal
-          onEnter={onEnter}
-          closeable={closeable}
-          modalStyle={modalStyle}
-          bodyStyle={bodyStyle}
-          contentStyle={contentStyle}
-          fullScreen={fullScreen}
-          status={status}
-          small={small}
-          title={title}
-          onClose={_iconClose}
-          buttons={buttons}
-          focusFirst={focusFirst}
-          header={header}
-          footerStyle={footerStyle}
-          >
-          {com}
-        </Modal>
+        <DialogScope.Provider value={counted && counted.scope}>
+          <Modal
+            onEnter={onEnter}
+            closeable={closeable}
+            modalStyle={modalStyle}
+            bodyStyle={bodyStyle}
+            contentStyle={contentStyle}
+            fullScreen={fullScreen}
+            status={status}
+            small={small}
+            title={title}
+            onClose={_iconClose}
+            buttons={buttons}
+            focusFirst={focusFirst}
+            header={header}
+            footerStyle={footerStyle}
+            >
+            {com}
+          </Modal>
+        </DialogScope.Provider>
       </ConfigContent.Provider>
     );
   };
@@ -168,6 +176,7 @@ Modal.error = ({title, message, bodyStyle = {}, contentStyle = {}, id}) => {
     contentStyle,
     title: <span><Icon type='fa-times'/>{title}</span>,
     small: true,
+    plain: true,
     status: 'error',
     id,
   });
@@ -179,6 +188,7 @@ Modal.success = ({title, message, bodyStyle, contentStyle}) => {
   </React.Fragment>, {
     title: <span><Icon type='fa-check'/>{title}</span>,
     small: true,
+    plain: true,
     status: 'success',
     bodyStyle,
     contentStyle,
@@ -186,7 +196,7 @@ Modal.success = ({title, message, bodyStyle, contentStyle}) => {
 };
 
 Modal.warring = ({title}) => {
-  return openModal(title, {small: true, status: 'error'});
+  return openModal(title, {small: true, plain: true, status: 'error'});
 };
 
 Modal.info = ({title, message, bodyStyle, contentStyle, closeable, buttons}) => {
@@ -195,6 +205,7 @@ Modal.info = ({title, message, bodyStyle, contentStyle, closeable, buttons}) => 
   </React.Fragment>, {
     title: <span><Icon type='fa-info'/>{title}</span>,
     small: true,
+    plain: true,
     status: 'info',
     bodyStyle,
     contentStyle,
@@ -217,6 +228,7 @@ Modal.confirm = ({title, message, onOk, onCancel: cancelCallback}) => {
     <span style={{overflow: 'auto', padding: '5px 0px 15px 0px'}}>{message}</span>
   </React.Fragment>, {
     small: true,
+    plain: true,
     title: <span><Icon type='fa-question'/>{title}</span>,
     status: 'warring',
     // Esc and the x are a cancel too; without this the caller of onCancel waits for ever.

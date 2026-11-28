@@ -16,6 +16,7 @@ import {
 import Splitter from '../../../components/splitter';
 import { getUiState, setUiState } from '../../../lib/middle';
 import { getPrefix } from '../../../lib/prefixUtil';
+import { useUnsaved } from '../../../lib/unsaved';
 import { addDomResize, removeDomResize } from '../../../lib/listener';
 import { dialectOfConn } from '../../../lib/ddl_statements';
 import { toUnits } from '../../../lib/sqlconsole/units';
@@ -102,6 +103,12 @@ const SqlConsole = ({
   const runRef = useRef(requestRun);
   runRef.current = requestRun;
 
+  // Closing stops a query that is running. The text of a project without a file lives in memory
+  // only; with a file it is written when the window closes, and it outlives the project closing.
+  useUnsaved(leaving => [
+    ...(run.busy ? [{ kind: 'running', label: tr('toolbar') }] : []),
+    ...(leaving === 'window' && !projectFile && draft.text.trim() ? [{ kind: 'draft', label: tr('toolbar') }] : []),
+  ]);
   const busyRef = useRef(false);
   busyRef.current = run.busy;
   useEffect(() => {

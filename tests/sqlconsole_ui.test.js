@@ -12,6 +12,7 @@ import SqlConsole from '../src/app/container/sqlconsole';
 import { startRun } from '../src/lib/sqlconsole/run';
 import { parseUnitFile } from '../src/lib/sqlconsole/model';
 import { SAVE_AFTER } from '../src/app/container/sqlconsole/useDraft';
+import { collectUnsaved, resetUnsavedForTest } from '../src/lib/unsaved';
 
 jest.mock('components', () => {
   /* eslint-disable global-require */
@@ -198,6 +199,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  resetUnsavedForTest();
   container && container.parentNode && ReactDOM.unmountComponentAtNode(container);
   container && container.remove();
   container = null;
@@ -553,5 +555,45 @@ describe('the draft', () => {
     act(() => ace.type('SELECT 1'));
     unmount();
     expect(fs.readFileSync(file(), 'utf8')).not.toContain(PASSWORD);
+  });
+});
+
+describe('what closing the window would lose', () => {
+  const lost = leaving => collectUnsaved(leaving);
+
+  test('a query that runs is reported as running, until it ends, for the window and for the project', () => {
+    const ace = mount({ projectFile: path.join(userDataDir(), 'p.pdma.json') });
+    expect(lost('window')).toMatchObject({ running: [], drafts: [] });
+    act(() => ace.type('SELECT 1'));
+    press(ace);
+    expect(lost('window').running).toEqual(['SQL 查詢']);
+    expect(lost('project').running).toEqual(['SQL 查詢']);
+    act(() => runs[0].finish(outcomeOf(runs[0].plan, [[rowsItem]])));
+    expect(lost('window').running).toEqual([]);
+  });
+
+  test('text in a project that has no file yet is a draft when the window goes, not when the project closes', () => {
+    // the drafts of a project without a file are kept in memory by number, across tabs
+    const ace = mount({ projectFile: '', draftId: '41' });
+    expect(lost('window').drafts).toEqual([]);
+    act(() => ace.type('SELECT 1'));
+    expect(lost('window').drafts).toEqual(['SQL 查詢']);
+    expect(lost('project').drafts).toEqual([]);
+    act(() => ace.type('   '));
+    expect(lost('window').drafts).toEqual([]);
+  });
+
+  test('text in a project that has a file is safe: nothing is reported', () => {
+    const ace = mount({ projectFile: path.join(userDataDir(), 'p.pdma.json') });
+    act(() => ace.type('SELECT 1'));
+    expect(lost('window')).toMatchObject({ running: [], drafts: [] });
+  });
+
+  test('a tab that is gone reports nothing', () => {
+    const ace = mount({ projectFile: '', draftId: '42' });
+    act(() => ace.type('SELECT 1'));
+    press(ace);
+    unmount();
+    expect(lost('window')).toMatchObject({ running: [], drafts: [] });
   });
 });

@@ -2247,6 +2247,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       <div>{t('diffApplyNote')}</div>
     </div>, {
       small: true,
+      plain: true,
       title: t('diffTitle'),
       buttons: [
         <Button type='primary' key='apply' onClick={done(apply)}>{t('apply')}</Button>,

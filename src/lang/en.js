@@ -328,8 +328,6 @@ export default {
     pasteWarring: 'Paste fail : invalid data',
     pasteSuccess: 'Paste success',
     deleteSuccess: 'Delete success',
-    closeConfirmTitle: 'Exit project confirmation',
-    closeConfirm: 'Quitting the current project will lose all unsaved data, please make sure that the save operation has been executed!',
     saveConfirmTitle: 'Closing confirmation',
     saveConfirm: 'The current content has not been saved. Do you want to close it?',
     refreshConfirmTitle: 'Refresh project',

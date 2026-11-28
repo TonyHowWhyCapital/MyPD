@@ -328,8 +328,6 @@ export default {
     pasteWarring: '无效的粘贴板数据',
     pasteSuccess: '粘贴成功',
     deleteSuccess: '删除成功',
-    closeConfirmTitle: '退出项目确认',
-    closeConfirm: '退出当前项目将会丢失所有未保存的数据，请确定已经执行保存操作！',
     saveConfirmTitle: '关闭确认',
     saveConfirm: '当前内容尚未保存，是否关闭？',
     refreshConfirmTitle: '刷新项目',

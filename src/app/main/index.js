@@ -98,6 +98,7 @@ import {notify} from '../../lib/subscribe';
 import {READING} from '../../lib/variable';
 import { useUnsaved } from '../../lib/unsaved';
 import { projectUnsaved } from '../../lib/project_unsaved';
+import { isLeaving } from '../../lib/close_guard';
 import {
   isPdmFile, createPdm, remarksAsComments, pdmToDataSource, mergePdm, rememberSource, projectToPdm,
 } from '../../lib/pdm';
@@ -2266,7 +2267,8 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     if (config.autoSave && projectInfoRef.current) {
       // 开始执行自动保存任务
       autoSaveRef.current = setInterval(() => {
-        if(validateNeedSave(dataSourceRef.current)) {
+        // a question about leaving is open, and its own save is about to write
+        if(!isLeaving() && validateNeedSave(dataSourceRef.current)) {
           console.log('autoSave');
           const newData = updateAllData(dataSourceRef.current);
           if (newData.result.status) {

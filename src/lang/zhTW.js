@@ -333,8 +333,6 @@ export default {
   "pasteWarring": "無效的貼上板資料",
   "pasteSuccess": "貼上成功",
   "deleteSuccess": "刪除成功",
-  "closeConfirmTitle": "關閉專案確認",
-  "closeConfirm": "關閉目前專案將會遺失所有未儲存的資料，請確定已經執行儲存操作！",
   "saveConfirmTitle": "關閉確認",
   "saveConfirm": "目前內容尚未儲存，是否關閉？",
   "refreshConfirmTitle": "重新整理專案",

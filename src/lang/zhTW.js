@@ -2365,6 +2365,10 @@ export default {
       "cutRows": "已達最大列數，只顯示前 {count} 列",
       "cutBudget": "結果太大，僅讀取了前 {count} 列",
       "empty": "沒有資料列"
+    },
+    "names": {
+      "table": "資料表",
+      "view": "檢視表"
     }
   },
   "testData": {

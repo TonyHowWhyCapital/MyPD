@@ -16,6 +16,7 @@ import {firstUp} from '../../lib/string';
 import {tree2array} from '../../lib/tree';
 import {READING} from '../../lib/variable';
 import {NAV_LISTS, NAV_LIST_OF} from '../../lib/nav_sort';
+import {tableDragNames, writeTableDrag} from '../../lib/table_drag';
 
 // as stored, by code, by name
 const SORT_ICONS = { '': 'fa-sort', key: 'fa-sort-alpha-asc', name: 'fa-sort-amount-asc' };
@@ -24,7 +25,7 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
                            contextMenuClick, prefix, menus = [], doubleMenuClick, getName,
                            emptyData, defaultExpands, dragTable, groupType, header, mode,
                            update, dataSource, sortEnable = true, draggable,
-                           listSorts = {}, onListSort}, ref) => {
+                           listSorts = {}, onListSort, tableNameDrag}, ref) => {
   const currentPrefix = getPrefix(prefix);
   const menuRef = useRef(null);
   // the rows are drawn by a function made once, so what changes is read through a ref
@@ -129,6 +130,21 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
     }
     return tempClass;
   };
+  // A table or view row starts a native drag that carries its name (and those of the rows
+  // selected with it) while tableNameDrag says a query tab can take it; true when it did.
+  // tableNameDrag reads refs of the caller: the rows are drawn by a function made once.
+  const startNameDrag = (e, child) => {
+    const names = tableNameDrag && tableNameDrag()
+      ? tableDragNames(menusDataRef.current, selectedMenuRef.current, child) : [];
+    if (names.length === 0) {
+      return false;
+    }
+    // this drag can end on a row of the tree, where a grip drag that was abandoned would
+    // otherwise reorder the model
+    startRef.current = {index: -1};
+    writeTableDrag(e.dataTransfer, names);
+    return true;
+  };
   const tempDragTable = (e, child, key, i, parentKey) => {
     if (e.currentTarget.nodeName === 'SPAN') {
       startRef.current = {
@@ -137,6 +153,8 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
         parentKey,
       };
       e.stopPropagation();
+    } else if(startNameDrag(e, child)) {
+      // the browser's own drag goes on, with the names
     } else if(child.type === 'entity' || child.type === 'logicEntity'){
       e.preventDefault();
       dragTable && dragTable(e, key, child.type);

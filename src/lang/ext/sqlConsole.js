@@ -104,6 +104,10 @@ export default {
         cutBudget: '结果太大，仅读取了前 {count} 行',
         empty: '没有数据行',
       },
+      names: {
+        table: '表',
+        view: '视图',
+      },
     },
   },
   en: {
@@ -211,6 +215,10 @@ export default {
         cutBudget: 'The result is too large, only the first {count} rows were read',
         empty: 'No rows',
       },
+      names: {
+        table: 'table',
+        view: 'view',
+      },
     },
   },
   // the converter says 行 for a row and 資訊 for a message; Taiwan says 列 and 訊息
@@ -253,6 +261,10 @@ export default {
         cutRows: '已達最大列數，只顯示前 {count} 列',
         cutBudget: '結果太大，僅讀取了前 {count} 列',
         empty: '沒有資料列',
+      },
+      names: {
+        table: '資料表',
+        view: '檢視表',
       },
     },
   },

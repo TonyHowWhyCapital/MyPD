@@ -1271,6 +1271,10 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     cavRef?.startDrag(e, key, type);
     return cavRef;
   };
+  // Read at each drag: the model tree draws its rows with a function made once, so this reads
+  // refs and not state. A table row drags its name only while a SQL query tab is in front.
+  const tableNameDrag = () => tabsRef.current
+    .find(t => t.tabKey === activeKeyRef.current)?.type === 'sqlConsole';
   const createTopicNode = (e) => {
     // Message.warring({title: FormatMessage.string({id: 'wait'})});
     const cavRef = getCurrentCav();
@@ -2534,6 +2538,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
                   onListSort={changeNavSort}
                   getName={getName}
                   dragTable={createEmptyTable}
+                  tableNameDrag={tableNameDrag}
                   groupType={groupType}
                   header={<>
                     <div

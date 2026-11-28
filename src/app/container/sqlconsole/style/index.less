@@ -39,6 +39,15 @@
     position: absolute;
     background: fade(@danger-color, 20%);
   }
+  // where the names of a table dragged in from the model tree will land; the editor is dark in
+  // both themes, so the mark has the light colour of its own cursor
+  &-drop-caret {
+    position: absolute;
+    z-index: 10;
+    width: 2px;
+    background: #f8f8f0;
+    pointer-events: none;
+  }
   &-noconn {
     margin: auto;
     padding: 40px 20px;

@@ -5,6 +5,8 @@
 //   draft (text, connection, database, row limit)   useDraft, this tab; a file per draft
 //   the run, its plan and its outcome               useSqlRun (lifecycle.js), this tab
 //   editor height                                   this tab, ui_state `sqlConsole.layout`
+//   table names in the editor (popup rows)          tableNames.js, per editor; reads the model
+//                                                   and the dialect through namesRef
 //   the tab picked in the panel, the grid           ResultPanel, ResultGrid
 // The text lives in ace and is mirrored into the draft on every change.
 import React, {
@@ -21,6 +23,7 @@ import { addDomResize, removeDomResize } from '../../../lib/listener';
 import { dialectOfConn } from '../../../lib/ddl_statements';
 import { toUnits } from '../../../lib/sqlconsole/units';
 import { dangers } from '../../../lib/sqlconsole/danger';
+import { modelNames } from '../../../lib/sqlconsole/names';
 import { runButton, shownRun } from '../../../lib/sqlconsole/lifecycle';
 import { failureMarks } from '../../../lib/sqlconsole/marks';
 import { connections, connTarget, pickConn } from '../tools/testdata/generate/connInfo';
@@ -30,6 +33,7 @@ import useSqlRun from './useSqlRun';
 import useDraft from './useDraft';
 import { memoryDraftsHeld } from '../../../lib/sqlconsole/drafts';
 import { databaseOf } from './target';
+import { attachTableNames } from './tableNames';
 import {
   bindRunKey, readSource, resizeEditor, revealRow, selectSpan, showMarks,
 } from './editor';
@@ -112,6 +116,20 @@ const SqlConsole = ({
   const runRef = useRef(requestRun);
   runRef.current = requestRun;
 
+  // What the editor's table names read, at the moment they read it: the latest model (a closure
+  // from onLoad would keep the first one) and the dialect of the draft's connection, which
+  // changes when the user picks another connection. A second source joins here later:
+  // joinNames(modelNames(latest), namesOfDatabase), cached per connection and database.
+  const namesRef = useRef(null);
+  namesRef.current = () => {
+    const latest = getDataSource();
+    return {
+      names: modelNames(latest),
+      dialect: dialectOfConn(latest, pickConn(latest, draft.connKey)),
+      labels: { table: tr('names.table'), view: tr('names.view') },
+    };
+  };
+
   // Closing stops a query that is running. `flush` puts what was typed a moment ago where the
   // drafts are kept, before anybody asks what they hold.
   useUnsaved(() => (run.busy ? { kind: 'running', label: tr('toolbar') } : null), flush);
@@ -155,6 +173,7 @@ const SqlConsole = ({
   const onLoad = (ace) => {
     aceRef.current = ace;
     bindRunKey(ace, () => runRef.current());
+    attachTableNames(ace, () => namesRef.current());
   };
   const onSize = (px) => {
     const next = px === null ? {} : { ...layout, editor: px };

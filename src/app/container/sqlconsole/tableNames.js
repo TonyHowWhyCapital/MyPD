@@ -99,7 +99,7 @@ const typingOf = (editor, dialect) => {
   const pos = editor.getCursorPosition();
   const { session } = editor;
   const before = session.getTextRange({ start: { row: 0, column: 0 }, end: pos });
-  return { typing: typingAt(before, session.getLine(pos.row)[pos.column] || '', dialect), before };
+  return { typing: typingAt(before, session.getLine(pos.row).slice(pos.column), dialect), before };
 };
 
 // Replaces the span of an Edit and puts the caret where it says
@@ -186,7 +186,7 @@ const acceptDrops = (ace, read) => {
     const line = session.getLine(pos.row);
     const before = session.getTextRange({ start: { row: 0, column: 0 }, end: pos });
     const next = line[pos.column] || '';
-    const { where } = typingAt(before, next, dialect);
+    const { where } = typingAt(before, line.slice(pos.column), dialect);
     applyEdit(ace, dropEdit(names, before.length, line[pos.column - 1] || '', next, dialect, where));
     ace.focus();
   };
@@ -247,7 +247,7 @@ export const attachTableNames = (ace, read) => {
       return [];
     }
     return rankNames(names, typing.typed, {
-      qualifier: typing.qualifier, limit: table ? LIMIT_TABLE : LIMIT_OTHER,
+      qualifier: typing.qualifier, limit: table ? LIMIT_TABLE : LIMIT_OTHER, schemaless: table,
     }).map((match, i) => rowOf(match, i, table, labels));
   };
 

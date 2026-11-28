@@ -6,7 +6,7 @@ import {
 // `|` marks the cursor
 const at = (text, dialect = 'generic') => {
   const i = text.indexOf('|');
-  return typingAt(text.slice(0, i), text.slice(i + 1, i + 2), dialect);
+  return typingAt(text.slice(0, i), text.slice(i + 1).split('\n')[0], dialect);
 };
 const where = (text, dialect) => at(text, dialect).where;
 
@@ -69,7 +69,7 @@ describe('typingAt: comments, strings and names, by the dialect', () => {
 describe('typingAt: what is typed', () => {
   test('the word before the cursor, from where it starts', () => {
     expect(at('select * from ord|')).toMatchObject({
-      where: 'code', typed: 'ord', from: 14, qualifier: [], opener: '', closerNext: false,
+      where: 'code', typed: 'ord', from: 14, qualifier: [], opener: '', closeAhead: 0,
     });
   });
 
@@ -86,17 +86,35 @@ describe('typingAt: what is typed', () => {
 
   test('a quoted name holds everything after its opener', () => {
     expect(at('select * from [Order De|', 'mssql')).toMatchObject({
-      typed: 'Order De', opener: '[', from: 14, closerNext: false,
+      typed: 'Order De', opener: '[', from: 14, closeAhead: 0,
     });
     expect(at('select * from [Ord|]', 'mssql')).toMatchObject({
-      typed: 'Ord', opener: '[', closerNext: true,
+      typed: 'Ord', opener: '[', closeAhead: 1,
     });
     expect(at('select * from "Ord|"', 'postgresql')).toMatchObject({
-      typed: 'Ord', opener: '"', closerNext: true,
+      typed: 'Ord', opener: '"', closeAhead: 1,
     });
     expect(at('select * from `Ord|', 'mysql')).toMatchObject({
-      typed: 'Ord', opener: '`', closerNext: false,
+      typed: 'Ord', opener: '`', closeAhead: 0,
     });
+  });
+
+  test('inside a name that is closed already, the rest of it up to its closing quote is counted', () => {
+    expect(at('select * from [Ord|ers]', 'mssql').closeAhead).toBe(4);
+    expect(at('select * from [Ord|er Details] d', 'mssql').closeAhead).toBe(11);
+    // another bracket opens first: the name under the cursor is not closed
+    expect(at('select * from [Ord| join [x] on 1 = 1', 'mssql').closeAhead).toBe(0);
+    // three quotes ahead: the first closes this name. Two: they pair up, this one is open
+    expect(at('select * from "Ord|ers" join "x" on true', 'postgresql').closeAhead).toBe(4);
+    expect(at('select * from "Ord| join "x" on true', 'postgresql').closeAhead).toBe(0);
+    expect(at('select * from `Ord|ers`', 'mysql').closeAhead).toBe(4);
+  });
+
+  test('a comment between the keyword and the name does not hide the table position', () => {
+    expect(at('select * from /* the big one */ ord|', 'mssql')).toMatchObject({ position: 'table', typed: 'ord' });
+    expect(at('select * from -- the big one\n  ord|', 'mssql')).toMatchObject({ position: 'table', typed: 'ord' });
+    expect(at('select * from /* t */ |', 'mysql')).toMatchObject({ position: 'table', typed: '' });
+    expect(at('select a, /* c */ b|', 'mssql').position).toBe('other');
   });
 
   test('no names inside a comment or a string', () => {
@@ -215,7 +233,7 @@ describe('typingAt: cost', () => {
 describe('completionEdit: what choosing a name writes', () => {
   const edit = (text, name, dialect) => {
     const i = text.indexOf('|');
-    const typing = typingAt(text.slice(0, i), text.slice(i + 1, i + 2), dialect);
+    const typing = typingAt(text.slice(0, i), text.slice(i + 1).split('\n')[0], dialect);
     const e = completionEdit(typing, i, name, dialect);
     const result = text.replace('|', '');
     return {
@@ -238,6 +256,7 @@ describe('completionEdit: what choosing a name writes', () => {
       .toBe('select * from "Order Item"');
     expect(edit('select * from ord|', 'order', 'postgresql').applied).toBe('select * from "order"');
     expect(edit('select * from ord|', 'dbo.User', 'oracle').applied).toBe('select * from dbo."USER"');
+    expect(edit('select * from ord|', 'Plan', 'mssql').applied).toBe('select * from [Plan]');
   });
 
   test('a typed opener leaves one pair of quotes, also with a closer ace paired', () => {
@@ -261,6 +280,14 @@ describe('completionEdit: what choosing a name writes', () => {
   test('the caret goes after the name', () => {
     const e = edit('select * from ord| where x', 'orders', 'mssql');
     expect(e.applied.slice(0, e.caretAt)).toBe('select * from orders');
+  });
+  test('inside a name that is closed already, the whole name is replaced', () => {
+    expect(edit('select * from [Ord|ers] o', 'order_items', 'mssql').applied).toBe('select * from [order_items] o');
+    expect(edit('select * from "Ord|ers" o', 'Order Item', 'postgresql').applied)
+      .toBe('select * from "Order Item" o');
+    // the name under the cursor is not closed: what follows on the line is left alone
+    expect(edit('select * from [Ord| join [x] on 1 = 1', 'orders', 'mssql').applied)
+      .toBe('select * from [orders] join [x] on 1 = 1');
   });
 });
 

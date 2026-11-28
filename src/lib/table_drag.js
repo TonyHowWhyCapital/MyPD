@@ -62,13 +62,17 @@ export const tableDragNames = (tree, selected, row) => {
 };
 
 /**
+ * Only what readTableDrag takes is written, so a selection too large to carry arrives as its
+ * first MAX_NAMES names and not as nothing.
  * @param {DataTransfer} dataTransfer
  * @param {string[]} names   non-empty
  */
 export const writeTableDrag = (dataTransfer, names) => {
   // the tab copies the names in, so the drag shows a copy and not a move
   dataTransfer.effectAllowed = 'copy';
-  dataTransfer.setData(TABLE_DRAG_TYPE, JSON.stringify({ names }));
+  dataTransfer.setData(TABLE_DRAG_TYPE, JSON.stringify({
+    names: names.filter(name => name.length <= MAX_NAME_LENGTH).slice(0, MAX_NAMES),
+  }));
 };
 
 /**

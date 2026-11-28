@@ -144,16 +144,21 @@ const sameParts = (qualifier, parts) => qualifier.every((q, i) => parts[i].toLow
  * physical-name match: the scores are doubled, and a display match loses one. Ties are
  * alphabetical, by the rank the list gave each name.
  *
- * With a qualifier (`dbo.` typed before the query) only names whose leading parts equal it (any
- * case) take part, and only the parts after it are matched. An empty query is close to every
- * name, so it gives them in alphabetical order.
+ * With a qualifier (`dbo.` typed before the query) names whose leading parts equal it (any case)
+ * take part, and only the parts after it are matched. With `schemaless`, names that have no
+ * schema take part as well: where a table is expected the qualifier is a schema, and a model
+ * mostly holds its tables without one (`dbo.Ord` must find `Orders`). Elsewhere a qualifier is
+ * as likely an alias, and they stay out. An empty query is close to every name, so it gives
+ * them in alphabetical order.
  *
  * @param {NameList} list
  * @param {string} query            as typed; folded here
- * @param {{qualifier?: string[], limit?: number}} [options]
+ * @param {{qualifier?: string[], limit?: number, schemaless?: boolean}} [options]
  * @returns {Match[]}
  */
-export const rankNames = (list, query, { qualifier = [], limit = LIMIT_TABLE } = {}) => {
+export const rankNames = (list, query, {
+  qualifier = [], limit = LIMIT_TABLE, schemaless = false,
+} = {}) => {
   const typed = fold(query);
   const wanted = qualifier.map(q => q.toLowerCase());
   const hits = [];
@@ -162,6 +167,8 @@ export const rankNames = (list, query, { qualifier = [], limit = LIMIT_TABLE } =
     if (wanted.length) {
       if (entry.parts.length > wanted.length && sameParts(wanted, entry.parts)) {
         score = 2 * closeness(typed, fold(entry.parts.slice(wanted.length).join('.')));
+      } else if (schemaless && entry.parts.length === 1) {
+        score = 2 * closeness(typed, entry.lastKey);
       } else {
         return;
       }

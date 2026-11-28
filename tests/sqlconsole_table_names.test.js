@@ -120,15 +120,26 @@ describe('the rows of the popup', () => {
     expect(rows(attach('select |').editor)).toEqual([]);
   });
 
-  test('a typed qualifier keeps to its schema, and the row is the whole name', () => {
-    const { editor } = attach('select * from dbo.Or|');
+  test('after a schema, where a table is expected, its names and those without a schema are listed, whole', () => {
+    const listed = text => rows(attach(text).editor).map(row => row.caption);
+    const schemaOf = name => (name.includes('.') ? name.split('.')[0] : '');
+    const afterDbo = listed('select * from dbo.Or|');
+    // a model mostly holds its tables without a schema: `dbo.Or` must find `orders`
+    expect(afterDbo.slice(0, 2)).toEqual(['orders', 'dbo.OrderLog']);
     // `Or` is in `Customers` in this order, which is a match of the third kind
-    expect(rows(editor).map(row => row.caption)).toEqual(['dbo.OrderLog', 'dbo.Customers']);
-    expect(rows(attach('select * from dbo.Orde|').editor).map(row => row.caption))
-      .toEqual(['dbo.OrderLog']);
-    expect(rows(attach('select * from dbo.|').editor).map(row => row.caption))
-      .toEqual(['dbo.Customers', 'dbo.OrderLog']);
-    expect(rows(attach('select * from nope.Or|').editor)).toEqual([]);
+    expect(afterDbo).toContain('dbo.Customers');
+    expect(afterDbo.map(schemaOf).every(schema => schema === '' || schema === 'dbo')).toBe(true);
+    expect(listed('select * from dbo.Orde|')).not.toContain('dbo.Customers');
+    expect(listed('select * from dbo.|')).toEqual(expect.arrayContaining(['dbo.Customers', 'dbo.OrderLog', 'orders']));
+    // a schema the model does not know still leaves the names without one
+    expect(listed('select * from nope.Or|').map(schemaOf).every(schema => schema === '')).toBe(true);
+    expect(listed('select * from nope.Or|')).toContain('orders');
+  });
+
+  test('elsewhere a qualifier may be an alias: only the names of that schema are listed', () => {
+    const listed = text => rows(attach(text).editor).map(row => row.caption);
+    expect(listed('select dbo.Or|')).toEqual(['dbo.OrderLog', 'dbo.Customers']);
+    expect(listed('select o.Or|')).toEqual([]);
   });
 
   test.each([
@@ -207,7 +218,7 @@ describe('the order ace gives the rows, with a keyword among them', () => {
 
   test('the same list as ace would filter, by the word it filters by', () => {
     const { editor } = attach('select * from dbo.Or|');
-    expect(aceList(editor)[0]).toBe('dbo.OrderLog');
+    expect(aceList(editor).slice(0, 2)).toEqual(['orders', 'dbo.OrderLog']);
   });
 });
 
@@ -350,7 +361,7 @@ describe('the popup is asked again after every keystroke', () => {
     expect(editor.completer.showPopup).not.toHaveBeenCalled();
   });
 
-  test('text an input method writes is asked for at every step, and half a character is not', () => {
+  test('while an input method composes nothing is asked, and the text it commits is asked for once', () => {
     const { editor } = attach('select * from d|');
     editor.completer.activated = true;
     editor.textInput.inComposition = true;

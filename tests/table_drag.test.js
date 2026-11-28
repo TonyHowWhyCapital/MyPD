@@ -88,6 +88,13 @@ describe('writing and reading a drag', () => {
     expect(readTableDrag(dt)).toEqual(['Orders', 'dbo.Order Items', '訂單']);
   });
 
+  test('a selection too large to carry arrives as its first MAX_NAMES names, not as nothing', () => {
+    const dt = transfer();
+    const many = Array.from({ length: 5000 }, (v, i) => `a_table_with_a_rather_long_physical_name_${i}`);
+    writeTableDrag(dt, many);
+    expect(readTableDrag(dt)).toEqual(many.slice(0, MAX_NAMES));
+  });
+
   test('isTableDrag reads the types only, as dragover can', () => {
     const dt = transfer();
     expect(isTableDrag(dt)).toBe(false);

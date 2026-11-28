@@ -105,6 +105,17 @@ describe('rankNames: the closest names, best first', () => {
       expect(rank('訂單', { qualifier: ['dbo'] }, schemas)).toEqual(['dbo.OrderLog']);
     });
 
+    test('where a table is expected, names without a schema take part too', () => {
+      expect(rank('Ord', { qualifier: ['dbo'], schemaless: true }, schemas)).toEqual(['Orders',
+        'dbo.OrderLog', 'DBO.Order_Item']);
+      // a model that holds no schema at all: `dbo.Ord` still finds its tables
+      const bare = { entities: [{ id: '1', defKey: 'Orders' }, { id: '2', defKey: 'Customers' }] };
+      expect(rank('Ord', { qualifier: ['dbo'], schemaless: true }, bare)).toEqual(['Orders']);
+      expect(rank('Ord', { qualifier: ['dbo'] }, bare)).toEqual([]);
+      // a name of another schema stays out either way
+      expect(rank('Ord', { qualifier: ['dbo'], schemaless: true }, schemas)).not.toContain('sales.Orders');
+    });
+
     test('an unknown schema gives nothing', () => {
       expect(rank('Ord', { qualifier: ['nope'] }, schemas)).toEqual([]);
     });

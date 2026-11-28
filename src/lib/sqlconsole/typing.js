@@ -23,7 +23,9 @@ import { NAME_CLOSE, writtenName } from '../testdata/sql_dialects';
  * @property {Opener} opener
  * @property {number} from        offset where a completion starts replacing: the opener when
  *                                quoted, else the first letter of `typed`
- * @property {boolean} closerNext the next character closes the opener (ace paired it)
+ * @property {number} closeAhead  characters after the cursor up to and with the quote that closes
+ *                                this name: 1 when ace paired it, more inside a name that is
+ *                                closed already, 0 when nothing closes it
  */
 
 // Quotes that open a name, per dialect. Every other quote the lexer reports opens a string.
@@ -98,31 +100,52 @@ const partText = (before, token, dialect) => {
   return before.slice(token.start + 1, token.end - 1).split(close + close).join(close);
 };
 
+// How far the quote that closes the name under the cursor is, 0 when the name is not closed.
+// `[` closes at the next `]` unless another `[` comes first. A quote that opens and closes with
+// one character closes at the next one when an odd number of them is left on the line: an even
+// number pair up among themselves, and the name under the cursor is still open.
+const closeAheadOf = (after, opener) => {
+  const close = NAME_CLOSE[opener];
+  const at = after.indexOf(close);
+  if (at < 0) {
+    return 0;
+  }
+  if (opener === '[') {
+    return after.slice(0, at).includes('[') ? 0 : at + 1;
+  }
+  return after.split(close).length % 2 === 0 ? at + 1 : 0;
+};
+
 /**
  * @param {string} before      the editor text from its start to the cursor
- * @param {string} next        the character after the cursor ('' at the end of a line)
+ * @param {string} after       the rest of the cursor's line ('' at its end)
  * @param {Dialect} dialect
  * @returns {Typing}
  *
  * Cost: one lexer pass over `before` and a walk back over the tokens of the current statement.
  */
-export const typingAt = (before, next, dialect) => {
-  const tokens = tokensOf(before, dialect, { comments: true });
+export const typingAt = (before, after, dialect) => {
+  const all = tokensOf(before, dialect, { comments: true });
   const n = before.length;
-  const last = tokens[tokens.length - 1];
+  const last = all[all.length - 1];
   const result = {
-    where: 'code', position: 'other', typed: '', qualifier: [], opener: '', from: n, closerNext: false,
+    where: 'code', position: 'other', typed: '', qualifier: [], opener: '', from: n, closeAhead: 0,
   };
+  if (last && last.open && last.type === 'comment') {
+    return { ...result, where: 'comment' };
+  }
+  // a comment between FROM and the name does not change where the name stands
+  const tokens = all.filter(token => token.type !== 'comment');
   let at = tokens.length;
   if (last && last.open) {
     const quote = before[last.start];
     const text = before.slice(last.start + 1);
     // a quoted name never holds a line break: an open quote of an earlier line is a string
     if (last.type !== 'quoted' || !quotesOf(dialect).includes(quote) || text.includes('\n')) {
-      return { ...result, where: last.type === 'comment' ? 'comment' : 'string' };
+      return { ...result, where: 'string' };
     }
     Object.assign(result, {
-      where: 'quoted', typed: text, opener: quote, from: last.start, closerNext: next === NAME_CLOSE[quote],
+      where: 'quoted', typed: text, opener: quote, from: last.start, closeAhead: closeAheadOf(after, quote),
     });
     at -= 1;
   } else if (last && last.type === 'word' && last.end === n) {
@@ -156,7 +179,8 @@ export const typingAt = (before, next, dialect) => {
 
 /**
  * What choosing `name` in the popup does. Replaces what was typed of the name (and the opener,
- * and a paired closer right after the cursor) with the name as a person writes it:
+ * and the rest of a quoted name up to the quote that closes it) with the name as a person
+ * writes it:
  *   - no opener: writtenName(name, dialect), bare when legal, else quoted
  *   - opener typed: every part quoted in the opener's style, folded as the dialect folds, so
  *     `"Ord` gives one pair of quotes (`"orders"` on PostgreSQL), never two
@@ -171,7 +195,7 @@ export const completionEdit = (typing, cursor, name, dialect) => {
   const text = writtenName(name, dialect, { opener: typing.opener, skip: typing.qualifier.length });
   return {
     from: typing.from,
-    to: cursor + (typing.opener && typing.closerNext ? 1 : 0),
+    to: cursor + typing.closeAhead,
     text,
     caret: typing.from + text.length,
   };

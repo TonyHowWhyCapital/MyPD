@@ -32,6 +32,7 @@ const showFailure = (cls, error, statements, onClose) => {
     <div className={`${cls}-apply-outcome`}>{outcome(error)}</div>
   </div>, {
     small: true,
+    plain: true,
     status: 'error',
     title: t('applyFailTitle'),
     onClose,

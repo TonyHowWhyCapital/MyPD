@@ -22,6 +22,11 @@ if (platform === 'json') {
     from: path.resolve(__dirname, '../src/main.js'),
     to: path.resolve(__dirname, '../app/build')
   });
+  // main.js requires './close_gate'; build.files in package.json packs it from here
+  cpDir.push({
+    from: path.resolve(__dirname, '../src/close_gate.js'),
+    to: path.resolve(__dirname, '../app/build')
+  });
 }
 
 module.exports = {

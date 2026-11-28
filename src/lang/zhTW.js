@@ -333,10 +333,6 @@ export default {
   "pasteWarring": "無效的貼上板資料",
   "pasteSuccess": "貼上成功",
   "deleteSuccess": "刪除成功",
-  "closeConfirmTitle": "關閉專案確認",
-  "closeConfirm": "關閉目前專案將會遺失所有未儲存的資料，請確定已經執行儲存操作！",
-  "exitConfirmTitle": "關閉確認",
-  "exitConfirm": "是否關閉軟體？",
   "saveConfirmTitle": "關閉確認",
   "saveConfirm": "目前內容尚未儲存，是否關閉？",
   "refreshConfirmTitle": "重新整理專案",
@@ -1423,6 +1419,59 @@ export default {
     "backConfirm": "規範檢查遺失提醒",
     "backConfirmTitle": "離開目前介面，將會遺失目前尚未確認的規範檢查，是否繼續？",
     "checkObjectEmpty": "尚無可檢查物件"
+  },
+  "closeGuard": {
+    "title": {
+      "quit": {
+        "save": "結束前要儲存嗎？",
+        "loss": "確定要結束嗎？"
+      },
+      "closeWindow": {
+        "save": "關閉視窗前要儲存嗎？",
+        "loss": "確定要關閉視窗嗎？"
+      },
+      "closeProject": {
+        "save": "離開專案前要儲存嗎？",
+        "loss": "確定要離開專案嗎？"
+      }
+    },
+    "window": {
+      "introSave": "專案有尚未儲存的修改。",
+      "introSaveWithLoss": "專案有尚未儲存的修改。另外，下列內容不會隨專案儲存，關閉後將遺失或中止：",
+      "introLoss": "下列內容在關閉後將遺失或中止：",
+      "save": "儲存",
+      "discard": "不儲存",
+      "saveAndGo": "儲存並關閉",
+      "discardAndGo": "不儲存並關閉",
+      "goAnyway": "仍要關閉"
+    },
+    "project": {
+      "introSave": "專案有尚未儲存的修改。",
+      "introSaveWithLoss": "專案有尚未儲存的修改。另外，下列內容不會隨專案儲存，離開專案後將遺失或中止：",
+      "introLoss": "下列內容在離開專案後將遺失或中止：",
+      "save": "儲存",
+      "discard": "不儲存",
+      "saveAndGo": "儲存並離開",
+      "discardAndGo": "不儲存並離開",
+      "goAnyway": "仍要離開"
+    },
+    "lineProject": "專案的修改（正在寫入，現在無法儲存）",
+    "lineDraft": "「{name}」有尚未儲存的內容",
+    "lineDraftUnnamed": "{count} 處尚未儲存的內容",
+    "lineRunning": "「{name}」正在執行，會被中斷",
+    "lineRunningUnnamed": "{count} 項工作正在執行，會被中斷",
+    "lineDialog": "「{name}」視窗裡可能有尚未確定的輸入",
+    "lineDialogUnnamed": "{count} 個視窗裡可能有尚未確定的輸入",
+    "item": {
+      "checkRule": "檢查規則",
+      "testData": "測試資料產生"
+    },
+    "hung": {
+      "title": "MyPD",
+      "message": "MyPD 沒有回應，無法詢問是否儲存。現在關閉會遺失尚未儲存的內容。",
+      "wait": "等待",
+      "force": "強制關閉"
+    }
   },
   "dbConnImport": {
     "title": "匯入資料庫連線",

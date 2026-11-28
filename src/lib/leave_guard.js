@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Modal, FormatMessage } from 'components';
+import { useUnsaved } from './unsaved';
 
 const text = (id, data) => FormatMessage.string({ id: `guard.${id}`, data });
 
@@ -25,5 +26,8 @@ export const useLeaveGuard = (dirty, name, onCloseGuard) => {
   useEffect(() => {
     onCloseGuard && onCloseGuard(proceed => ref.current(proceed));
   }, []);
+  // `dirty` is the tool's whole draft state, so this stands for the window the tool is shown in:
+  // a clean tool window is not asked about, and a dirty one gets one line with its name.
+  useUnsaved(() => (dirty ? { kind: 'draft', label: name || '' } : null), undefined, { wholeDialog: true });
   return leave;
 };

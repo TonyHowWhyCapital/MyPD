@@ -1,6 +1,6 @@
 import React, { useState, forwardRef, useImperativeHandle } from 'react';
-import {FormatMessage, GroupIcon, Icon, SearchSuggest, Modal} from 'components';
-import {validateNeedSave} from '../../lib/datasource_util';
+import {FormatMessage, GroupIcon, Icon, SearchSuggest} from 'components';
+import {askToLeave} from '../../lib/close_guard';
 import { checkAlignEnable} from '../../lib/position';
 import {READING} from '../../lib/variable';
 
@@ -23,17 +23,9 @@ export default React.memo(forwardRef(({currentPrefix, close, iconClick, openModa
     };
   }, []);
   const _close = () => {
-    if (validateNeedSave(dataSource)) {
-      Modal.confirm({
-        title: FormatMessage.string({id: 'closeConfirmTitle'}),
-        message: FormatMessage.string({id: 'closeConfirm'}),
-        onOk:() => {
-          close();
-        },
-      });
-    } else {
-      close();
-    }
+    askToLeave('closeProject').then((go) => {
+      go && close();
+    });
   };
   const checkDisable = () => {
     return activeTab?.type !== 'diagram' || (menuType !== '1' &&  menuType !== '2' && menuType !== '6');

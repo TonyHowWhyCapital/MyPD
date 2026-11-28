@@ -8,6 +8,7 @@ import {ConfigContent} from '../../lib/context';
 import {getMemoryCache} from '../../lib/cache';
 import {CONFIG} from '../../lib/variable';
 import {getUiState, setUiState} from '../../lib/middle';
+import { DialogScope, openDialogSource, titleText } from '../../lib/unsaved';
 
 const MIN_WIDTH = 480;
 
@@ -111,14 +112,17 @@ export const Drawer = React.memo(({prefix, title, onClose, children, width,
   );
 });
 
+// An open drawer counts for the close guard the way an open dialog does (see openModal).
 export const openDrawer = (com, params) => {
   const dom = document.createElement('div');
   document.body.appendChild(dom);
+  const counted = openDialogSource(() => titleText(params.title));
   const close = () => {
     const { beforeClose } = params;
     const remove = () => {
       const result = ReactDom.unmountComponentAtNode(dom);
       if (result) {
+        counted.end();
         dom.parentElement.removeChild(dom);
       }
     };
@@ -144,18 +148,20 @@ export const openDrawer = (com, params) => {
     };
     return (
       <ConfigContent.Provider value={getMemoryCache(CONFIG)}>
-        <Drawer
-          placement={placement}
-          buttons={buttons}
-          title={title}
-          width={width}
-          sizeKey={sizeKey}
-          maskClosable={maskClosable}
-          bodyStyle={bodyStyle}
-          onClose={_iconClose}
-          >
-          {com}
-        </Drawer>
+        <DialogScope.Provider value={counted.scope}>
+          <Drawer
+            placement={placement}
+            buttons={buttons}
+            title={title}
+            width={width}
+            sizeKey={sizeKey}
+            maskClosable={maskClosable}
+            bodyStyle={bodyStyle}
+            onClose={_iconClose}
+            >
+            {com}
+          </Drawer>
+        </DialogScope.Provider>
       </ConfigContent.Provider>
     );
   };

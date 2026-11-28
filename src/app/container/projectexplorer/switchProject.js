@@ -35,6 +35,7 @@ export const afterUnsavedChoice = ({ dataSource, saveProject, titleId, textId, s
   };
   modal = openModal(<span>{t(textId)}</span>, {
     small: true,
+    plain: true,
     status: 'warring',
     title: t(titleId),
     buttons: [

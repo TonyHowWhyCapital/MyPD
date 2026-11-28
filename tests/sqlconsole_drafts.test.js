@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import {
-  draftDir, draftToOpen, emptyDraft, openDrafts,
+  draftDir, draftToOpen, emptyDraft, openDrafts, memoryDraftsHeld,
 } from '../src/lib/sqlconsole/drafts';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'mypd-sql-drafts-'));
@@ -131,6 +131,15 @@ describe('drafts of a project without a file', () => {
     expect(openDrafts('').ids()).toEqual(['2']);
     expect(openDrafts('').read('1')).toEqual(emptyDraft('1'));
     expect(fs.existsSync(userData) ? fs.readdirSync(userData) : []).toEqual(before);
+  });
+
+  test('say whether they hold text that exists nowhere else', () => {
+    openDrafts('').ids().forEach(id => openDrafts('').write(draft(id, '')));
+    expect(memoryDraftsHeld()).toBe(false);
+    openDrafts('').write(draft('7', 'SELECT 7'));
+    expect(memoryDraftsHeld()).toBe(true);
+    openDrafts('').write(draft('7', '   '));
+    expect(memoryDraftsHeld()).toBe(false);
   });
 });
 

@@ -6,6 +6,7 @@ import CheckEdit from './CheckEdit';
 import './style/index.less';
 import { getPrefix } from '../../../lib/prefixUtil';
 import {postWorkerFuc} from '../../../lib/event_tool';
+import { useUnsaved } from '../../../lib/unsaved';
 
 export default React.memo(forwardRef(({prefix, dataSource, updateDataSource,
                                jumpEntity, validateTableStatus, tabDataChange, setMenuType,
@@ -21,6 +22,9 @@ export default React.memo(forwardRef(({prefix, dataSource, updateDataSource,
     const [type, setType] = useState(configOpen ? 'config' : 'result');
     const typeRef = useRef('');
     typeRef.current = type;
+    // the condition checkLeave asks about: a rule being edited that was not applied
+    useUnsaved(() => (typeRef.current === 'config' && !statusRef.current
+        ? { kind: 'draft', label: FormatMessage.string({id: 'closeGuard.item.checkRule'}) } : null));
     useImperativeHandle(ref, () => {
         return {
             checkLeave: (cb) => {

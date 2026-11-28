@@ -18,6 +18,7 @@ import {
 import Splitter from '../../../components/splitter';
 import { getUiState, setUiState } from '../../../lib/middle';
 import { getPrefix } from '../../../lib/prefixUtil';
+import { registerUnsaved, useUnsaved } from '../../../lib/unsaved';
 import { addDomResize, removeDomResize } from '../../../lib/listener';
 import { dialectOfConn } from '../../../lib/ddl_statements';
 import { toUnits } from '../../../lib/sqlconsole/units';
@@ -30,6 +31,7 @@ import Toolbar from './Toolbar';
 import ResultPanel from './ResultPanel';
 import useSqlRun from './useSqlRun';
 import useDraft from './useDraft';
+import { memoryDraftsHeld } from '../../../lib/sqlconsole/drafts';
 import { databaseOf } from './target';
 import { attachTableNames } from './tableNames';
 import {
@@ -41,6 +43,14 @@ const LAYOUT_KEY = 'sqlConsole.layout';
 const NO_MARKS = failureMarks(null, [], '');
 
 const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.${id}`, data });
+
+// Query text of a project without a file lives in memory only, and outlives its tab and its
+// project. So no tab can be the one to report it: when the window closes the tab may be gone.
+// Leaving the project loses none of it.
+registerUnsaved({
+  probe: leaving => (leaving === 'window' && memoryDraftsHeld()
+    ? { kind: 'draft', label: tr('toolbar') } : null),
+});
 
 // the plan of a run: what is to be run and where, with no user name and no password
 const planOf = (source, conn, target, dialect, draft) => ({
@@ -120,6 +130,9 @@ const SqlConsole = ({
     };
   };
 
+  // Closing stops a query that is running. `flush` puts what was typed a moment ago where the
+  // drafts are kept, before anybody asks what they hold.
+  useUnsaved(() => (run.busy ? { kind: 'running', label: tr('toolbar') } : null), flush);
   const busyRef = useRef(false);
   busyRef.current = run.busy;
   useEffect(() => {

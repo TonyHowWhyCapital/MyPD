@@ -3,11 +3,15 @@ const {app, BrowserWindow, Menu, nativeImage, ipcMain, dialog} = require('electr
 const fs = require('fs');
 const path = require('path');
 const url = require('url');
+// resolves from src/ (npm start, npm run electron) and from app/build/ (the build copies it)
+const { createCloseGate, CHANNELS } = require('./close_gate');
 require('@electron/remote/main').initialize();
 
 // 保持一个对于 window 对象的全局引用，如果你不这样做，
 // 当 JavaScript 对象被垃圾回收， window 会被自动地关闭
 let win;
+// The gate of `win`; null whenever `win` is.
+let gate = null;
 
 function createWindow() {
   // 创建浏览器窗口。
@@ -27,6 +31,32 @@ function createWindow() {
       enableRemoteModule: true,
     }
   });
+
+  const ownWin = win;
+  const ownGate = createCloseGate({
+    send: (channel, payload) => ownWin.webContents.send(channel, payload),
+    closeWindow: () => ownWin.close(),
+    quitApp: () => app.quit(),
+    destroyWindow: () => ownWin.destroy(),
+    focusWindow: () => {
+      if (ownWin.isMinimized()) ownWin.restore();
+      if (process.platform === 'darwin') app.show();
+      ownWin.show();
+      ownWin.focus();
+    },
+    askNative: (t) => dialog.showMessageBox(ownWin, {
+      type: 'warning', title: t.title, message: t.message,
+      buttons: [t.wait, t.force], defaultId: 0, cancelId: 0, noLink: true,
+    }).then(({response}) => (response === 1 ? 'force' : 'wait')),
+    setTimer: setTimeout,
+    clearTimer: clearTimeout,
+  });
+  gate = ownGate;
+  win.on('close', (e) => ownGate.onWindowClose(e));
+  win.on('session-end', () => ownGate.onSessionEnd());
+  win.webContents.on('did-navigate', () => ownGate.onNavigated());
+  win.webContents.on('unresponsive', () => ownGate.onUnresponsive());
+  win.webContents.on('render-process-gone', () => ownGate.onGone());
 
   // 本应用完全离线运行：页面只允许读取本地资源，其余网络请求一律拦截
   const allowedUrl = (requestUrl) => {
@@ -122,6 +152,8 @@ function createWindow() {
     // 取消引用 window 对象，如果你的应用支持多窗口的话，
     // 通常会把多个 window 对象存放在一个数组里面，
     // 与此同时，你应该删除相应的元素。
+    ownGate.dispose();
+    if (gate === ownGate) gate = null;
     win = null;
   });
   ipcMain.on("jarPath", (event) => {
@@ -205,6 +237,15 @@ function createWindow() {
 // 创建浏览器窗口时，调用这个函数。
 // 部分 API 在 ready 事件触发后才能使用。
 app.on('ready', createWindow);
+
+// Registered once, not in createWindow: macOS `activate` creates the window again. A message
+// from any other webContents (the read-only child window) is ignored, so that window never asks.
+const fromGated = (event) => gate && win && event.sender === win.webContents;
+ipcMain.on(CHANNELS.hello, (e, arg) => fromGated(e) && gate.onHello(arg && arg.texts));
+ipcMain.on(CHANNELS.alive, (e, arg) => fromGated(e) && arg && gate.onAlive(arg.id));
+ipcMain.on(CHANNELS.answer, (e, arg) => fromGated(e) && arg && gate.onAnswer(arg.id, arg.go === true));
+// No window (macOS after Cmd+W): nothing to ask.
+app.on('before-quit', (e) => gate && gate.onBeforeQuit(e));
 
 // 当全部窗口关闭时退出。
 app.on('window-all-closed', () => {

@@ -78,6 +78,7 @@ export default ({ dataSource, getDataSource, updateDataSource }) => {
     settings,
     unsaved,
     get,
+    flush,
     update,
     // for windows opened from here that write the project themselves (rule editor, library)
     updateNow: next => update(next, true),

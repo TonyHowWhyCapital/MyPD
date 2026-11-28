@@ -4,7 +4,9 @@
 // The result is never changed. How it is shown is a GridView (the order of the columns and the
 // sort) held here, since the bar needs it too: the export and the copy write the rows sorted and
 // the columns in the shown order, and the bar undoes the sort and the move.
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, {
+  useCallback, useEffect, useMemo, useRef, useState,
+} from 'react';
 import {
   Button, Download, FormatMessage, Icon, Message,
 } from 'components';
@@ -25,19 +27,27 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
 /**
  * @param {{item: {no: number, columns: Object[], rows: Array[], cut: string|null}, plan: Object,
- *   unit: number, at: number, count: number|null, catalogRef: {current: Object}}} props
+ *   unit: number, at: number, count: number|null, catalogRef: {current: Object},
+ *   kept: {view: Object, widths: number[]}|undefined,
+ *   onKeep: (no: number, patch: Object) => void}} props
  *   item: one `rows` item of lib/sqlconsole/model.js; unit, at, count: the unit it came from and
  *   where it stands among that unit's result sets (count null: the unit was cut short);
- *   catalogRef: the tab's catalog target and shell, read when an item is clicked
+ *   catalogRef: the tab's catalog target and shell, read when an item is clicked;
+ *   kept: how this result was left when it was last shown, to start from; onKeep: tells the
+ *   panel how it is now, since the view is unmounted when another tab of the panel is shown
  */
 const ResultView = ({
-  item, plan, unit, at, count, catalogRef,
+  item, plan, unit, at, count, catalogRef, kept, onKeep,
 }) => {
   const base = `${getPrefix()}-sqlconsole-result`;
   const {
     no, columns, rows, cut,
   } = item;
-  const [view, setView] = useState(() => plainView(columns.length));
+  const [view, setView] = useState(() => (kept && kept.view) || plainView(columns.length));
+  useEffect(() => {
+    onKeep && onKeep(no, { view });
+  }, [view]);
+  const onWidths = useCallback(widths => onKeep && onKeep(no, { widths }), [onKeep, no]);
   // sorting is done once per sort, not per render
   const order = useMemo(() => rowOrder(view.sorts, columns, rows), [view.sorts, columns, rows]);
   const actions = useRef(null);
@@ -89,6 +99,8 @@ const ResultView = ({
         order={order}
         onView={setView}
         actions={actions}
+        initialWidths={kept && kept.widths}
+        onWidths={onWidths}
         cut={cut}
         onExport={onExport}
         rowMenu={rowMenu}

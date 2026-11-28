@@ -6,6 +6,7 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { Download } from 'components';
 import ResultView from '../src/app/container/sqlconsole/ResultView';
+import ResultPanel from '../src/app/container/sqlconsole/ResultPanel';
 import { Copy } from '../src/lib/event_tool';
 import { toCsv, toXlsx } from '../src/lib/grid_export';
 
@@ -199,6 +200,36 @@ describe('a result with its sort and its moved columns', () => {
     spy.mockRestore();
   });
 
+  test('shown again after another tab of the panel, it is as it was left: sort, columns, widths', () => {
+    const left = {};
+    const onKeep = (no, patch) => Object.assign(left, { no }, patch);
+    mount({ onKeep });
+    arrange();
+    const edge = heads()[names().indexOf('name')].querySelector('.chiner-resultgrid-resizer');
+    act(() => Simulate.mouseDown(edge, { clientX: 100 }));
+    act(() => {
+      document.dispatchEvent(new MouseEvent('mousemove', { clientX: 190 }));
+      document.dispatchEvent(new MouseEvent('mouseup'));
+    });
+    const widths = heads().map(h => h.style.width);
+    ReactDOM.unmountComponentAtNode(container);
+    container.remove();
+    expect(left.no).toBe(1);
+    mount({ kept: { view: left.view, widths: left.widths }, onKeep });
+    expect(names()).toEqual(['name', 'kind', 'id']);
+    expect(drawnFirstColumn()).toEqual(['dd', 'bb', 'aa', 'cc', 'ee']);
+    expect(mark('id').textContent).toBe('▲');
+    expect(heads().map(h => h.style.width)).toEqual(widths);
+    expect(hasLink('清除排序')).toBe(true);
+    expect(hasLink('還原欄位')).toBe(true);
+  });
+
+  test('with nothing kept a result starts plain', () => {
+    mount({ kept: undefined, onKeep: () => {} });
+    expect(names()).toEqual(['id', 'name', 'kind']);
+    expect(drawnFirstColumn()).toEqual(['3', '1', '2', 'NULL', '10']);
+  });
+
   test('the copy as SQL path gets the result as the database gave it, and the record picked', () => {
     mount();
     arrange();
@@ -213,5 +244,48 @@ describe('a result with its sort and its moved columns', () => {
     expect(given).toBe(item);
     expect(given.columns.map(c => c.name)).toEqual(['id', 'name', 'kind']);
     expect(given.rows[0]).toEqual([3, 'cc', 'x']);
+  });
+});
+
+describe('the results of one run in the panel', () => {
+  const set = (no, data) => ({
+    kind: 'rows', no, columns, rows: data, cut: null,
+  });
+  const stateOf = startedAt => ({
+    phase: 'idle',
+    last: {
+      plan: { units: [{}], text: '', dialect: 'mssql' },
+      startedAt,
+      ms: 5,
+      stop: { reason: 'completed' },
+      units: [{ index: 0, items: [set(1, rows), set(2, rows.slice(0, 2))] }],
+    },
+  });
+  const show = state => act(() => {
+    ReactDOM.render(<ResultPanel
+      state={state}
+      canSelect={false}
+      onSelect={() => {}}
+      catalogRef={{ current: null }}
+    />, container);
+  });
+  const tab = text => Array.from(container.querySelectorAll('.chiner-sqlconsole-panel-tab'))
+    .find(el => el.textContent === text);
+
+  test('a result left for another one is as it was when it is shown again; a new run starts plain', () => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    show(stateOf(1));
+    arrange();
+    click(tab('結果 2'));
+    expect(names()).toEqual(['id', 'name', 'kind']);
+    expect(drawnFirstColumn()).toEqual(['3', '1']);
+    click(tab('結果 1'));
+    expect(names()).toEqual(['name', 'kind', 'id']);
+    expect(drawnFirstColumn()).toEqual(['dd', 'bb', 'aa', 'cc', 'ee']);
+    expect(mark('id').textContent).toBe('▲');
+    show(stateOf(2));
+    expect(names()).toEqual(['id', 'name', 'kind']);
+    expect(drawnFirstColumn()).toEqual(['3', '1', '2', 'NULL', '10']);
   });
 });

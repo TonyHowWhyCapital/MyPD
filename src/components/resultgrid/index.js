@@ -10,6 +10,9 @@
 //   order    the rows top to bottom as indexes into rows (rowOrder of the view), null: as they are
 //   onView   (view) => void; the headings ask for another view, the parent holds it
 //   actions  {current}, set to {fitAll}: the parent can ask for the best width of every column
+//   initialWidths  the widths to start from, by the column's place in the result, when the parent
+//            kept those of this result from an earlier mount; else they are measured
+//   onWidths (widths) => void; the widths as they are now, for the parent to keep
 //   cut      null | 'rows' | 'budget': the result stops before the end; a notice says so
 //   onExport (kind: 'csv' | 'xlsx') => void; the context menu offers the export when it is given
 //   rowMenu  [{key, name, icon, disabled}] more items for the context menu, after a divider; the
@@ -21,7 +24,7 @@
 // selection, the widths and the scroll position start again and the columns and rows never change
 // under a mounted grid.
 import React, {
-  useCallback, useLayoutEffect, useMemo, useRef, useState,
+  useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
 import { FixedSizeList, VariableSizeGrid } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
@@ -182,11 +185,15 @@ const Body = ({
 };
 
 const ResultGrid = ({
-  columns, rows, view, order, onView, actions, cut, onExport, rowMenu, onRowMenu,
+  columns, rows, view, order, onView, actions, initialWidths, onWidths, cut, onExport, rowMenu,
+  onRowMenu,
 }) => {
   const base = `${getPrefix()}-resultgrid`;
   // by the column's place in the result: a moved column keeps its width
-  const [widths, setWidths] = useState(() => measureColumns(columns, rows));
+  const [widths, setWidths] = useState(() => initialWidths || measureColumns(columns, rows));
+  useEffect(() => {
+    onWidths && onWidths(widths);
+  }, [widths]);
   const [picked, setPicked] = useState(null);
   const [menu, setMenu] = useState(null);
   const rootRef = useRef(null);

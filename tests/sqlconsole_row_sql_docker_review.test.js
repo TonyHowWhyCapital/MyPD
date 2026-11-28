@@ -51,11 +51,15 @@ const each = async (dialect, conn, statements) => {
   return errors;
 };
 
-// A dialect's fixtures made before its catalog is first read, and a writer of its rows
+// A dialect's fixtures made before its catalog is first read, and a writer of its rows. Jest
+// runs the hooks of a skipped block too: without a container there is nothing to make.
 const withDatabase = (dialect, conn, fixtures) => {
   const ctx = { catalog: null };
   let release = () => {};
   beforeAll(async () => {
+    if (!conn) {
+      return;
+    }
     expect(await each(dialect, conn, [...fixtures.down, ...fixtures.up])).toEqual([]);
     const target = targetOf(conn);
     release = acquire(target, PROJECT);
@@ -63,7 +67,9 @@ const withDatabase = (dialect, conn, fixtures) => {
   });
   afterAll(async () => {
     release();
-    await each(dialect, conn, fixtures.down);
+    if (conn) {
+      await each(dialect, conn, fixtures.down);
+    }
   });
   ctx.query = async (sql) => {
     const answer = await run(dialect, conn, sql);

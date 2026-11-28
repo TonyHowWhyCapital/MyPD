@@ -215,7 +215,11 @@ const CatalogPane = ({
         type='text'
         value={state.query}
         placeholder={tr('search')}
-        onChange={e => setState(now => ({ ...now, query: e.target.value }))}
+        onChange={(e) => {
+          // read now: the event is gone by the time the update runs
+          const query = e.target.value;
+          setState(now => ({ ...now, query }));
+        }}
         onKeyDown={(e) => {
           if (e.key === 'Escape') {
             setState(now => ({ ...now, query: '' }));

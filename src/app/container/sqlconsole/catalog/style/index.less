@@ -132,8 +132,9 @@
     border: 1px solid @primary-border-color;
     border-radius: 3px;
   }
+  // a name is worth more than its type: the type gives way first
   &-detail {
-    flex: 1 1 0;
+    flex: 0 20 auto;
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -158,6 +159,7 @@
   // the definition of an object, in its dialog
   &-source {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     height: 100%;
     min-height: 0;

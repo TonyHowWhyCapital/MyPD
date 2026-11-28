@@ -2380,6 +2380,7 @@ export default {
       "fold": "收起資料庫樹",
       "unfold": "展開資料庫樹",
       "noTarget": "選好資料庫連線後，這裡會顯示它的結構。",
+      "crashed": "資料庫樹出了問題：{message}",
       "stale": "剛才的查詢改動了這個資料庫的物件",
       "kind": {
         "table": "資料表",

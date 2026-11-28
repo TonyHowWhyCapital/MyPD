@@ -39,6 +39,7 @@ import useDraft from './useDraft';
 import { memoryDraftsHeld } from '../../../lib/sqlconsole/drafts';
 import { databaseOf } from './target';
 import { attachTableNames } from './tableNames';
+import CatalogBoundary from './catalog/CatalogBoundary';
 import CatalogSidebar from './catalog/CatalogSidebar';
 import { useSidebarLayout } from './catalog/layout';
 import {
@@ -247,16 +248,18 @@ const SqlConsole = ({
       onStop={run.stop}
     />
     <div className={`${base}-body`} ref={sidebar.bodyRef}>
-      <CatalogSidebar
-        target={catalogTarget}
-        draftId={draftId}
-        shown={activeKey === tabKey}
-        idle={run.state.phase === 'idle'}
-        width={sidebar.width}
-        folded={sidebar.folded}
-        onFold={sidebar.setFolded}
-        hostRef={hostRef}
-      />
+      <CatalogBoundary width={sidebar.width}>
+        <CatalogSidebar
+          target={catalogTarget}
+          draftId={draftId}
+          shown={activeKey === tabKey}
+          idle={run.state.phase === 'idle'}
+          width={sidebar.width}
+          folded={sidebar.folded}
+          onFold={sidebar.setFolded}
+          hostRef={hostRef}
+        />
+      </CatalogBoundary>
       {!sidebar.folded && <Splitter
         axis='x'
         side='before'

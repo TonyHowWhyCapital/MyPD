@@ -256,6 +256,18 @@ describe('the search', () => {
     expect(labels()).toEqual(before);
   });
 
+  test('as a person types: a real input event, which React hands over and takes back', async () => {
+    await loaded();
+    const input = search();
+    const setValue = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    act(() => {
+      setValue.call(input, 'ord');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(sidebar().textContent).not.toContain('資料庫樹出了問題');
+    expect(labels()).toEqual(['sales', '資料表2/2', 'ordersrows of orders', 'order_items']);
+  });
+
   test('Escape clears it', async () => {
     await loaded();
     type('zzz');
@@ -918,5 +930,39 @@ describe('statements from the tree', () => {
     choose('statement.insert');
     await settle();
     expect(ace.getValue()).toContain('<id int>');
+  });
+});
+
+describe('the editor works whatever the sidebar is doing', () => {
+  const { catalogTarget } = jest.requireMock('../src/lib/sqlconsole/catalog/target');
+
+  test('a target that cannot be made is no target: the tab and its editor are there', async () => {
+    catalogTarget.mockImplementationOnce(() => { throw new Error('not implemented'); });
+    const ace = mount();
+    await settle();
+    expect(sidebar().textContent).toContain('選好資料庫連線後');
+    act(() => ace.type('SELECT 1'));
+    expect(ace.getValue()).toBe('SELECT 1');
+  });
+
+  test('a tree that cannot be drawn says so with Retry, and the editor keeps what was typed', async () => {
+    // React reports the error it handed to the boundary; that report is not the test's
+    const reported = console.error.getMockImplementation();
+    console.error.mockImplementation(() => {});
+    const ace = mount();
+    await settle();
+    act(() => ace.type('SELECT 1'));
+    // an answer of a shape nobody foresaw
+    await answerWith(fake.log.outline, 0, {
+      outline,
+      contents: new Map([[schemaKey(null), {
+        groups: null, triggersOf: new Map(), columns: null,
+      }]]),
+    });
+    expect(sidebar().textContent).toContain('資料庫樹出了問題');
+    expect(ace.getValue()).toBe('SELECT 1');
+    expect(tab.container.querySelector('.fake-ace')).not.toBeNull();
+    expect(tab.container.querySelector('.btn').textContent).toBe('執行');
+    console.error.mockImplementation(reported);
   });
 });

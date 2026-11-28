@@ -74,6 +74,8 @@ describe('the definition of an object', () => {
     expect(params.plain).toBe(true);
     expect(params.title).toBe(refLabel(proc));
     expect(params.title).toBe('sales.close_month');
+    // a block of its own height: the text must be given what the header leaves
+    expect(params.contentStyle.height).toMatch(/^calc\(100% - \d+px\)$/);
   });
 
   test('shows a loading note with Cancel, then the text with a Copy button', async () => {

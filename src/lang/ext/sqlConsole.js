@@ -118,6 +118,7 @@ export default {
         fold: '收起数据库树',
         unfold: '展开数据库树',
         noTarget: '选好数据库连接后，这里会显示它的结构。',
+        crashed: '数据库树出了问题：{message}',
         stale: '刚才的查询改动了这个数据库的对象',
         kind: {
           table: '表',
@@ -293,6 +294,7 @@ export default {
         fold: 'Hide the database tree',
         unfold: 'Show the database tree',
         noTarget: 'Choose a connection and its structure shows here.',
+        crashed: 'The database tree failed: {message}',
         stale: 'A query changed objects of this database',
         kind: {
           table: 'Tables',

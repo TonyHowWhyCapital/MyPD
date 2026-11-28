@@ -30,10 +30,15 @@ const sameTarget = (a, b) => (a && a.key) === (b && b.key)
  * @returns {import('../../../../lib/sqlconsole/catalog/target').CatalogTarget | null}
  */
 export const useCatalogTarget = (dataSource, draft, projectFile) => {
-  // a keystroke changes none of these, so it costs no hash
+  // a keystroke changes none of these, so it costs no hash. A target that cannot be made is no
+  // target: the editor works whatever the sidebar is doing
   const next = useMemo(() => {
-    const conn = pickConn(dataSource, draft.connKey);
-    return conn ? catalogTarget(dataSource, conn, databaseOf(draft, conn), projectFile) : null;
+    try {
+      const conn = pickConn(dataSource, draft.connKey);
+      return conn ? catalogTarget(dataSource, conn, databaseOf(draft, conn), projectFile) : null;
+    } catch (e) {
+      return null;
+    }
   }, [dataSource, draft.connKey, draft.database, projectFile]);
   const kept = useRef(null);
   if (!sameTarget(next, kept.current)) {

@@ -80,5 +80,8 @@ export const openSourceDialog = (key, object, shell) => {
     plain: true,
     title: refLabel(object),
     bodyStyle: { width: '70vw', height: '70vh' },
+    // the dialog is a block of that height until the user resizes it: the text gets what the
+    // header leaves, and goes on getting it after a resize
+    contentStyle: { height: 'calc(100% - 43px)', boxSizing: 'border-box' },
   });
 };

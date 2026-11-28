@@ -22,8 +22,11 @@
 //   - Generations: a call settles only into the lane that still holds it. A refresh, a cancel
 //     and an eviction empty the lanes, so a late answer never writes into a refreshed tree.
 //   - Refresh happens behind what is shown: the old outline stays until the new one arrives.
-//   - Eviction: entries held by no tab are kept, the most recent KEEP_UNHELD of them; an entry of
-//     another project than the last one acquired goes as soon as nobody holds it.
+//   - A run that ends while an outline is being read is remembered (`dirty`): what that read
+//     brings may be older than the run, so the catalog is stale again when it arrives.
+//   - Eviction: entries held by no tab are kept, the most recent KEEP_UNHELD of them, counted a
+//     moment after a tab lets go; an entry of another project than the last one acquired goes
+//     as soon as nobody holds it.
 //   - Nothing here is written to disk: table names of a client database never reach ui_state.
 //
 // A call does not end with the tab: a JVM keeps reading into the module entry after an unmount,
@@ -31,14 +34,14 @@
 // on refresh, on eviction, or when the app goes away (the tool stops when its input ends).
 
 import {
-  CANCELLED, IDLE, LOADING, failed, objectId, ready, schemaKey,
+  CANCELLED, IDLE, LOADING, objectId, schemaKey,
 } from './model';
-import { MAX_DETAILS, detailsCall, outlineCall, sourceCall } from './read';
+import { detailsCall, outlineCall, sourceCall } from './read';
+import { lanesOf } from './lanes';
 import { KIND } from './kinds';
 
 export const KEEP_UNHELD = 4;
-// a definition can be a megabyte; the oldest go first
-export const KEEP_SOURCES = 20;
+export { KEEP_SOURCES } from './lanes';
 
 /**
  * Everything a consumer can ask, as data.
@@ -106,6 +109,8 @@ const freshEntry = (target, project) => ({
   lanes: { outline: null, details: null, source: null },
   queue: emptyQueue(),
   listeners: new Set(),
+  // a run changed objects while a whole outline was being read
+  dirty: false,
 });
 
 const change = (entry, patch) => {
@@ -123,136 +128,8 @@ const toFailure = (e) => {
   return { code: 'CALL_FAILED', message: `${(e && e.message) || e}` };
 };
 
-// What each lane starts, and what its answer, its failure and a cancel do to the view. `take`
-// empties the queue into one call and says what the call covers, `waiting` empties it into what
-// a cancel gives up, `start` makes the call, and `settle(entry, lane, answer)` and
-// `lose(entry, lane, failure)` write the view. `pump` and `stopLane` below are the same for every
-// lane.
-const LANES = {
-  outline: {
-    take(entry) {
-      const { queue, view } = entry;
-      if (queue.outline) {
-        const first = queue.outline;
-        queue.outline = null;
-        return { shell: first.shell, covers: { first: true, schemas: null } };
-      }
-      if (queue.schemas.size > 0 && view.outline.status === 'ready') {
-        const items = Array.from(queue.schemas.values());
-        queue.schemas = new Map();
-        return {
-          shell: items[0].shell,
-          covers: { first: false, schemas: items.map(i => i.schema) },
-        };
-      }
-      return null;
-    },
-    waiting(entry) {
-      const { queue } = entry;
-      const found = [];
-      queue.outline && found.push({ covers: { first: true, schemas: null } });
-      queue.schemas.size > 0 && found.push({
-        covers: { first: false, schemas: Array.from(queue.schemas.values()).map(i => i.schema) },
-      });
-      entry.queue = { ...queue, outline: null, schemas: new Map() };
-      return found;
-    },
-    start: (entry, { shell, covers }) => calls.outlineCall(
-      shell, entry.view.target, covers.schemas),
-    settle(entry, { covers }, answer) {
-      const schemas = new Map(covers.first ? [] : entry.view.schemas);
-      answer.contents.forEach((contents, key) => schemas.set(key, ready(contents)));
-      if (!covers.first) {
-        // the frame is the same on a later call: only the contents of the schemas asked for
-        // are new, and the ones that the answer left out are not loading any more
-        covers.schemas.forEach((name) => {
-          const key = schemaKey(name);
-          schemas.get(key) === LOADING && schemas.delete(key);
-        });
-        change(entry, { schemas });
-        return;
-      }
-      change(entry, {
-        outline: ready(answer.outline),
-        schemas,
-        details: new Map(),
-        sources: new Map(),
-        stale: false,
-        refreshing: false,
-      });
-    },
-    lose(entry, { covers }, failure) {
-      if (covers.first) {
-        // a refresh that is stopped leaves what was shown; one that fails says so
-        const kept = failure.code === CANCELLED && entry.view.refreshing
-          && entry.view.outline.status === 'ready';
-        change(entry, kept ? { refreshing: false }
-          : { outline: failed(failure), refreshing: false });
-        return;
-      }
-      const schemas = new Map(entry.view.schemas);
-      covers.schemas.forEach(name => schemas.set(schemaKey(name), failed(failure)));
-      change(entry, { schemas });
-    },
-  },
-
-  details: {
-    take(entry) {
-      const items = Array.from(entry.queue.details.values()).slice(0, MAX_DETAILS);
-      if (items.length === 0) {
-        return null;
-      }
-      items.forEach(item => entry.queue.details.delete(item.id));
-      return { shell: items[0].shell, covers: { refs: items.map(i => i.ref) } };
-    },
-    waiting(entry) {
-      const refs = Array.from(entry.queue.details.values()).map(i => i.ref);
-      entry.queue.details = new Map();
-      return refs.length > 0 ? [{ covers: { refs } }] : [];
-    },
-    start: (entry, { shell, covers }) => calls.detailsCall(shell, entry.view.target, covers.refs),
-    settle(entry, { covers }, answer) {
-      const details = new Map(entry.view.details);
-      covers.refs.forEach((ref, i) => details.set(
-        objectId(ref), answer[i] || failed({ code: 'NO_ANSWER', message: '' })));
-      change(entry, { details });
-    },
-    lose(entry, { covers }, failure) {
-      const details = new Map(entry.view.details);
-      covers.refs.forEach(ref => details.set(objectId(ref), failed(failure)));
-      change(entry, { details });
-    },
-  },
-
-  source: {
-    take(entry) {
-      const next = entry.queue.source.values().next();
-      if (next.done) {
-        return null;
-      }
-      entry.queue.source.delete(next.value.id);
-      return { shell: next.value.shell, covers: { ref: next.value.ref } };
-    },
-    waiting(entry) {
-      const found = Array.from(entry.queue.source.values())
-        .map(i => ({ covers: { ref: i.ref } }));
-      entry.queue.source = new Map();
-      return found;
-    },
-    start: (entry, { shell, covers }) => calls.sourceCall(shell, entry.view.target, covers.ref),
-    settle(entry, { covers }, answer) {
-      const sources = new Map(entry.view.sources);
-      sources.set(objectId(covers.ref), ready(answer));
-      // a definition can be a megabyte: only the newest KEEP_SOURCES are kept
-      Array.from(sources.entries()).filter(([, load]) => load.status === 'ready')
-        .slice(0, -KEEP_SOURCES).forEach(([key]) => sources.delete(key));
-      change(entry, { sources });
-    },
-    lose(entry, { covers }, failure) {
-      change(entry, { sources: put(entry.view.sources, objectId(covers.ref), failed(failure)) });
-    },
-  },
-};
+// what each lane takes, starts, settles and loses: lanes.js
+const LANES = lanesOf(change, () => calls);
 
 const pump = (entry, name) => {
   if (entry.lanes[name]) {
@@ -314,11 +191,24 @@ const drop = (entry) => {
   listeners.forEach(listener => listener());
 };
 
-const evict = () => {
-  const unheld = Array.from(entries.values()).filter(entry => entry.holders === 0);
-  unheld.filter(entry => entry.project !== lastProject).forEach(drop);
-  const same = unheld.filter(entry => entry.project === lastProject);
-  same.slice(0, Math.max(0, same.length - KEEP_UNHELD)).forEach(drop);
+const unheld = () => Array.from(entries.values()).filter(entry => entry.holders === 0);
+
+const dropStrangers = () => unheld().filter(entry => entry.project !== lastProject).forEach(drop);
+
+// Counted a moment after a tab lets go, not at once: a project refresh lets go of every tab's
+// entry and takes each again in the same commit of React, and a count taken in between would
+// drop catalogs that the remount is about to hold.
+let trimming = false;
+const trimSoon = () => {
+  if (trimming) {
+    return;
+  }
+  trimming = true;
+  Promise.resolve().then(() => {
+    trimming = false;
+    const same = unheld().filter(entry => entry.project === lastProject);
+    same.slice(0, Math.max(0, same.length - KEEP_UNHELD)).forEach(drop);
+  });
 };
 
 /**
@@ -331,7 +221,7 @@ const evict = () => {
 export const acquire = (target, projectFile) => {
   if (projectFile !== lastProject) {
     lastProject = projectFile;
-    evict();
+    dropStrangers();
   }
   const entry = entries.get(target.key) || freshEntry(target, projectFile);
   entries.delete(target.key);
@@ -342,7 +232,8 @@ export const acquire = (target, projectFile) => {
     if (!released) {
       released = true;
       entry.holders -= 1;
-      evict();
+      dropStrangers();
+      trimSoon();
     }
   };
 };
@@ -473,14 +364,21 @@ export const ask = (key, request, shell) => {
 
 /**
  * A run on this target created, altered or dropped something. The sidebar that shows it
- * refreshes it (one that is folded or hidden does when it is shown again). Ignored when the
- * entry does not exist or its outline is not ready: what is not read yet is not stale.
+ * refreshes it (one that is folded or hidden does when it is shown again). While a whole outline
+ * is being read, the first one or a refresh, the mark waits for it: the read may have looked
+ * before the run changed anything. Ignored when the entry does not exist or nothing of it was
+ * read or is being read: what is not read yet is not stale.
  * @param {string|null} key
  */
 export const markStale = (key) => {
   const entry = key && entries.get(key);
-  if (entry && entry.view.outline.status === 'ready' && !entry.view.stale
-    && !entry.view.refreshing) {
+  if (!entry) {
+    return;
+  }
+  const reading = entry.lanes.outline;
+  if (reading && reading.covers.first) {
+    entry.dirty = true;
+  } else if (entry.view.outline.status === 'ready' && !entry.view.stale) {
     change(entry, { stale: true });
   }
 };

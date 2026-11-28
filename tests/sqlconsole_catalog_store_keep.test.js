@@ -51,6 +51,9 @@ describe('what outlives a tab', () => {
       release();
       return key;
     });
+    // not at once: see the remount below
+    keys.forEach(key => expect(view(key)).not.toBeNull());
+    await flush();
     const gone = keys.slice(0, 6 - KEEP_UNHELD);
     gone.forEach((key, i) => {
       expect(view(key)).toBeNull();
@@ -63,12 +66,13 @@ describe('what outlives a tab', () => {
     expect(view(keys[5])).toBe(frozen);
   });
 
-  test('a catalog a tab holds is never evicted, and acquiring renews its place', () => {
+  test('a catalog a tab holds is never evicted, and acquiring renews its place', async () => {
     const held = open('held');
     ['a', 'b', 'c', 'd', 'e', 'f'].forEach((name) => {
       open(name);
       release();
     });
+    await flush();
     expect(view(held)).not.toBeNull();
     const first = open('a');
     release();
@@ -76,7 +80,25 @@ describe('what outlives a tab', () => {
       open(name);
       release();
     });
+    await flush();
     expect(view(first)).not.toBeNull();
+  });
+
+  test('a project refresh lets go of every tab and takes them again: more catalogs than are kept unheld all stay', async () => {
+    const names = ['a', 'b', 'c', 'd', 'e', 'f'];
+    const held = names.map((name) => {
+      const key = open(name);
+      ask(key, { type: 'outline' }, shell);
+      return release;
+    });
+    fake.log.outline.forEach(call => call.resolve(answer()));
+    await flush();
+    // one commit of React: every cleanup, then every new hold
+    held.forEach(free => free());
+    const again = names.map(name => acquire(targetOf(name), 'p1'));
+    await flush();
+    names.forEach(name => expect(view(`cat:${name}`).outline.status).toBe('ready'));
+    again.forEach(free => free());
   });
 
   test('the catalogs of another project go as soon as nobody holds them', () => {

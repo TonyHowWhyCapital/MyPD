@@ -399,8 +399,6 @@ describe('stale', () => {
     markStale(key);
     expect(view(key).stale).toBe(false);
     ask(key, { type: 'outline' }, shell);
-    markStale(key);
-    expect(view(key).stale).toBe(false);
     fake.log.outline[0].resolve(answer());
     await flush();
     const heard = jest.fn();
@@ -411,6 +409,62 @@ describe('stale', () => {
     expect(heard).toHaveBeenCalledTimes(1);
     markStale('cat:unknown');
     markStale(null);
+  });
+
+  test('a run that ends while the outline is being read is remembered: what was read may be older', async () => {
+    const key = open();
+    ask(key, { type: 'outline' }, shell);
+    markStale(key);
+    expect(view(key).stale).toBe(false);
+    fake.log.outline[0].resolve(answer());
+    await flush();
+    expect(view(key)).toMatchObject({ stale: true, refreshing: false });
+    ask(key, { type: 'refresh' }, shell);
+    expect(view(key)).toMatchObject({ stale: false, refreshing: true });
+    markStale(key);
+    fake.log.outline[1].resolve(answer());
+    await flush();
+    expect(view(key)).toMatchObject({ stale: true, refreshing: false });
+    // a refresh with no run in its way leaves nothing to do
+    ask(key, { type: 'refresh' }, shell);
+    fake.log.outline[2].resolve(answer());
+    await flush();
+    expect(view(key).stale).toBe(false);
+  });
+
+  test('a read that fails keeps the mark for the one that works', async () => {
+    const key = open();
+    ask(key, { type: 'outline' }, shell);
+    fake.log.outline[0].resolve(answer());
+    await flush();
+    ask(key, { type: 'refresh' }, shell);
+    markStale(key);
+    fake.log.outline[1].reject({ code: 'CONNECT_FAILED', message: 'down' });
+    await flush();
+    ask(key, { type: 'retry', request: { type: 'outline' } }, shell);
+    fake.log.outline[2].resolve(answer());
+    await flush();
+    expect(view(key).stale).toBe(true);
+  });
+
+  test('details asked for during a refresh are read once, and are there when it ends', async () => {
+    const key = open();
+    ask(key, { type: 'outline' }, shell);
+    fake.log.outline[0].resolve(answer());
+    await flush();
+    ask(key, { type: 'refresh' }, shell);
+    const ref = refOf('table', 'public', 'orders');
+    const id = objectId(ref);
+    ask(key, { type: 'details', ref }, shell);
+    fake.log.outline[1].resolve(answer());
+    await flush();
+    expect(view(key).details.get(id).status).toBe('loading');
+    // the sidebar asks for what its rows wait for at every change
+    ask(key, { type: 'details', ref }, shell);
+    fake.log.details[0].resolve([detail(1)]);
+    await flush();
+    expect(view(key).details.get(id)).toEqual(detail(1));
+    expect(fake.log.details).toHaveLength(1);
   });
 });
 

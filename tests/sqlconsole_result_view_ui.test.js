@@ -316,3 +316,10 @@ describe('D3: the bar links leave the focus on the grid', () => {
     expect(Copy.mock.calls[0][0]).toBe('bb');
   });
 });
+
+describe('U9: the best width link', () => {
+  test('says it fits every column', () => {
+    mount();
+    expect(barItem('最適欄寬').title).toBe('把每一欄設成最適欄寬');
+  });
+});

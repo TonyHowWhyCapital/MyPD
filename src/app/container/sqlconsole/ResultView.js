@@ -77,6 +77,7 @@ const ResultView = ({
       <span className={`${base}-count`}>{tr('rowCount', { count: rows.length })}</span>
       <a
         className={`${base}-link`}
+        title={gridTr('fitAllTip')}
         onMouseDown={keepFocus}
         onClick={() => actions.current && actions.current.fitAll()}
       >

@@ -1786,6 +1786,7 @@ export default {
     "sortTip": "點選排序，可依次點選多欄做多欄排序",
     "dragTip": "拖曳表頭可調整欄位順序，拖曳表頭右緣可調整欄寬",
     "fitAll": "最適欄寬",
+    "fitAllTip": "把每一欄設成最適欄寬",
     "resetWidths": "還原欄寬",
     "resizeTip": "拖曳調整欄寬，按兩下設為最適欄寬",
     "exportCsv": "匯出 CSV",

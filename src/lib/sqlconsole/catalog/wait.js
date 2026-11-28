@@ -55,3 +55,126 @@ export const detailsOf = (key, ref, { shell, columnsOnly = false }) => new Promi
   ask(key, { type: 'details', ref }, shell);
   check();
 });
+
+const sameText = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+// the one of `items` that `name` is: the same text, else the only one that differs by case
+const pick = (items, name, textOf) => {
+  const exact = items.filter(item => textOf(item) === name);
+  const near = items.filter(item => sameText(textOf(item), name));
+  return (exact.length === 1 && exact[0]) || (exact.length === 0 && near.length === 1 && near[0])
+    || null;
+};
+
+// The schema and the name that `parts` reach, or null when they reach another database or a
+// schema that is not in the outline. `schema` is null where the dialect has no schema level.
+const placeOf = (parts, outline) => {
+  const { currentSchema } = outline;
+  const hasSchemas = currentSchema !== null;
+  if (parts.length < 1 || parts.length > 3) {
+    return null;
+  }
+  const database = (parts.length === 3 || (parts.length === 2 && !hasSchemas)) ? parts[0] : null;
+  let schema = currentSchema;
+  if (parts.length === 3) {
+    schema = parts[1] === '' ? currentSchema : parts[1];
+  } else if (parts.length === 2 && hasSchemas) {
+    [schema] = parts;
+  }
+  if ((database !== null && !sameText(database, outline.database))
+    || (schema === null) !== !hasSchemas) {
+    return null;
+  }
+  const name = parts[parts.length - 1];
+  if (schema === null) {
+    return { schema, name };
+  }
+  const head = pick(outline.schemas, schema, one => one.name);
+  return head ? { schema: head.name, name } : null;
+};
+
+const NOT_FOUND = { code: 'NOT_FOUND', message: '' };
+
+// the table or view called `name` in the contents of a schema, or why there is none: the
+// failure of a kind that could not be read, else NOT_FOUND
+const lookup = (contents, name) => {
+  const groups = contents.groups.filter(g => g.kind === 'table' || g.kind === 'view');
+  const objects = groups.reduce((all, g) => all.concat(g.state.status === 'ready'
+    ? g.state.objects : []), []);
+  const found = pick(objects, name, object => object.ref.name);
+  const lost = groups.find(g => g.state.status === 'failed');
+  return found ? { ref: found.ref } : { failure: lost ? lost.state.failure : NOT_FOUND };
+};
+
+/**
+ * The table or view a name reaches in the catalog of `key`, waited for with its columns. The
+ * outline is asked for when it was never read (the sidebar is folded), then the schema's
+ * contents when they are not loaded, then the columns.
+ * @param {string} key
+ * @param {{ref: import('./model').ObjectRef} | {parts: string[]}} named
+ * @param {{shell: Object}} options
+ * @returns {Promise<{outline: import('./model').Outline, ref: import('./model').ObjectRef,
+ *   columns: ReadonlyArray<import('./model').Column>}
+ *   | {outline: import('./model').Outline|null, failure: {code: string, message: string}}>}
+ */
+export const tableOf = (key, named, { shell }) => new Promise((resolve) => {
+  let stop = () => {};
+  let started = false;
+  const end = (answer) => {
+    stop();
+    resolve(answer);
+  };
+  const columnsOf = (outline, ref) => {
+    stop();
+    detailsOf(key, ref, { shell, columnsOnly: true }).then((details) => {
+      resolve(details.status === 'ready'
+        ? { outline, ref, columns: details.value.columns }
+        : { outline, failure: details.failure });
+    });
+  };
+  const follow = (now, outline) => {
+    if (named.ref) {
+      columnsOf(outline, named.ref);
+      return;
+    }
+    const place = placeOf(named.parts, outline);
+    if (!place) {
+      end({ outline, failure: NOT_FOUND });
+      return;
+    }
+    const contents = now.schemas.get(schemaKey(place.schema));
+    if (contents && contents.status === 'failed') {
+      end({ outline, failure: contents.failure });
+    } else if (contents && contents.status === 'ready') {
+      const found = lookup(contents.value, place.name);
+      if (found.failure) {
+        end({ outline, failure: found.failure });
+      } else {
+        columnsOf(outline, found.ref);
+      }
+    } else if (!contents || contents.status === 'idle') {
+      if (started) {
+        end({ outline, failure: NOT_FOUND });
+        return;
+      }
+      ask(key, { type: 'schema', schema: place.schema }, shell);
+      // refused while the outline is being refreshed: asked again when that ends
+      const after = view(key) && view(key).schemas.get(schemaKey(place.schema));
+      started = !!after && after.status !== 'idle';
+    }
+  };
+  const check = () => {
+    const now = view(key);
+    if (!now) {
+      end({ outline: null, failure: GONE.failure });
+    } else if (now.outline.status === 'idle') {
+      ask(key, { type: 'outline' }, shell);
+    } else if (now.outline.status === 'failed') {
+      end({ outline: null, failure: now.outline.failure });
+    } else if (now.outline.status === 'ready') {
+      follow(now, now.outline.value);
+    }
+  };
+  stop = subscribe(key, check);
+  check();
+});

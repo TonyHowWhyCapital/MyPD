@@ -1,5 +1,6 @@
 // The eight "copy as SQL" items of a result's context menu, and what a click on one does: write
-// the SQL of the rows, copy it, and say what the writer had to do that the user must know.
+// the SQL of the rows, copy it, and say what the writer had to do that the user must know. A
+// refused statement copies nothing and says only why.
 import { useMemo, useRef } from 'react';
 import { FormatMessage, Message } from 'components';
 import { Copy } from '../../../lib/event_tool';
@@ -59,6 +60,14 @@ const useRowMenu = ({
       rows: indexes.map(row => item.rows[row]),
     }, { key: catalogKeyFor(plan, target), shell }).then((written) => {
       pending.current = false;
+      const { refused } = written;
+      if (refused) {
+        Message.warring({
+          title: refused.reason === 'partial'
+            ? tr('refusedPartial', { names: refused.missing.join(', ') }) : tr('refusedNoKey'),
+        });
+        return;
+      }
       Copy(written.text, tr('copied', { name: tr(`form.${form}`), count: indexes.length }));
       notesOf(form, written).forEach(title => Message.warring({ title }));
     }, () => {

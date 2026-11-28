@@ -3,18 +3,28 @@
 // Props
 //   columns  Column[] of lib/sqlconsole/model.js
 //   rows     Cell[][], one array per row
+//   view     GridView of lib/sqlconsole/grid_view.js: the columns' order and the sort. The result
+//            is not changed: the selection, the menu's target, the widths and the rows given to
+//            onRowMenu all name a row or a column by its place in the result, whatever is drawn
+//            where
+//   order    the rows top to bottom as indexes into rows (rowOrder of the view), null: as they are
+//   onView   (view) => void; the headings ask for another view, the parent holds it
+//   actions  {current}, set to {fitAll}: the parent can ask for the best width of every column
+//   initialWidths  the widths to start from, by the column's place in the result, when the parent
+//            kept those of this result from an earlier mount; else they are measured
+//   onWidths (widths) => void; the widths as they are now, for the parent to keep
 //   cut      null | 'rows' | 'budget': the result stops before the end; a notice says so
 //   onExport (kind: 'csv' | 'xlsx') => void; the context menu offers the export when it is given
 //   rowMenu  [{key, name, icon, disabled}] more items for the context menu, after a divider; the
 //            grid knows nothing of what they do
 //   onRowMenu (key, rowIndexes) => void; the rows of the item clicked: the row or cell under the
-//            pointer, or every row for the corner
+//            pointer, or every row for the corner, in the order drawn
 //
 // The parent gives the grid a `key` of the result it shows. A new result is a new grid, so the
-// selection, the widths and the scroll position start again and props never change under a
-// mounted grid.
+// selection, the widths and the scroll position start again and the columns and rows never change
+// under a mounted grid.
 import React, {
-  useCallback, useLayoutEffect, useMemo, useRef, useState,
+  useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState,
 } from 'react';
 import { FixedSizeList, VariableSizeGrid } from 'react-window';
 import AutoSizer from 'react-virtualized-auto-sizer';
@@ -22,9 +32,13 @@ import { ContextMenu, FormatMessage } from 'components';
 import { Copy } from '../../lib/event_tool';
 import { getPrefix } from '../../lib/prefixUtil';
 import {
-  clampSelection, displayCell, measureColumns, selectionText, resultText, rowText, cellText,
-  MIN_WIDTH,
+  clampSelection, displayCell, measureColumns, resultText, rowText, cellText, MIN_WIDTH,
 } from '../../lib/sqlconsole/cells';
+import {
+  shownColumns, shownRow, shownRows, shownSelectionText,
+} from '../../lib/sqlconsole/grid_view';
+import Head from './head';
+import { bestWidthIn } from './fit';
 import './style/index.less';
 
 const ROW_HEIGHT = 24;
@@ -56,42 +70,50 @@ const Cell = ({
   columnIndex, rowIndex, style, data,
 }) => {
   const {
-    columns, rows, selection, base, select, openMenu,
+    columns, rows, view, order, selection, base, select, openMenu,
   } = data;
-  const shown = displayCell(rows[rowIndex][columnIndex], columns[columnIndex]);
+  // what is drawn at this place is the cell of this record and this column of the result
+  const row = order ? order[rowIndex] : rowIndex;
+  const col = view.order[columnIndex];
+  const shown = displayCell(rows[row][col], columns[col]);
   const note = titleOf(shown);
-  const on = selectedIn(selection, rowIndex, columnIndex);
+  const on = selectedIn(selection, row, col);
   return <div
     className={classes(`${base}-cell`, `${base}-cell-${shown.kind}`, on && `${base}-cell-on`,
       on && selection.kind === 'cell' && `${base}-cell-focus`)}
     style={{ ...style, textAlign: shown.align }}
     title={note ? `${shown.full}\n${note}` : shown.full}
-    onClick={() => select({ kind: 'cell', row: rowIndex, col: columnIndex })}
-    onContextMenu={e => openMenu(e, { kind: 'cell', row: rowIndex, col: columnIndex })}
+    onClick={() => select({ kind: 'cell', row, col })}
+    onContextMenu={e => openMenu(e, { kind: 'cell', row, col })}
   >
     {shown.text}
   </div>;
 };
 
+// the numbers count the lines drawn, 1, 2, 3 from the top; the record on a line is another matter
 const RowNumber = ({ index, style, data }) => {
-  const { base, rowCount, selection, select, openMenu } = data;
+  const {
+    base, rowCount, order, selection, select, openMenu,
+  } = data;
   if (index >= rowCount) {
     return <div style={style} />;
   }
+  const row = order ? order[index] : index;
   const on = !!selection && (selection.kind === 'all'
-    || (selection.kind === 'row' && selection.row === index));
+    || (selection.kind === 'row' && selection.row === row));
   return <div
     className={classes(`${base}-number`, on && `${base}-number-on`)}
     style={style}
-    onClick={() => select({ kind: 'row', row: index })}
-    onContextMenu={e => openMenu(e, { kind: 'row', row: index })}
+    onClick={() => select({ kind: 'row', row })}
+    onContextMenu={e => openMenu(e, { kind: 'row', row })}
   >
     {index + 1}
   </div>;
 };
 
 const Body = ({
-  width, height, base, columns, rows, widths, selection, select, openMenu, resize,
+  width, height, base, columns, rows, view, order, onView, widths, selection, select, openMenu,
+  resize, fit,
 }) => {
   const gridRef = useRef(null);
   const numbersRef = useRef(null);
@@ -100,49 +122,36 @@ const Body = ({
   const total = widths.reduce((sum, w) => sum + w, 0);
   useLayoutEffect(() => {
     gridRef.current.resetAfterColumnIndex(0);
-  }, [widths]);
+  }, [widths, view.order]);
   const onScroll = ({ scrollLeft, scrollTop }) => {
     headRef.current.scrollLeft = scrollLeft;
     numbersRef.current.scrollTo(scrollTop);
   };
-  const drag = (e, at) => {
-    e.preventDefault();
-    e.stopPropagation();
-    const from = e.clientX;
-    const start = widths[at];
-    const move = ev => resize(at, start + ev.clientX - from);
-    const stop = () => {
-      document.removeEventListener('mousemove', move);
-      document.removeEventListener('mouseup', stop);
-    };
-    document.addEventListener('mousemove', move);
-    document.addEventListener('mouseup', stop);
+  const scrollBy = dx => gridRef.current.scrollTo({
+    scrollLeft: Math.max(0, headRef.current.scrollLeft + dx),
+  });
+  const data = {
+    base, columns, rows, view, order, selection, select, openMenu, rowCount: rows.length,
   };
-  const data = { base, columns, rows, selection, select, openMenu, rowCount: rows.length };
   return <div style={{ width, height }}>
-    <div className={`${base}-top`} style={{ height: ROW_HEIGHT }}>
-      <div
-        className={classes(`${base}-corner`, selection && selection.kind === 'all' && `${base}-number-on`)}
-        style={{ width: numberWidth }}
-        onClick={() => select({ kind: 'all' })}
-        onContextMenu={e => openMenu(e, { kind: 'all' })}
-      >
-        #
-      </div>
-      <div ref={headRef} className={`${base}-head`} style={{ width: width - numberWidth }}>
-        <div className={`${base}-head-row`} style={{ width: total + SPACE }}>
-          {columns.map((c, at) => <div
-            key={`${at}:${c.name}`}
-            className={`${base}-head-cell`}
-            style={{ width: widths[at] }}
-            title={c.typeName ? `${c.name} (${c.typeName})` : c.name}
-          >
-            <span>{c.name}</span>
-            <i className={`${base}-resizer`} onMouseDown={e => drag(e, at)} />
-          </div>)}
-        </div>
-      </div>
-    </div>
+    <Head
+      base={base}
+      columns={columns}
+      view={view}
+      onView={onView}
+      widths={widths}
+      height={ROW_HEIGHT}
+      numberWidth={numberWidth}
+      width={width - numberWidth}
+      total={total + SPACE}
+      headRef={headRef}
+      selected={!!selection && selection.kind === 'all'}
+      select={select}
+      openMenu={openMenu}
+      resize={resize}
+      fit={fit}
+      scrollBy={scrollBy}
+    />
     <div className={`${base}-main`} style={{ height: height - ROW_HEIGHT }}>
       <FixedSizeList
         ref={numbersRef}
@@ -164,7 +173,7 @@ const Body = ({
         height={height - ROW_HEIGHT}
         columnCount={columns.length}
         rowCount={rows.length}
-        columnWidth={at => widths[at] || MIN_WIDTH}
+        columnWidth={at => widths[view.order[at]] || MIN_WIDTH}
         rowHeight={() => ROW_HEIGHT}
         itemData={data}
         onScroll={onScroll}
@@ -176,10 +185,15 @@ const Body = ({
 };
 
 const ResultGrid = ({
-  columns, rows, cut, onExport, rowMenu, onRowMenu,
+  columns, rows, view, order, onView, actions, initialWidths, onWidths, cut, onExport, rowMenu,
+  onRowMenu,
 }) => {
   const base = `${getPrefix()}-resultgrid`;
-  const [widths, setWidths] = useState(() => measureColumns(columns, rows));
+  // by the column's place in the result: a moved column keeps its width
+  const [widths, setWidths] = useState(() => initialWidths || measureColumns(columns, rows));
+  useEffect(() => {
+    onWidths && onWidths(widths);
+  }, [widths]);
   const [picked, setPicked] = useState(null);
   const [menu, setMenu] = useState(null);
   const rootRef = useRef(null);
@@ -187,6 +201,25 @@ const ResultGrid = ({
   const copy = text => Copy(text, FormatMessage.string({ id: 'copySuccess' }));
   const resize = useCallback((at, width) => setWidths(pre => pre.map(
     (w, i) => (i === at ? Math.max(MIN_WIDTH, Math.round(width)) : w))), []);
+  // the widest of all the rows, which the first widths (a sample of them) are not
+  const fit = useCallback((places) => {
+    const best = bestWidthIn(rootRef.current);
+    const fitted = new Map(places.map(at => [at, best(columns[at], rows.map(row => row[at]))]));
+    setWidths(pre => pre.map((w, at) => (fitted.has(at) ? fitted.get(at) : w)));
+  }, [columns, rows]);
+  const fitOne = useCallback(at => fit([at]), [fit]);
+  // the parent reaches the grid through the ref it gave, as the query tab's hostRef does
+  useLayoutEffect(() => {
+    if (!actions) {
+      return undefined;
+    }
+    /* eslint-disable no-param-reassign */
+    actions.current = { fitAll: () => fit(columns.map((c, at) => at)) };
+    return () => {
+      actions.current = null;
+    };
+    /* eslint-enable no-param-reassign */
+  }, [actions, fit, columns]);
   const openMenu = useCallback((e, target) => {
     e.preventDefault();
     setPicked(target);
@@ -202,7 +235,7 @@ const ResultGrid = ({
       e.stopPropagation();
       setPicked({ kind: 'all' });
     } else if (key === 'c') {
-      const text = selectionText(selection, columns, rows);
+      const text = shownSelectionText(view, order, selection, columns, rows);
       if (text !== null) {
         e.preventDefault();
         e.stopPropagation();
@@ -237,11 +270,13 @@ const ResultGrid = ({
     if (item.key === 'copyCell') {
       copy(cellText(rows[target.row][target.col]));
     } else if (item.key === 'copyRow') {
-      copy(rowText(rows[target.row]));
+      copy(rowText(shownRow(view, rows[target.row])));
     } else if (item.key === 'copyAll') {
-      copy(resultText(columns, rows));
+      copy(resultText(shownColumns(view, columns), shownRows(view, rows, order)));
     } else if ((rowMenu || []).some(own => own.key === item.key)) {
-      onRowMenu(item.key, target.kind === 'all' ? rows.map((row, at) => at) : [target.row]);
+      // the rows of the result, the corner's in the order they are drawn
+      const all = order || rows.map((row, at) => at);
+      onRowMenu(item.key, target.kind === 'all' ? all.slice() : [target.row]);
     } else {
       onExport(item.key);
     }
@@ -261,11 +296,15 @@ const ResultGrid = ({
           base={base}
           columns={columns}
           rows={rows}
+          view={view}
+          order={order}
+          onView={onView}
           widths={widths}
           selection={selection}
           select={setPicked}
           openMenu={openMenu}
           resize={resize}
+          fit={fitOne}
         />}
       </AutoSizer>
     </div>

@@ -4,7 +4,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
-import ResultGrid from '../src/components/resultgrid';
+import { Host } from './resultgrid_fake';
 import { Copy } from '../src/lib/event_tool';
 
 jest.mock('components', () => {
@@ -21,6 +21,13 @@ jest.mock('components', () => {
 }, { virtual: true });
 jest.mock('react-virtualized-auto-sizer', () => ({ children }) => children({ width: 800, height: 400 }));
 jest.mock('../src/components/resultgrid/style/index.less', () => ({}));
+jest.mock('../src/components/gridview/style/index.less', () => ({}));
+// the sort mark reads its text through the real FormatMessage, which wants a config
+jest.mock('../src/components/formatmessage', () => ({
+  __esModule: true,
+  // eslint-disable-next-line global-require
+  default: require('./sqlconsole_components_fake').componentsMock().FormatMessage,
+}));
 jest.mock('../src/lib/event_tool', () => ({ Copy: jest.fn() }));
 
 const ROWS = 10000;
@@ -35,7 +42,7 @@ const mount = (props = {}) => {
   container = document.createElement('div');
   document.body.appendChild(container);
   act(() => {
-    ReactDOM.render(<ResultGrid columns={columns} rows={rows} cut={null} {...props} />, container);
+    ReactDOM.render(<Host columns={columns} rows={rows} cut={null} {...props} />, container);
   });
   return container.querySelector('.chiner-resultgrid');
 };

@@ -42,6 +42,7 @@
     }
     &-cell {
       position: relative;
+      display: flex;
       flex: none;
       box-sizing: border-box;
       padding: 0 8px;
@@ -49,8 +50,24 @@
       font-weight: 600;
       white-space: nowrap;
       overflow: hidden;
-      text-overflow: ellipsis;
       border-right: 1px solid @table-header-border;
+      cursor: grab;
+      // the name gives way to the sort mark, which stays in view
+      .@{prefix}-gridview-sort {
+        flex: none;
+      }
+      // the column a dragged heading would land on, and the side it lands
+      &.drop-before {
+        box-shadow: inset 3px 0 0 @primary-color;
+      }
+      &.drop-after {
+        box-shadow: inset -3px 0 0 @primary-color;
+      }
+    }
+    &-name {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
   &-resizer {

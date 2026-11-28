@@ -1,8 +1,13 @@
 // The lower block: a strip "Summary | Result 1 | Result 2 ..." and what the chosen one shows.
 //
-// Nothing about a run is kept here but the tab the user picked: the run is the reducer state of
-// the query tab. A run that has ended opens on initialResultTab(); a new run opens on the summary.
-import React, { useState } from 'react';
+// Nothing about a run is kept here but the tab the user picked and how each result was left: the
+// run is the reducer state of the query tab. A run that has ended opens on initialResultTab(); a
+// new run opens on the summary.
+//
+// Only the chosen tab is mounted, so what the user did to a result (its sort, the order and the
+// widths of its columns) is held here while another tab is shown, and handed back when the
+// result is shown again. A new run starts with nothing held.
+import React, { useCallback, useRef, useState } from 'react';
 import { FormatMessage } from 'components';
 import { getPrefix } from '../../../lib/prefixUtil';
 import { initialResultTab, resultSets } from '../../../lib/sqlconsole/model';
@@ -42,6 +47,10 @@ const ResultPanel = ({
 }) => {
   const base = `${getPrefix()}-sqlconsole-panel`;
   const [pick, setPick] = useState({ run: '', tab: 'summary' });
+  const kept = useRef({ run: null, sets: {} });
+  const keep = useCallback((no, patch) => {
+    kept.current.sets[no] = { ...kept.current.sets[no], ...patch };
+  }, []);
   const shown = shownRun(state);
   if (!shown) {
     return <div className={base}>
@@ -49,6 +58,9 @@ const ResultPanel = ({
     </div>;
   }
   const run = { ...shown, ms: state.last ? state.last.ms : 0 };
+  if (kept.current.run !== run.startedAt) {
+    kept.current = { run: run.startedAt, sets: {} };
+  }
   const finished = !!run.stop;
   const sets = resultSets(run.units);
   // the picked tab holds for one run, and again for the end of it
@@ -80,6 +92,8 @@ const ResultPanel = ({
           plan={run.plan}
           {...placeOf(run.units, current, sets)}
           catalogRef={catalogRef}
+          kept={kept.current.sets[current.item.no]}
+          onKeep={keep}
         />
         : <Summary
           run={run}

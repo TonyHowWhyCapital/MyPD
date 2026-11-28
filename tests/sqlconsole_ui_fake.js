@@ -62,11 +62,16 @@ export const mount = (extra = {}) => {
 export const unmount = () => act(() => {
   ReactDOM.unmountComponentAtNode(tab.container);
 });
-export const press = (ace) => {
+/** Dispatches a keydown on `target` (default: the tab's root) and returns the event. */
+export const key = (init, target = tab.container.firstChild) => {
+  const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
   act(() => {
-    ace.state.commands.sqlConsoleRun.exec();
+    target.dispatchEvent(event);
   });
+  return event;
 };
+/** Presses the run key as a user does, inside the tab. */
+export const press = () => key({ key: 'Enter', ctrlKey: true });
 export const text = () => tab.container.textContent;
 export const click = (selector, index = 0) => act(() => {
   tab.container.querySelectorAll(selector)[index].click();

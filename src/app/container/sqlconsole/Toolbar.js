@@ -13,15 +13,15 @@ import { MAX_ROWS_CHOICES } from '../../../lib/sqlconsole/model';
 import { connections } from '../tools/testdata/generate/connInfo';
 import { getPrefix } from '../../../lib/prefixUtil';
 import { databaseOf, urlOf } from './target';
+import { RUN_KEYS } from './runKey';
 
 const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.toolbarItem.${id}`, data });
 
-export const RUN_KEY = /Mac/i.test((typeof navigator !== 'undefined' && navigator.platform) || '')
-  ? '⌘↵' : 'Ctrl+Enter';
-
 const { Option } = Select;
 
-const Field = ({ base, label, children }) => <span className={`${base}-field`}>
+const Field = ({
+  base, kind, label, children,
+}) => <span className={`${base}-field ${base}-field-${kind}`}>
   <i>{label}</i>
   {children}
 </span>;
@@ -69,7 +69,7 @@ const Toolbar = ({
     list.names);
   const showDatabase = !!conn && canChooseDatabase(url) && (list.status !== 'failed' || !!chosen);
   const runDisabled = waiting || incomplete || !conn;
-  let tip = tr('runTip', { key: RUN_KEY });
+  let tip = tr('runTip', { key: RUN_KEYS[0], alt: RUN_KEYS[1] });
   if (waiting) {
     tip = tr('confirming');
   } else if (incomplete) {
@@ -79,7 +79,7 @@ const Toolbar = ({
     {button === 'run'
       ? <span title={tip}>
         <Button type='primary' disable={runDisabled} onClick={onRun}>
-          <Icon type='fa-play'/>{tr('run')}
+          <Icon type='fa-play'/>{tr('run')}<kbd className={`${base}-key`}>{RUN_KEYS[0]}</kbd>
         </Button>
       </span>
       : <span title={tr('stopTip')}>
@@ -89,7 +89,7 @@ const Toolbar = ({
         </Button>
       </span>}
     <span className={`${base}-space`}/>
-    <Field base={base} label={tr('connection')}>
+    <Field base={base} kind='conn' label={tr('connection')}>
       <span className={`${base}-select ${base}-select-conn`}>
         <Select
           value={conn ? conn.defKey : ''}
@@ -103,7 +103,7 @@ const Toolbar = ({
         </Select>
       </span>
     </Field>
-    {showDatabase && <Field base={base} label={tr('database')}>
+    {showDatabase && <Field base={base} kind='db' label={tr('database')}>
       <span
         className={`${base}-select ${base}-select-db`}
         title={list.status === 'loading' ? tr('loadingDatabases') : current}
@@ -123,7 +123,7 @@ const Toolbar = ({
         </Select>
       </span>
     </Field>}
-    <Field base={base} label={tr('maxRows')}>
+    <Field base={base} kind='rows' label={tr('maxRows')}>
       <span className={`${base}-select ${base}-select-rows`}>
         <Select
           value={`${draft.maxRows}`}

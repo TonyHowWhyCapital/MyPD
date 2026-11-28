@@ -9,7 +9,9 @@ import { getUiState, setUiState } from '../src/lib/middle';
 import { schemaKey } from '../src/lib/sqlconsole/catalog/model';
 import { view } from '../src/lib/sqlconsole/catalog/store';
 import { openDrafts } from '../src/lib/sqlconsole/drafts';
-import { dataSource, mount, runs, tab, unmount } from './sqlconsole_ui_fake';
+import {
+  dataSource, mount, press, runs, tab, unmount,
+} from './sqlconsole_ui_fake';
 import { splitters } from './sqlconsole_components_fake';
 import { fake, resizers, sizes } from './sqlconsole_catalog_mocks';
 import {
@@ -226,7 +228,7 @@ describe('what the tab did before', () => {
     const ace = mount({ draftId: '9' });
     await settle();
     expect(ace.getValue()).toBe('SELECT 1');
-    act(() => { ace.state.commands.sqlConsoleRun.exec(); });
+    press();
     expect(runs[0].plan.maxRows).toBe(100);
   });
 });
@@ -278,7 +280,7 @@ describe('the editor works whatever the sidebar is doing', () => {
     expect(sidebar().textContent).toContain('資料庫樹出了問題');
     expect(ace.getValue()).toBe('SELECT 1');
     expect(tab.container.querySelector('.fake-ace')).not.toBeNull();
-    expect(tab.container.querySelector('.btn').textContent).toBe('執行');
+    expect(tab.container.querySelector('.btn').textContent).toContain('執行');
     console.error.mockImplementation(reported);
   });
 });

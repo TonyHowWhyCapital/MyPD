@@ -1,5 +1,6 @@
-// One query tab: toolbar, ace editor, splitter, response panel. TabItem only hides a tab, so
-// the editor, the last result and a run in progress stay when the user goes to another tab.
+// One query tab: the database tree on the left; on the right the toolbar, the ace editor, a
+// splitter and the response panel. TabItem only hides a tab, so the editor, the last result and
+// a run in progress stay when the user goes to another tab.
 //
 // State and its owner:
 //   draft (text, connection, database, row limit)   useDraft, this tab; a file per draft
@@ -35,6 +36,7 @@ import { connections, connTarget, pickConn } from '../tools/testdata/generate/co
 import Toolbar from './Toolbar';
 import ResultPanel from './ResultPanel';
 import useSqlRun from './useSqlRun';
+import { useRunKey } from './runKey';
 import useDraft from './useDraft';
 import { memoryDraftsHeld } from '../../../lib/sqlconsole/drafts';
 import { databaseOf } from './target';
@@ -46,7 +48,7 @@ import {
   catalogNamesOf, useCatalogHold, useCatalogTarget, useStaleAfterRun,
 } from './catalog/useCatalog';
 import {
-  bindRunKey, insertNames, insertStatement, readSource, resizeEditor, revealRow, selectSpan,
+  focusIfFree, insertNames, insertStatement, readSource, resizeEditor, revealRow, selectSpan,
   showMarks,
 } from './editor';
 import './style/index.less';
@@ -101,6 +103,7 @@ const SqlConsole = ({
   const base = `${getPrefix()}-sqlconsole`;
   const aceRef = useRef(null);
   const editorBox = useRef(null);
+  const rootRef = useRef(null);
   const { draft, update, flush } = useDraft(projectFile, draftId);
   const run = useSqlRun({ getDataSource, getConfig });
   const [layout, setLayout] = useState(() => getUiState(LAYOUT_KEY, {}) || {});
@@ -142,8 +145,6 @@ const SqlConsole = ({
     return 'started';
   };
   const requestRun = () => aceRef.current && requestPlan(readSource(aceRef.current));
-  const runRef = useRef(requestRun);
-  runRef.current = requestRun;
 
   // What the editor's table names read, at the moment they read it: the latest model (a closure
   // from onLoad would keep the first one), the names of the database the tab points at, and the
@@ -190,6 +191,7 @@ const SqlConsole = ({
   useEffect(() => {
     if (activeKey === tabKey && aceRef.current) {
       resizeEditor(aceRef.current);
+      focusIfFree(aceRef.current);
     }
   }, [activeKey]);
   const hasConn = connections(dataSource).length > 0;
@@ -220,7 +222,6 @@ const SqlConsole = ({
 
   const onLoad = (ace) => {
     aceRef.current = ace;
-    bindRunKey(ace, () => runRef.current());
     attachTableNames(ace, () => namesRef.current());
   };
   const onSize = (px) => {
@@ -228,25 +229,14 @@ const SqlConsole = ({
     setLayout(next);
     setUiState(LAYOUT_KEY, next);
   };
+  useRunKey(rootRef, hasConn, requestRun);
   const button = runButton(run.state);
   if (!hasConn) {
     return <div className={base}>
       <NoConnection base={base} openConnSettings={openConnSettings}/>
     </div>;
   }
-  return <div className={base}>
-    <Toolbar
-      button={button}
-      waiting={run.state.phase === 'confirming'}
-      conn={conn}
-      incomplete={!!target && !target.complete}
-      dataSource={dataSource}
-      getConfig={getConfig}
-      draft={draft}
-      onDraft={update}
-      onRun={requestRun}
-      onStop={run.stop}
-    />
+  return <div className={base} ref={rootRef} tabIndex={-1}>
     <div className={`${base}-body`} ref={sidebar.bodyRef}>
       <CatalogBoundary width={sidebar.width}>
         <CatalogSidebar
@@ -269,6 +259,18 @@ const SqlConsole = ({
         onSize={sidebar.onSize}
       />}
       <div className={`${base}-main`}>
+        <Toolbar
+          button={button}
+          waiting={run.state.phase === 'confirming'}
+          conn={conn}
+          incomplete={!!target && !target.complete}
+          dataSource={dataSource}
+          getConfig={getConfig}
+          draft={draft}
+          onDraft={update}
+          onRun={requestRun}
+          onStop={run.stop}
+        />
         <div
           ref={editorBox}
           className={`${base}-editor`}

@@ -7,7 +7,9 @@ import { act, Simulate } from 'react-dom/test-utils';
 import { FormatMessage, __editors as editors } from 'components';
 import SqlConsole from '../src/app/container/sqlconsole';
 import { setCalls } from '../src/lib/sqlconsole/catalog/store';
-import { dataSource, mount, outcomeOf, runs, tab } from './sqlconsole_ui_fake';
+import {
+  dataSource, mount, outcomeOf, press, runs, tab,
+} from './sqlconsole_ui_fake';
 import { fake, sizes } from './sqlconsole_catalog_mocks';
 import {
   answer, answerWith, caret, columns, dbl, harnessCatalog, labels, linkOf, loaded, orders,
@@ -311,7 +313,7 @@ describe('after a run that changed objects', () => {
   const finishRun = async (sql, result, index = 0) => {
     const ace = editors[0];
     act(() => ace.type(sql));
-    act(() => { ace.state.commands.sqlConsoleRun.exec(); });
+    press();
     act(() => runs[index].finish(outcomeOf(runs[index].plan, [result])));
     await settle();
   };

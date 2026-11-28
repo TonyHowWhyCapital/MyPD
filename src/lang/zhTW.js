@@ -2277,7 +2277,7 @@ export default {
       "run": "執行",
       "stop": "停止",
       "stopping": "正在停止…",
-      "runTip": "執行（{key}）。有選取的文字時只執行選取的部分",
+      "runTip": "執行（{key} 或 {alt}）。有選取的文字時只執行選取的部分",
       "stopTip": "停止執行，已完成的陳述式不會復原",
       "incomplete": "這個連線缺少驅動程式或位址，請先到資料庫連線補齊",
       "confirming": "正在等待確認",
@@ -2290,7 +2290,7 @@ export default {
     "panel": {
       "summary": "執行摘要",
       "result": "結果 {no}",
-      "idle": "輸入 SQL，按 {key} 執行。",
+      "idle": "輸入 SQL，按 {key} 或 {alt} 執行。",
       "tabs": "執行結果",
       "scopeSelection": "只執行了選取的部分",
       "scopeObject": "{name} 的前幾列",

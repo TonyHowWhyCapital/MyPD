@@ -1,8 +1,7 @@
 // Everything the query tab does to the ace editor. The rest of the tab calls these and never
 // an ace method, so a test stands in for ace with a few lines.
 //
-// Keys are bound inside ace: the CodeEditor wrapper swallows Enter, and window.onkeydown
-// belongs to Cmd/Ctrl+S.
+// The run key is not bound here: the tab listens for it on its root (runKey.js).
 
 import { blockEdit, dropEdit, typingAt } from '../../../lib/sqlconsole/typing';
 
@@ -46,28 +45,17 @@ export const readSource = (ace) => {
   };
 };
 
-/**
- * Cmd/Ctrl+Enter inside the editor calls `run`, once for each press: a key that is held down
- * repeats, and the repeats that arrive after a short run has ended would start it again.
- */
-export const bindRunKey = (ace, run) => {
-  let repeated = false;
-  const input = ace.textInput && ace.textInput.getElement && ace.textInput.getElement();
-  if (input) {
-    input.addEventListener('keydown', (e) => {
-      repeated = e.repeat;
-    }, true);
-  }
-  ace.commands.addCommand({
-    name: 'sqlConsoleRun',
-    bindKey: { win: 'Ctrl-Enter', mac: 'Command-Enter' },
-    exec: () => !repeated && run(),
-  });
-};
-
 /** The editor measures itself again: after the tab was hidden, or its box changed size. */
 export const resizeEditor = (ace) => {
   ace.resize(true);
+};
+
+/**
+ * The cursor goes to the editor when nothing holds the focus, so the keys of a tab that has just
+ * come to the front reach it. A field or a dialog that holds the focus keeps it.
+ */
+export const focusIfFree = (ace) => {
+  document.activeElement === document.body && ace.focus();
 };
 
 export const clearMarks = (ace) => {

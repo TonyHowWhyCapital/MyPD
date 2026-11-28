@@ -9,7 +9,7 @@ import { initialResultTab, resultSets } from '../../../lib/sqlconsole/model';
 import { shownRun } from '../../../lib/sqlconsole/lifecycle';
 import ResultView from './ResultView';
 import Summary from './Summary';
-import { RUN_KEY } from './Toolbar';
+import { RUN_KEYS } from './runKey';
 
 const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.panel.${id}`, data });
 
@@ -29,7 +29,7 @@ const ResultPanel = ({ state, canSelect, onSelect }) => {
   const shown = shownRun(state);
   if (!shown) {
     return <div className={base}>
-      <div className={`${base}-empty`}>{tr('idle', { key: RUN_KEY })}</div>
+      <div className={`${base}-empty`}>{tr('idle', { key: RUN_KEYS[0], alt: RUN_KEYS[1] })}</div>
     </div>;
   }
   const run = { ...shown, ms: state.last ? state.last.ms : 0 };

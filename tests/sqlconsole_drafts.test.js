@@ -143,6 +143,103 @@ describe('drafts of a project without a file', () => {
   });
 });
 
+describe('where the query tabs of a project point', () => {
+  const shop = { connKey: 'conn-a', database: 'shop' };
+  const nowhere = { connKey: '', database: '' };
+
+  test('a draft with nothing kept starts where the project was last pointed; a kept one is as saved', () => {
+    const dir = freshDir();
+    const store = openDrafts(dir);
+    store.write(draft('1', 'SELECT 1', { connKey: '', database: '' }));
+    store.write(draft('2', 'SELECT 2', { connKey: 'conn-b', database: 'hr' }));
+    store.point(shop);
+    expect(store.read('3')).toEqual({ ...emptyDraft('3'), ...shop });
+    expect(store.read('1')).toEqual(draft('1', 'SELECT 1', { connKey: '', database: '' }));
+    expect(store.read('2')).toEqual(draft('2', 'SELECT 2', { connKey: 'conn-b', database: 'hr' }));
+  });
+
+  test('is remembered on disk, by another reader too, readable by the owner only', () => {
+    const dir = freshDir();
+    openDrafts(dir).point(shop);
+    expect(openDrafts(dir).target()).toEqual(shop);
+    expect(fs.readdirSync(dir)).toEqual(['target.json']);
+    if (process.platform !== 'win32') {
+      expect(fs.statSync(path.join(dir, 'target.json')).mode & 0o077).toBe(0);
+      expect(fs.statSync(dir).mode & 0o077).toBe(0);
+    }
+  });
+
+  test('holds a connection and a database, nothing else', () => {
+    const dir = freshDir();
+    openDrafts(dir).point({ ...shop, password: 'x', url: 'jdbc:mysql://h/shop' });
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'target.json'), 'utf8'))).toEqual(shop);
+  });
+
+  test('pointing nowhere forgets', () => {
+    const dir = freshDir();
+    const store = openDrafts(dir);
+    store.point(shop);
+    store.point(nowhere);
+    expect(store.target()).toEqual(nowhere);
+    expect(store.read('1')).toEqual(emptyDraft('1'));
+    expect(fs.existsSync(path.join(dir, 'target.json'))).toBe(false);
+    expect(() => openDrafts(freshDir()).point(nowhere)).not.toThrow();
+  });
+
+  test('is not a draft', () => {
+    const dir = freshDir();
+    const store = openDrafts(dir);
+    store.write(draft('1', 'SELECT 1'));
+    store.point(shop);
+    expect(store.ids()).toEqual(['1']);
+  });
+
+  test('a target that cannot be read is nothing remembered', () => {
+    const dir = freshDir();
+    const store = openDrafts(dir);
+    fs.mkdirSync(dir, { recursive: true });
+    ['{"connKey": "conn-a', '[1]', '"shop"', 'null'].forEach((broken) => {
+      fs.writeFileSync(path.join(dir, 'target.json'), broken);
+      expect(store.target()).toEqual(nowhere);
+      expect(store.read('1')).toEqual(emptyDraft('1'));
+    });
+    fs.writeFileSync(path.join(dir, 'target.json'), JSON.stringify({ connKey: 7, database: 'shop' }));
+    expect(store.target()).toEqual({ connKey: '', database: 'shop' });
+  });
+
+  test('a directory that cannot be made does not stop the tab', () => {
+    const blocked = path.join(root, 'another-file');
+    fs.writeFileSync(blocked, 'x');
+    const store = openDrafts(path.join(blocked, 'drafts'));
+    expect(() => store.point(shop)).not.toThrow();
+    expect(store.target()).toEqual(nowhere);
+  });
+
+  test('pointing where it already points writes nothing', () => {
+    const dir = freshDir();
+    const store = openDrafts(dir);
+    store.point(shop);
+    const file = path.join(dir, 'target.json');
+    const before = fs.statSync(file).ino;
+    store.point({ ...shop });
+    openDrafts(dir).point(shop);
+    expect(fs.statSync(file).ino).toBe(before);
+    store.point({ ...shop, database: 'hr' });
+    expect(fs.statSync(file).ino).not.toBe(before);
+    expect(fs.readdirSync(dir)).toEqual(['target.json']);
+  });
+
+  test('a project without a file remembers it in memory; it is not text that would be lost', () => {
+    openDrafts('').ids().forEach(id => openDrafts('').write(draft(id, '')));
+    openDrafts('').point(shop);
+    expect(openDrafts('').target()).toEqual(shop);
+    expect(openDrafts('').read('9')).toEqual({ ...emptyDraft('9'), ...shop });
+    expect(memoryDraftsHeld()).toBe(false);
+    openDrafts('').point(nowhere);
+    expect(openDrafts('').read('9')).toEqual(emptyDraft('9'));
+  });
+});
+
 describe('the draft the toolbar button opens', () => {
   test.each([
     [[], [], '1'],

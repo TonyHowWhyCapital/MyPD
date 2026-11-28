@@ -104,7 +104,7 @@ const SqlConsole = ({
   const aceRef = useRef(null);
   const editorBox = useRef(null);
   const rootRef = useRef(null);
-  const { draft, update, flush } = useDraft(projectFile, draftId);
+  const { draft, update, flush } = useDraft(projectFile, draftId, activeKey === tabKey);
   const run = useSqlRun({ getDataSource, getConfig });
   const [layout, setLayout] = useState(() => getUiState(LAYOUT_KEY, {}) || {});
   const conn = pickConn(dataSource, draft.connKey);

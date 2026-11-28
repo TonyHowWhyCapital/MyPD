@@ -71,6 +71,7 @@ final class Catalog {
       "table", "view", "procedure", "function", "sequence", "trigger", "synonym"};
   static final int MAX_OBJECTS = 20000;
   static final int MAX_DETAILS = 50;
+  static final int MAX_SOURCE = 1048576;
   static final int MAX_COMMENT = 256;
   static final int MAX_NAME = 512;
   static final int COLUMNS_UP_TO = 2000;
@@ -150,7 +151,7 @@ final class Catalog {
       }
       if ("source".equals(op)) {
         return CatalogSource.run(s, TestDataJson.object(p.get("object"), "The object"),
-            (int) TestDataJson.num(p, "maxChars", 1048576));
+            (int) TestDataJson.num(p, "maxChars", MAX_SOURCE));
       }
       throw new TestDataFailure("BAD_PARAMS", "Unknown catalog operation: " + op);
     } finally {

@@ -21,7 +21,7 @@ import { readCatalog } from '../../testdata/db';
 import { targetOf } from '../run';
 import { connOfTarget } from './target';
 import {
-  CANCELLED, failed, objectId, ready, schemaKey,
+  CANCELLED, SOURCE_LIMIT, failed, objectId, ready, schemaKey,
 } from './model';
 
 /** @typedef {{getDataSource: () => Object, getConfig: () => Object, projectFile: string}} Shell */
@@ -186,10 +186,9 @@ export const detailsCall = (shell, target, refs) => call(shell, target, {
  * @param {import('./model').ObjectRef} ref
  * @returns {Call<import('./model').Source>}
  */
-// eslint-disable-next-line no-unused-vars
-export const sourceCall = (shell, target, ref) => {
-  throw new Error('not implemented');
-};
+export const sourceCall = (shell, target, ref) => call(shell, target, {
+  op: 'source', object: wireRef(ref), maxChars: SOURCE_LIMIT,
+}, parseSource);
 
 // ------------------------------------------------------------------ parse
 
@@ -336,10 +335,13 @@ export const parseOutline = (body) => {
     const triggerGroup = list.find(g => g.kind === 'trigger');
     if (triggerGroup && triggerGroup.state.status === 'ready') {
       triggerGroup.state.objects.forEach((o) => {
-        if (o.ref.parent !== null) {
-          triggers.set(o.ref.parent, [...(triggers.get(o.ref.parent) || []), o]);
+        const { parent } = o.ref;
+        if (parent !== null) {
+          triggers.set(parent, triggers.get(parent) || []);
+          triggers.get(parent).push(o);
         }
       });
+      triggers.forEach(members => frozen(members));
     }
     contents.set(schemaKey(schema), frozen({
       groups: frozen(list), triggersOf: triggers, columns: columnsOf.get(i) || null,
@@ -451,5 +453,25 @@ export const parseDetails = (body, count) => {
     } catch (error) {
       return failed(failureOf(error));
     }
+  });
+};
+
+/**
+ * A definition. The text is cut at SOURCE_LIMIT here too, whatever Java did, and says so.
+ * An answer without a text, or from an origin this renderer does not know, throws BAD_ANSWER.
+ * @param {unknown} body
+ * @returns {import('./model').Source}
+ */
+export const parseSource = (body) => {
+  if (!isObject(body) || typeof body.text !== 'string'
+    || !['database', 'assembled'].includes(body.origin)) {
+    throw bad('no text');
+  }
+  const over = body.text.length > SOURCE_LIMIT;
+  return frozen({
+    text: over ? body.text.slice(0, SOURCE_LIMIT) : body.text,
+    origin: body.origin,
+    truncated: over || body.truncated === true,
+    length: !over && Number.isFinite(body.length) && body.length >= 0 ? body.length : null,
   });
 };

@@ -2741,6 +2741,13 @@ export default {
       "SQL_UNTERMINATED": "查詢裡的註解或引號沒有結束",
       "SQL_AMBIGUOUS": "無法確定這條查詢只會讀取資料，已拒絕執行",
       "SQL_TOO_LONG": "查詢太長",
+      "NO_DATABASE": "連線的地址沒有指定資料庫，請在連線設定裡寫上資料庫名稱",
+      "OBJECT_MISSING": "資料庫裡已經沒有這個物件，請重新整理",
+      "NO_SOURCE": "資料庫沒有提供這個物件的定義，或這個帳號無權讀取",
+      "NOT_SUPPORTED": "這個版本的資料庫不支援這項內容",
+      "BAD_KIND": "這種物件沒有可以讀取的詳細內容",
+      "TARGET_CHANGED": "連線已經更改，請重新整理",
+      "BAD_ANSWER": "資料庫工具回傳的內容無法讀取",
       "IDENTITY_NOT_ADVANCED": "資料庫的自動編號沒有跟著調整，下一筆由資料庫編號的資料可能與剛寫入的編號重複",
       "SEQUENCE_NOT_RESET": "資料庫的序列沒有跟著調整，下一筆由資料庫編號的資料可能與剛寫入的編號重複"
     },

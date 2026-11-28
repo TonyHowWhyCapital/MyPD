@@ -29,6 +29,7 @@ const mssql = {
     'CREATE VIEW mypdcat.customer_names AS SELECT id, name FROM mypdcat.customers',
     'CREATE PROCEDURE mypdcat.close_month @p_from date, @p_total decimal(10,2) OUTPUT'
       + ' AS BEGIN SET @p_total = 1 END',
+    'CREATE PROCEDURE mypdcat.hidden_proc WITH ENCRYPTION AS SELECT 1',
     'CREATE FUNCTION mypdcat.add_one (@a int) RETURNS int AS BEGIN RETURN @a + 1 END',
     'CREATE FUNCTION mypdcat.rows_of (@n int) RETURNS TABLE AS RETURN (SELECT @n AS i)',
     'CREATE SEQUENCE mypdcat.free_seq AS int START WITH 5 INCREMENT BY 2',
@@ -41,6 +42,7 @@ const mssql = {
     'DROP SEQUENCE IF EXISTS mypdcat.free_seq',
     'DROP FUNCTION IF EXISTS mypdcat.rows_of',
     'DROP FUNCTION IF EXISTS mypdcat.add_one',
+    'DROP PROCEDURE IF EXISTS mypdcat.hidden_proc',
     'DROP PROCEDURE IF EXISTS mypdcat.close_month',
     'DROP VIEW IF EXISTS mypdcat.customer_names',
     'DROP TABLE IF EXISTS mypdcat_two.memo',

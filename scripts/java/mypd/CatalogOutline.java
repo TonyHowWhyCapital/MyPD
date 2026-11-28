@@ -249,6 +249,9 @@ final class CatalogOutline {
     if (count == 0) {
       return "{\"schemaIndex\":" + index + ",\"status\":\"ok\"}";
     }
+    if (budget.left <= 0) {
+      return "{\"schemaIndex\":" + index + ",\"status\":\"left_out\",\"reason\":\"TOO_MANY_COLUMNS\"}";
+    }
     Catalog.Rows rows;
     try {
       if ("generic".equals(s.dialect)) {
@@ -257,7 +260,7 @@ final class CatalogOutline {
         for (String[] t : tables == null ? new ArrayList<String[]>() : tables) {
           marks.add(t[0]);
         }
-        rows = Catalog.guarded(s.conn, () -> CatalogMeta.columns(s, schema, null, budget.left + 1, marks));
+        rows = Catalog.guarded(s.conn, () -> CatalogMeta.columns(s, schema, null, budget.left, marks));
       } else {
         rows = Catalog.lookup(s, CatalogSql.of(CatalogSql.COLUMNS.get(s.dialect)),
             new Catalog.Ref("table", schema, null), 6, budget.left);

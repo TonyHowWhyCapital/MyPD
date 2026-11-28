@@ -115,7 +115,7 @@ final class CatalogDetail {
   }
 
   /** (object, column, type, nullable, primary, comment) of one table or view. */
-  private static List<String[]> columns(Catalog.Session s, Catalog.Ref ref) throws Exception {
+  static List<String[]> columns(Catalog.Session s, Catalog.Ref ref) throws Exception {
     if ("generic".equals(s.dialect)) {
       List<String> marks = new ArrayList<String>();
       marks.add(ref.name);
@@ -165,7 +165,7 @@ final class CatalogDetail {
   }
 
   /** The primary key first, then the foreign keys in the order the driver gives them. */
-  private static List<Key> keys(Catalog.Session s, Catalog.Ref ref) throws SQLException {
+  static List<Key> keys(Catalog.Session s, Catalog.Ref ref) throws SQLException {
     String[] scope = scope(s, ref);
     List<Key> out = new ArrayList<Key>();
     List<Object[]> columns = new ArrayList<Object[]>();
@@ -217,7 +217,7 @@ final class CatalogDetail {
   }
 
   /** Indexes by name, their columns in order. Oracle's come from the dictionary. */
-  private static Map<String, Index> indexes(Catalog.Session s, Catalog.Ref ref) throws Exception {
+  static Map<String, Index> indexes(Catalog.Session s, Catalog.Ref ref) throws Exception {
     Map<String, Index> out = new LinkedHashMap<String, Index>();
     if ("oracle".equals(s.dialect)) {
       for (String[] r : Catalog.query(s.conn, ORACLE_INDEXES, new String[] {ref.schema, ref.name}, 3, 0).list) {

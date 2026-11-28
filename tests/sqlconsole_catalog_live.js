@@ -150,3 +150,55 @@ export const scalar = (dialect, conn, sql) => {
     return rows && rows.rows[0] ? rows.rows[0][0] : null;
   });
 };
+
+// Jest runs test files side by side, and two of them use the same fixtures. One at a time per
+// dialect: the lock is a directory, made atomically, and a lock older than five minutes is the
+// leftover of a run that died.
+const LOCK_STALE_MS = 5 * 60 * 1000;
+export const lockFixtures = async (dialect) => {
+  const dir = path.join(os.tmpdir(), `mypdcat-fixtures-${dialect}.lock`);
+  for (;;) {
+    try {
+      fs.mkdirSync(dir);
+      break;
+    } catch (e) {
+      if (e.code !== 'EEXIST') {
+        throw e;
+      }
+      try {
+        if (Date.now() - fs.statSync(dir).mtimeMs > LOCK_STALE_MS) {
+          fs.rmdirSync(dir);
+        }
+      } catch (gone) {
+        // released by its owner meanwhile
+      }
+      // eslint-disable-next-line no-await-in-loop
+      await new Promise(resolve => setTimeout(resolve, 500));
+    }
+  }
+  return () => {
+    try {
+      fs.rmdirSync(dir);
+    } catch (e) {
+      // already gone
+    }
+  };
+};
+
+// Creates the fixtures of a dialect once the lock is ours; the returned function removes them and
+// lets the next test file in. Resolves with the errors of creating them, as runStatements does.
+export const withFixtures = async (dialect, conn, fixtures) => {
+  const unlock = await lockFixtures(dialect);
+  await runStatements(dialect, conn, fixtures.down);
+  const errors = await runStatements(dialect, conn, fixtures.up);
+  return {
+    errors,
+    remove: async () => {
+      try {
+        await runStatements(dialect, conn, fixtures.down);
+      } finally {
+        unlock();
+      }
+    },
+  };
+};

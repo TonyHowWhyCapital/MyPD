@@ -1,5 +1,8 @@
 import { readCatalog } from '../src/lib/testdata/db';
-import { detailsCall, parseDetails } from '../src/lib/sqlconsole/catalog/read';
+import {
+  detailsCall, parseDetails, parseSource, sourceCall,
+} from '../src/lib/sqlconsole/catalog/read';
+import { SOURCE_LIMIT } from '../src/lib/sqlconsole/catalog/model';
 import { catalogTarget } from '../src/lib/sqlconsole/catalog/target';
 
 jest.mock('../src/lib/testdata/db', () => ({ readCatalog: jest.fn() }));
@@ -163,5 +166,83 @@ describe('detailsCall', () => {
     readCatalog.mockReturnValue({ promise: Promise.resolve({ objects: [] }), cancel: () => {} });
     await expect(detailsCall(shell, target, [ref('a'), ref('b')]).promise)
       .rejects.toMatchObject({ code: 'BAD_ANSWER' });
+  });
+});
+
+describe('parseSource', () => {
+  const body = more => ({
+    text: 'CREATE VIEW v AS SELECT 1', origin: 'database', truncated: false, length: 25, ...more,
+  });
+
+  it('reads a definition', () => {
+    expect(parseSource(body())).toEqual({
+      text: 'CREATE VIEW v AS SELECT 1', origin: 'database', truncated: false, length: 25,
+    });
+  });
+
+  it('keeps what says it was assembled, and the cut Java made', () => {
+    expect(parseSource(body({ origin: 'assembled' })).origin).toBe('assembled');
+    expect(parseSource(body({ truncated: true, length: null }))).toMatchObject({ truncated: true, length: null });
+  });
+
+  it('cuts a text longer than the limit whatever Java said, and does not know its length then', () => {
+    const a = parseSource(body({ text: 'x'.repeat(SOURCE_LIMIT + 5), length: SOURCE_LIMIT + 5 }));
+    expect(a.text).toHaveLength(SOURCE_LIMIT);
+    expect(a).toMatchObject({ truncated: true, length: null });
+  });
+
+  it('has no length that is not a number', () => {
+    expect(parseSource(body({ length: 'many' })).length).toBeNull();
+    expect(parseSource(body({ length: -1 })).length).toBeNull();
+  });
+
+  it('is frozen', () => {
+    expect(Object.isFrozen(parseSource(body()))).toBe(true);
+  });
+
+  it.each([
+    ['null', null],
+    ['no text', { origin: 'database' }],
+    ['an origin it does not know', { text: 'x', origin: 'guess' }],
+    ['a text that is not text', { text: 5, origin: 'database' }],
+  ])('throws BAD_ANSWER for %s', (name, value) => {
+    expect(() => parseSource(value)).toThrow(expect.objectContaining({ code: 'BAD_ANSWER' }));
+  });
+});
+
+describe('sourceCall', () => {
+  const conn = { defKey: 'c', properties: { driver_class_name: 'x.Driver', url: 'jdbc:x://h/db', username: 'u' } };
+  const dataSource = { dbConn: [conn] };
+  const shell = { getDataSource: () => dataSource, getConfig: () => ({}), projectFile: '/p.json' };
+  const target = catalogTarget(dataSource, conn, '', '/p.json');
+
+  it('asks for one object, as parts, up to the limit, and answers a Source', async () => {
+    readCatalog.mockReset();
+    readCatalog.mockReturnValue({
+      promise: Promise.resolve({ text: 'T', origin: 'assembled', truncated: false, length: 1 }),
+      cancel: () => {},
+    });
+    const answer = await sourceCall(shell, target, {
+      kind: 'trigger', schema: 'public', name: 'trg', parent: 'orders', specific: null,
+    }).promise;
+    expect(answer).toEqual({ text: 'T', origin: 'assembled', truncated: false, length: 1 });
+    expect(readCatalog.mock.calls[0][3]).toEqual({
+      op: 'source',
+      object: {
+        kind: 'trigger', schema: 'public', name: 'trg', parent: 'orders', specific: null,
+      },
+      maxChars: SOURCE_LIMIT,
+    });
+  });
+
+  it('rejects with the failure the tool gave', async () => {
+    readCatalog.mockReset();
+    readCatalog.mockReturnValue({
+      promise: Promise.reject(Object.assign(new Error('no text for this'), { code: 'NO_SOURCE' })),
+      cancel: () => {},
+    });
+    await expect(sourceCall(shell, target, {
+      kind: 'procedure', schema: 's', name: 'p', parent: null, specific: null,
+    }).promise).rejects.toEqual({ code: 'NO_SOURCE', message: 'no text for this' });
   });
 });

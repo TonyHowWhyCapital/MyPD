@@ -44,7 +44,10 @@ const columnNames = (body, name) => (body.cols.find(c => c[2] === name) || [])[3
 
 describeLive('the catalog mode on SQLite', () => {
   beforeAll(() => {
-    execFileSync('sqlite3', [file, SQL]);
+    // jest-jasmine2 runs the hooks of a skipped describe too
+    if (hasJava && hasSqlite) {
+      execFileSync('sqlite3', [file, SQL]);
+    }
   });
 
   it('answers the frame of a database without schemas', async () => {
@@ -96,6 +99,10 @@ describeLive('the catalog mode on SQLite', () => {
     expect(narrow.cols).toEqual([]);
     const none = await outline({ columnsUpTo: 0 });
     expect(none.cols).toEqual([]);
+    // no budget for columns at all is not a budget without limit
+    const nothing = await outline({ maxColumns: 0 });
+    expect(nothing.columns).toEqual([{ schemaIndex: 0, status: 'left_out', reason: 'TOO_MANY_COLUMNS' }]);
+    expect(nothing.cols).toEqual([]);
   });
 
   it('cuts a group at the object budget and says so', async () => {

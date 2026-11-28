@@ -67,7 +67,9 @@ describe('parseOutline: the frame', () => {
 
   it('keeps the one unnamed schema of a database without a schema level', () => {
     const answer = parseOutline(wire({
-      dialect: 'mysql', currentSchema: null, schemas: [{ name: null, current: true, listed: true }],
+      dialect: 'mysql',
+currentSchema: null,
+schemas: [{ name: null, current: true, listed: true }],
       objects: [[0, 'table', 'orders', null, '', null]],
     }));
     expect(answer.outline.schemas).toEqual([{ name: null, current: true }]);

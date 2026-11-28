@@ -1,9 +1,9 @@
+import fs from 'fs';
 import { readCatalog } from '../src/lib/testdata/db';
 import { FIXTURES } from './sqlconsole_catalog_fixtures';
 import {
-  PW, cleanUp, connOf, live, runStatements, tmpDir,
+  PW, cleanUp, connOf, live, tmpDir, withFixtures,
 } from './sqlconsole_catalog_live';
-import fs from 'fs';
 
 // The catalog mode against the throwaway containers (see testdata_db_docker.test.js for how
 // they are started). Runs only when MYPD_TD_PW holds their password and a container is up. Each
@@ -41,13 +41,13 @@ describeLive('the catalog mode on the containers', () => {
       const mine = dialect === 'oracle' ? /^mypdcat/i : /./;
       let body;
 
+      let installed;
       beforeAll(async () => {
-        await runStatements(dialect, connOf(dialect), fixtures.down);
-        const errors = await runStatements(dialect, connOf(dialect), fixtures.up);
-        expect(errors).toEqual([]);
+        installed = await withFixtures(dialect, connOf(dialect), fixtures);
+        expect(installed.errors).toEqual([]);
         body = await outline(dialect);
       });
-      afterAll(() => runStatements(dialect, connOf(dialect), fixtures.down));
+      afterAll(() => installed.remove());
 
       it('names the dialect, the database, the schema in use and how a name is written', () => {
         const wanted = {
@@ -84,8 +84,10 @@ describeLive('the catalog mode on the containers', () => {
           oracle: ['MYPDCAT_CUSTOMERS', 'mypdcat.a.b', 'mypdcat_Orders'],
         }[dialect];
         expect(namesOf(body, 'table', home, mine)).toEqual([...tables].sort());
-        const views = dialect === 'postgresql' ? ['customer_counts', 'customer_names']
-          : dialect === 'oracle' ? ['MYPDCAT_CUSTOMER_NAMES', 'MYPDCAT_MV'] : ['customer_names'];
+        const views = {
+          postgresql: ['customer_counts', 'customer_names'],
+          oracle: ['MYPDCAT_CUSTOMER_NAMES', 'MYPDCAT_MV'],
+        }[dialect] || ['customer_names'];
         expect(namesOf(body, 'view', home, mine)).toEqual(views);
       });
 
@@ -176,8 +178,11 @@ describeLive('the catalog mode on the containers', () => {
         }[dialect];
         const WANTED = {
           mssql: {
-            procedure: ['close_month'], function: ['add_one', 'rows_of'], sequence: ['free_seq'],
-            trigger: ['customers_ins'], synonym: ['cust_syn'],
+            procedure: ['close_month', 'hidden_proc'],
+function: ['add_one', 'rows_of'],
+sequence: ['free_seq'],
+            trigger: ['customers_ins'],
+synonym: ['cust_syn'],
           },
           mysql: {
             procedure: ['close_month', 'twin'], function: ['add_one', 'twin'], trigger: ['customers_ins'],
@@ -189,8 +194,11 @@ describeLive('the catalog mode on the containers', () => {
             trigger: ['customers_ins'],
           },
           oracle: {
-            procedure: ['MYPDCAT_CLOSE_MONTH'], function: ['MYPDCAT_ADD_ONE'], sequence: ['MYPDCAT_FREE_SEQ'],
-            trigger: ['MYPDCAT_CUST_TRG'], synonym: ['MYPDCAT_SYN'],
+            procedure: ['MYPDCAT_CLOSE_MONTH'],
+function: ['MYPDCAT_ADD_ONE'],
+sequence: ['MYPDCAT_FREE_SEQ'],
+            trigger: ['MYPDCAT_CUST_TRG'],
+synonym: ['MYPDCAT_SYN'],
           },
         }[dialect];
 
@@ -409,11 +417,12 @@ describeLive('the catalog mode on the containers', () => {
   if (live.includes('postgresql')) {
     describe('postgresql: a kind the server cannot read', () => {
       const conn = connOf('postgresql');
+      let installed;
       beforeAll(async () => {
-        await runStatements('postgresql', conn, FIXTURES.postgresql.down);
-        expect(await runStatements('postgresql', conn, FIXTURES.postgresql.up)).toEqual([]);
+        installed = await withFixtures('postgresql', conn, FIXTURES.postgresql);
+        expect(installed.errors).toEqual([]);
       });
-      afterAll(() => runStatements('postgresql', conn, FIXTURES.postgresql.down));
+      afterAll(() => installed.remove());
 
       it('fails alone, in the middle of a transaction, and the kinds after it are still listed', async () => {
         // with a server of version 9 assumed, the functions are asked for by proisagg, which this
@@ -436,11 +445,12 @@ describeLive('the catalog mode on the containers', () => {
   if (live.includes('mssql')) {
     describe('mssql: a kind the server is too old for', () => {
       const conn = connOf('mssql');
+      let installed;
       beforeAll(async () => {
-        await runStatements('mssql', conn, FIXTURES.mssql.down);
-        expect(await runStatements('mssql', conn, FIXTURES.mssql.up)).toEqual([]);
+        installed = await withFixtures('mssql', conn, FIXTURES.mssql);
+        expect(installed.errors).toEqual([]);
       });
-      afterAll(() => runStatements('mssql', conn, FIXTURES.mssql.down));
+      afterAll(() => installed.remove());
 
       it('fails sequences alone when the version is older than 2012, and lists the rest', async () => {
         const body = await readCatalog({}, {}, conn, { op: 'outline', schemas: ['mypdcat'], major: 10 }).promise;

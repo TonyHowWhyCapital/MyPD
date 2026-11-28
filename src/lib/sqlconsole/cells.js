@@ -13,12 +13,12 @@
 export const MIN_WIDTH = 60;
 export const MAX_WIDTH = 420;
 export const MEASURED_ROWS = 200;
-const CHAR_WIDTH = 7.5;
-const PADDING = 26;
+export const CHAR_WIDTH = 7.5;
+export const PADDING = 26;
 
 // BIGINT, TINYINT, SMALLINT, INTEGER, NUMERIC, DECIMAL, FLOAT, REAL, DOUBLE: the driver sends
 // large ones as text, they still read as numbers
-const NUMERIC_TYPES = [-6, -5, 2, 3, 4, 5, 6, 7, 8];
+export const NUMERIC_TYPES = [-6, -5, 2, 3, 4, 5, 6, 7, 8];
 
 const isClipped = cell => cell !== null && typeof cell === 'object';
 const isPartial = cell => isClipped(cell)
@@ -153,9 +153,9 @@ const isWide = (code) => {
 };
 
 // Width of the start of a text in characters, a wide one counting two. Stops once the clamp is
-// out of reach, so a value of 32768 characters costs no more than a short one.
-const widthOf = (text) => {
-  const reach = MAX_WIDTH / CHAR_WIDTH;
+// out of reach, so a value of 32768 characters costs no more than a short one. A caller with a
+// wider clamp than the initial widths (a best fit) says how far it reaches.
+export const widthOf = (text, reach = MAX_WIDTH / CHAR_WIDTH) => {
   let units = 0;
   const chars = text.length;
   for (let i = 0; i < chars && units <= reach; i += 1) {

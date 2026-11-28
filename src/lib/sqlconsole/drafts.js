@@ -64,6 +64,10 @@ export const draftDir = (userDataDir, projectFile) => {
 
 const memory = new Map();
 
+// Whether a project without a file has query text that exists nowhere but here. The window
+// asks about it before it closes, whichever page is shown: the tab that typed it may be gone.
+export const memoryDraftsHeld = () => memory.size > 0;
+
 const inMemory = () => ({
   ids: () => Array.from(memory.keys()).sort((a, b) => a - b),
   read: id => memory.get(`${id}`) || emptyDraft(id),

@@ -45,7 +45,7 @@ import {
   catalogNamesOf, useCatalogHold, useCatalogTarget, useStaleAfterRun,
 } from './catalog/useCatalog';
 import {
-  bindRunKey, readSource, resizeEditor, revealRow, selectSpan, showMarks,
+  bindRunKey, insertNames, readSource, resizeEditor, revealRow, selectSpan, showMarks,
 } from './editor';
 import './style/index.less';
 
@@ -149,12 +149,16 @@ const SqlConsole = ({
   const catalogTarget = useCatalogTarget(dataSource, draft, projectFile);
   useCatalogHold(catalogTarget, projectFile);
   useStaleAfterRun(run.state, getDataSource, projectFile);
+  const dialectNow = () => {
+    const latest = getDataSource();
+    return dialectOfConn(latest, pickConn(latest, draft.connKey));
+  };
   const namesRef = useRef(null);
   namesRef.current = () => {
     const latest = getDataSource();
     return {
       names: joinNames(catalogNamesOf(catalogTarget && catalogTarget.key), modelNames(latest)),
-      dialect: dialectOfConn(latest, pickConn(latest, draft.connKey)),
+      dialect: dialectNow(),
       labels: { table: tr('names.table'), view: tr('names.view'), database: tr('names.database') },
     };
   };
@@ -166,6 +170,7 @@ const SqlConsole = ({
     runObject: (sql, subject) => requestPlan({
       text: sql, base: 0, baseLine: 1, scope: 'object', editorText: null,
     }, subject),
+    insertNames: refs => aceRef.current && insertNames(aceRef.current, refs, dialectNow()),
     shell: { getDataSource, getConfig, projectFile },
   };
 
@@ -244,6 +249,7 @@ const SqlConsole = ({
         target={catalogTarget}
         draftId={draftId}
         shown={activeKey === tabKey}
+        idle={run.state.phase === 'idle'}
         width={sidebar.width}
         folded={sidebar.folded}
         onFold={sidebar.setFolded}

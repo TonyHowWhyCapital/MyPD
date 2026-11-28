@@ -138,6 +138,15 @@ export default {
           notNull: '非空',
           unique: '唯一',
         },
+        action: {
+          firstRows: '查看前几行',
+          insertName: '插入名称',
+          copyName: '复制名称',
+          refreshObject: '刷新',
+          refresh: '刷新',
+        },
+        busy: '这个标签页正在执行查询，请先停止它，或等它结束。',
+        copied: '已复制',
         note: {
           loading: '正在读取…',
           cancel: '取消',
@@ -290,6 +299,15 @@ export default {
           notNull: 'not null',
           unique: 'unique',
         },
+        action: {
+          firstRows: 'Show first rows',
+          insertName: 'Insert name',
+          copyName: 'Copy name',
+          refreshObject: 'Refresh',
+          refresh: 'Refresh',
+        },
+        busy: 'A query is running in this tab. Stop it or wait for it first.',
+        copied: 'Copied',
         note: {
           loading: 'Loading…',
           cancel: 'Cancel',
@@ -319,6 +337,7 @@ export default {
       catalog: {
         kind: { table: '資料表' },
         folder: { columns: '欄位', keys: '索引鍵' },
+        action: { firstRows: '檢視前幾列' },
       },
       column: {
         message: '訊息',

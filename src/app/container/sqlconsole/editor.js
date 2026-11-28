@@ -4,6 +4,8 @@
 // Keys are bound inside ace: the CodeEditor wrapper swallows Enter, and window.onkeydown
 // belongs to Cmd/Ctrl+S.
 
+import { dropEdit, typingAt } from '../../../lib/sqlconsole/typing';
+
 const MARK_CLASS = 'chiner-sqlconsole-mark';
 const LINE_CLASS = 'chiner-sqlconsole-mark-line';
 
@@ -107,4 +109,57 @@ export const selectSpan = (ace, span) => {
 /** Brings a row into view without moving the cursor. */
 export const revealRow = (ace, row) => {
   ace.scrollToLine(row, true, true, () => {});
+};
+
+/**
+ * Replaces the span of an Edit and puts the caret where it says. The completer, the drop and the
+ * inserts of the database tree change the text this one way.
+ * @param {Object} ace
+ * @param {{from: number, to: number, text: string, caret: number}} edit
+ */
+export const applyEdit = (ace, edit) => {
+  const { doc } = ace.session;
+  ace.session.replace(
+    { start: doc.indexToPosition(edit.from), end: doc.indexToPosition(edit.to) }, edit.text);
+  ace.selection.moveToPosition(doc.indexToPosition(edit.caret));
+};
+
+/**
+ * Runs `change` as one undo step of its own. ace joins consecutive changes into one step while
+ * they come close together (the session's mergeUndoDeltas), so a name inserted a moment after
+ * typing would be undone along with it. Marking the group before and after, inside an operation
+ * of its own command name, makes Ctrl+Z take back exactly this change and nothing typed before or
+ * after it. The text goes through ace, never through the draft: react-ace's setValue would drop
+ * the undo history, and the change event then updates the draft as it does for typing.
+ * @param {Object} ace
+ * @param {string} name   the command the operation is of
+ * @param {() => void} change
+ */
+const asOneStep = (ace, name, change) => {
+  ace.session.markUndoGroup();
+  ace.startOperation({ command: { name } });
+  change();
+  ace.endOperation();
+  ace.session.markUndoGroup();
+};
+
+/**
+ * Names at the cursor, spaced like a drop and written by their own rule (writeName). A read-only
+ * editor is left alone.
+ * @param {Object} ace
+ * @param {import('../../../lib/sqlconsole/names').NameRef[]} refs
+ * @param {string} dialect
+ */
+export const insertNames = (ace, refs, dialect) => {
+  if (ace.getReadOnly()) {
+    return;
+  }
+  const { session } = ace;
+  const pos = ace.getCursorPosition();
+  const line = session.getLine(pos.row);
+  const before = session.getTextRange({ start: { row: 0, column: 0 }, end: pos });
+  const { where } = typingAt(before, line.slice(pos.column), dialect);
+  asOneStep(ace, 'catalogInsert', () => applyEdit(ace, dropEdit(
+    refs, before.length, line[pos.column - 1] || '', line[pos.column] || '', dialect, where)));
+  ace.focus();
 };

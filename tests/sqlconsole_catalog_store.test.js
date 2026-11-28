@@ -294,17 +294,26 @@ describe('details', () => {
     expect(view(key).sources.get(objectId(refs[0]))).toBeUndefined();
   });
 
-  test('a refreshed object forgets its details and definition, and only when they are settled', async () => {
+  test('a refreshed object reads its details again and forgets its definition, once they are settled', async () => {
     const key = await loaded();
     ask(key, { type: 'details', ref: ref('a') }, shell);
     ask(key, { type: 'refreshObject', ref: ref('a') }, shell);
     expect(view(key).details.get(objectId(ref('a'))).status).toBe('loading');
+    expect(fake.log.details).toHaveLength(1);
     fake.log.details[0].resolve([detail(1)]);
     await flush();
+    ask(key, { type: 'source', ref: ref('a') }, shell);
+    fake.log.source[0].resolve({
+      text: 'create', origin: 'database', truncated: false, length: 6,
+    });
+    await flush();
     ask(key, { type: 'refreshObject', ref: ref('a') }, shell);
-    expect(view(key).details.has(objectId(ref('a')))).toBe(false);
-    ask(key, { type: 'details', ref: ref('a') }, shell);
+    expect(view(key).details.get(objectId(ref('a'))).status).toBe('loading');
+    expect(view(key).sources.has(objectId(ref('a')))).toBe(false);
     expect(fake.log.details).toHaveLength(2);
+    fake.log.details[1].resolve([detail(2)]);
+    await flush();
+    expect(view(key).details.get(objectId(ref('a')))).toEqual(detail(2));
   });
 });
 

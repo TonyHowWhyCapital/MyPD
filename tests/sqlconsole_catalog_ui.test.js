@@ -4,14 +4,17 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
-import { FormatMessage, __editors as editors } from 'components';
+import { FormatMessage, Message, __editors as editors } from 'components';
 import SqlConsole from '../src/app/container/sqlconsole';
+import { Copy } from '../src/lib/event_tool';
 import { getUiState, setUiState } from '../src/lib/middle';
+import { readTableDrag } from '../src/lib/table_drag';
+import { startRun } from '../src/lib/sqlconsole/run';
 import { schemaKey } from '../src/lib/sqlconsole/catalog/model';
 import { setCalls } from '../src/lib/sqlconsole/catalog/store';
 import { openDrafts } from '../src/lib/sqlconsole/drafts';
 import {
-  dataSource, harness, mount, outcomeOf, runs, tab, unmount,
+  PASSWORD, dataSource, harness, mount, outcomeOf, press, runs, tab, unmount,
 } from './sqlconsole_ui_fake';
 import { splitters } from './sqlconsole_components_fake';
 import {
@@ -68,6 +71,8 @@ beforeEach(() => {
     body: { width: 1000, height: 600 }, tree: { width: 240, height: 440 },
   });
   global.mockListRenders = 0;
+  Copy.mockClear();
+  Message.warring.mockClear();
 });
 
 const outline = outlineOf({ dialect: 'mysql', schemas: null, database: 'sales' });
@@ -102,14 +107,18 @@ const rowsOf = () => Array.from(tab.container.querySelectorAll('.chiner-sqlconso
 const labels = () => rowsOf().map(r => r.textContent);
 const rowOf = label => rowsOf().find(r => r.textContent.startsWith(label));
 const dbl = row => act(() => { Simulate.doubleClick(row); });
+// the caret opens or closes a row whatever a double click does with it
+const caret = row => act(() => {
+  Simulate.click(row.querySelector('.chiner-sqlconsole-catalog-caret'));
+});
 const sidebar = () => tab.container.querySelector('.chiner-sqlconsole-catalog');
 const linkOf = text => Array.from(tab.container.querySelectorAll('.chiner-sqlconsole-catalog-note-link'))
   .find(a => a.textContent === text);
 
-const loaded = async (more) => {
+const loaded = async (more, names) => {
   const ace = mount();
   await settle();
-  await answerWith(fake.log.outline, 0, answer(more));
+  await answerWith(fake.log.outline, 0, answer(more, names));
   return ace;
 };
 
@@ -171,7 +180,7 @@ describe('the tree appears for the tab\'s target', () => {
 describe('opening a table', () => {
   test('shows its columns at once when the outline carried them, and asks for nothing', async () => {
     await loaded({ columns: new Map([[orders.id, columns]]) });
-    dbl(rowOf('orders'));
+    caret(rowOf('orders'));
     expect(labels()).toContain('欄位');
     expect(rowOf('id').textContent).toBe('idint不可為空');
     expect(fake.log.details).toHaveLength(0);
@@ -179,7 +188,7 @@ describe('opening a table', () => {
 
   test('after a note row when it did not, and the answer replaces the note', async () => {
     await loaded();
-    dbl(rowOf('orders'));
+    caret(rowOf('orders'));
     await settle();
     expect(labels()).toContain('正在讀取…取消');
     expect(fake.log.details).toHaveLength(1);
@@ -194,7 +203,7 @@ describe('opening a table', () => {
 
   test('its indexes and keys load when their folder opens, and not before', async () => {
     await loaded({ columns: new Map([[orders.id, columns]]) });
-    dbl(rowOf('orders'));
+    caret(rowOf('orders'));
     await settle();
     expect(fake.log.details).toHaveLength(0);
     dbl(rowOf('索引'));
@@ -211,7 +220,7 @@ describe('opening a table', () => {
 
   test('a failure says why and its Retry asks again', async () => {
     await loaded();
-    dbl(rowOf('orders'));
+    caret(rowOf('orders'));
     await settle();
     fake.log.details[0].reject(failure('IO', 'tool broke'));
     await settle();
@@ -338,7 +347,7 @@ describe('a refresh', () => {
 
   test('keeps what was open, and asks again for what is open', async () => {
     await loaded();
-    dbl(rowOf('orders'));
+    caret(rowOf('orders'));
     await settle();
     await answerWith(fake.log.details, 0, [{
       status: 'ready', value: { kind: 'table', columns, indexes: [], keys: [] },
@@ -574,5 +583,167 @@ describe('what the tab did before', () => {
     expect(ace.getValue()).toBe('SELECT 1');
     act(() => { ace.state.commands.sqlConsoleRun.exec(); });
     expect(runs[0].plan.maxRows).toBe(100);
+  });
+});
+
+describe('working from the tree', () => {
+  const menuItems = () => Array.from(tab.container.querySelectorAll('.fake-menu li'));
+  const rightClick = row => act(() => {
+    Simulate.contextMenu(row, { clientX: 30, clientY: 40 });
+  });
+  const choose = key => act(() => { menuItems().find(li => li.className === key).click(); });
+  const opened = async (more, names) => {
+    const ace = await loaded(more, names);
+    act(() => ace.type('SELECT 99'));
+    return ace;
+  };
+  const transfer = () => ({
+    data: {},
+    get types() { return Object.keys(this.data); },
+    setData(type, value) { this.data[type] = value; },
+    getData(type) { return this.data[type] || ''; },
+  });
+
+  test('a double click on a table runs its first rows as the tab\'s run, and the editor keeps its text', async () => {
+    const ace = await opened();
+    dbl(rowOf('orders'));
+    expect(startRun).toHaveBeenCalledTimes(1);
+    const { plan } = runs[0];
+    expect(plan).toMatchObject({ scope: 'object', text: null, subject: orders.ref, maxRows: 1000 });
+    expect(plan.units.map(u => u.sql)).toEqual(['SELECT * FROM orders']);
+    expect(JSON.stringify(plan)).not.toContain(PASSWORD);
+    expect(ace.getValue()).toBe('SELECT 99');
+    expect(tab.container.querySelector('.btn').textContent).toBe('停止');
+    act(() => { tab.container.querySelector('.btn').click(); });
+    expect(runs[0].cancel).toHaveBeenCalledTimes(1);
+  });
+
+  test('Enter does the same on the selected row', async () => {
+    await opened();
+    act(() => { Simulate.click(rowOf('order_items')); });
+    act(() => {
+      Simulate.keyDown(tab.container.querySelector('.chiner-sqlconsole-catalog-tree'), { key: 'Enter' });
+    });
+    expect(runs[0].plan.units.map(u => u.sql)).toEqual(['SELECT * FROM order_items']);
+  });
+
+  test('is refused while a run goes on and while the question waits, with a word to say so', async () => {
+    const ace = await opened();
+    press(ace);
+    dbl(rowOf('orders'));
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(Message.warring).toHaveBeenCalledWith({ title: '這個分頁正在執行查詢，請先停止它，或等它結束。' });
+    act(() => runs[0].finish(outcomeOf(runs[0].plan, [[{ kind: 'count', count: 1 }]])));
+    Message.warring.mockClear();
+    act(() => ace.type('DROP TABLE t'));
+    press(ace);
+    dbl(rowOf('orders'));
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(Message.warring).toHaveBeenCalledTimes(1);
+  });
+
+  test('the menu of a table has an icon on every item, and its run greyed while a run goes on', async () => {
+    const ace = await opened();
+    rightClick(rowOf('orders'));
+    expect(menuItems().map(li => li.textContent)).toEqual([
+      'fa-table|檢視前幾列', 'fa-i-cursor|插入名稱', 'fa-copy|複製名稱', 'fa-refresh|重新整理',
+    ]);
+    expect(menuItems().every(li => li.textContent.split('|')[0].length > 0)).toBe(true);
+    expect(menuItems().map(li => li.style.opacity)).toEqual(['', '', '', '']);
+    press(ace);
+    rightClick(rowOf('orders'));
+    expect(menuItems().map(li => li.style.opacity)).toEqual(['0.45', '', '', '']);
+    choose('firstRows');
+    expect(Message.warring).toHaveBeenCalledTimes(1);
+    expect(startRun).toHaveBeenCalledTimes(1);
+  });
+
+  test('a row with nothing to do has no menu, and a group has Refresh', async () => {
+    await opened();
+    rightClick(rowOf('資料表'));
+    expect(menuItems().map(li => li.className)).toEqual(['refresh']);
+    caret(rowOf('orders'));
+    rightClick(rowOf('欄位'));
+    expect(menuItems()).toHaveLength(1);
+  });
+
+  test('insert name puts the name at the cursor as one step of its own, and the draft follows', async () => {
+    const ace = await opened();
+    ace.state.operations.length = 0;
+    rightClick(rowOf('orders'));
+    choose('insertName');
+    expect(ace.state.operations).toEqual(['mark', 'start catalogInsert', 'end', 'mark']);
+    expect(ace.getValue()).toBe('SELECT 99 orders');
+    expect(editors[0].focus).toHaveBeenCalled();
+  });
+
+  test('a name is written as stored: a reserved word or a space is quoted', async () => {
+    const ace = await opened({}, [table(null, 'order'), table(null, 'Order Items')]);
+    act(() => ace.type('SELECT * FROM '));
+    dbl(rowOf('order'));
+    expect(startRun).toHaveBeenCalledTimes(1);
+    expect(runs[0].plan.units[0].sql).toBe('SELECT * FROM `order`');
+    act(() => runs[0].finish(outcomeOf(runs[0].plan, [[{ kind: 'count', count: 1 }]])));
+    rightClick(rowOf('Order Items'));
+    choose('insertName');
+    expect(ace.getValue()).toBe('SELECT * FROM `Order Items`');
+  });
+
+  test('a column is inserted by a double click, and copied by the menu', async () => {
+    const ace = await opened({ columns: new Map([[orders.id, columns]]) });
+    caret(rowOf('orders'));
+    dbl(rowOf('id'));
+    expect(ace.getValue()).toBe('SELECT 99 id');
+    rightClick(rowOf('note'));
+    expect(menuItems().map(li => li.className)).toEqual(['insertName', 'copyName']);
+    choose('copyName');
+    expect(Copy).toHaveBeenCalledWith('note', '已複製');
+  });
+
+  test('copy writes the name as SQL does, and Ctrl+C copies the selected row', async () => {
+    await opened();
+    act(() => { Simulate.click(rowOf('orders')); });
+    act(() => {
+      Simulate.keyDown(tab.container.querySelector('.chiner-sqlconsole-catalog-tree'), {
+        key: 'c', ctrlKey: true,
+      });
+    });
+    expect(Copy).toHaveBeenCalledWith('orders', '已複製');
+  });
+
+  test('objects and columns are dragged with their name as stored, and nothing else is', async () => {
+    await opened({ columns: new Map([[orders.id, columns]]) });
+    caret(rowOf('orders'));
+    const draggable = row => row.getAttribute('draggable');
+    expect(draggable(rowOf('orders'))).toBe('true');
+    expect(draggable(rowOf('id'))).toBe('true');
+    expect(draggable(rowOf('資料表'))).toBe('false');
+    expect(draggable(rowOf('欄位'))).toBe('false');
+    const dataTransfer = transfer();
+    act(() => { Simulate.dragStart(rowOf('order_items'), { dataTransfer }); });
+    expect(dataTransfer.effectAllowed).toBe('copy');
+    expect(readTableDrag(dataTransfer)).toEqual([{
+      source: 'database', parts: ['order_items'], style: outline.style,
+    }]);
+  });
+
+  test('refresh of a table reads its details again, of a group the whole catalog', async () => {
+    await opened({ columns: new Map([[orders.id, columns]]) });
+    rightClick(rowOf('orders'));
+    choose('refreshObject');
+    await settle();
+    expect(fake.log.details).toHaveLength(1);
+    expect(fake.log.details[0].arg).toEqual([orders.ref]);
+    rightClick(rowOf('資料表'));
+    choose('refresh');
+    await settle();
+    expect(fake.log.outline).toHaveLength(2);
+  });
+
+  test('nothing is offered while the catalog is not read', async () => {
+    mount();
+    await settle();
+    rightClick(rowOf('Main'));
+    expect(menuItems()).toHaveLength(0);
   });
 });

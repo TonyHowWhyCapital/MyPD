@@ -18,6 +18,7 @@ import { getPrefix } from '../../../lib/prefixUtil';
 import { LIMIT_OTHER, LIMIT_TABLE, rankNames } from '../../../lib/sqlconsole/names';
 import { completionEdit, dropEdit, typingAt } from '../../../lib/sqlconsole/typing';
 import { isTableDrag, readTableDrag } from '../../../lib/table_drag';
+import { applyEdit } from './editor';
 
 const COMPLETER_ID = 'sqlConsoleTableNames';
 // above every score ace gives: a keyword scores 0, a local word at most the words of the text
@@ -103,18 +104,10 @@ const typingOf = (editor, dialect) => {
   return { typing: typingAt(before, session.getLine(pos.row).slice(pos.column), dialect), before };
 };
 
-// Replaces the span of an Edit and puts the caret where it says
-const applyEdit = (editor, edit) => {
-  const { doc } = editor.session;
-  editor.session.replace(
-    { start: doc.indexToPosition(edit.from), end: doc.indexToPosition(edit.to) }, edit.text);
-  editor.selection.moveToPosition(doc.indexToPosition(edit.caret));
-};
-
 /**
- * Drops of table names from the model tree. ace itself refuses them: its canAccept wants
- * text/plain (ace.js:4014-4019), so nothing of ace's drag handling runs and this is the only
- * handler that acts. Any other drag is left alone, and so is a read-only editor.
+ * Drops of table names from the model tree and from the database tree. ace itself refuses them:
+ * its canAccept wants text/plain (ace.js:4014-4019), so nothing of ace's drag handling runs and
+ * this is the only handler that acts. Any other drag is left alone, and so is a read-only editor.
  *   dragenter, dragover  preventDefault, dropEffect 'copy', and a caret mark where the names will
  *                        land, moved at most once per animation frame
  *   dragleave            enters and leaves are counted (the elements inside the editor fire them
@@ -226,8 +219,8 @@ export const attachTableNames = (ace, read) => {
   // rows), and ace sorts by exactMatch, $score, caption (:2293-2296).
   //   caption      the physical name, whole; ace highlights the typed letters in it
   //   value        read by ace to close the popup when its only row is what was typed
-  //   meta         `訂單日誌 · 資料表`: the display name, cut, and the kind; `· db` after a name
-  //                the database gave
+  //   meta         `訂單日誌 · 資料表`: the display name, cut, and the kind; the mark of the
+  //                database after a name it gave
   //   entry        what insertMatch writes: an entry knows how it is written (writeName)
   const rowOf = ({ entry }, index, table, labels) => ({
     caption: entry.name,

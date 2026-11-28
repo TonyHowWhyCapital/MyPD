@@ -49,8 +49,8 @@ export const KEEP_SOURCES = 20;
  *   | {type: 'retry', request: Request}      a load that failed starts again
  *   | {type: 'cancel', lane: 'outline'|'details'|'source'}
  *   | {type: 'refresh'}                      the whole target, behind what is shown
- *   | {type: 'refreshObject', ref: import('./model').ObjectRef}} Request  the details and the
- *   definition of one object are forgotten; the sidebar asks again for what is open
+ *   | {type: 'refreshObject', ref: import('./model').ObjectRef}} Request  the details of one
+ *   object are read again and its definition is forgotten
  */
 
 /**
@@ -429,13 +429,16 @@ const REFRESHES = {
     });
     pump(entry, 'outline');
   },
-  refreshObject(entry, { ref }) {
-    const id = objectId(ref);
+  // The details of one object are read again, and its definition is forgotten (the next opening
+  // asks for it). What the outline said of its columns stays until its own details arrive.
+  refreshObject(entry, request, shell) {
+    const id = objectId(request.ref);
     const forget = (map) => {
       const load = map.get(id);
       return load && load.status !== 'loading' ? withoutKey(map, id) : map;
     };
     change(entry, { details: forget(entry.view.details), sources: forget(entry.view.sources) });
+    STARTS.details(entry, request, shell);
   },
 };
 

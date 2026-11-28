@@ -13,7 +13,14 @@ const lookup = (id, data) => `${require('lodash').get(require('../src/lang').def
 // a stand-in for ace: text, a selection of offsets, and what the tab does to it
 const makeAce = () => {
   const state = {
-    text: '', selection: null, annotations: [], markers: [], commands: {}, id: 0,
+    text: '',
+    selection: null,
+    annotations: [],
+    markers: [],
+    commands: {},
+    id: 0,
+    operations: [],
+    cursor: null,
   };
   const position = (i) => {
     const before = state.text.slice(0, i);
@@ -33,6 +40,7 @@ const makeAce = () => {
     getValue: () => state.text,
     inMultiSelectMode: false,
     selection: {
+      moveToPosition: (pos) => { state.cursor = index(pos); },
       isEmpty: () => !state.selection || state.selection.start === state.selection.end,
       setSelectionRange: (r) => { state.selection = { start: index(r.start), end: index(r.end) }; },
     },
@@ -42,6 +50,12 @@ const makeAce = () => {
       getTextRange: r => state.text.slice(index(r.start), index(r.end)),
       getLine: row => state.text.split('\n')[row] || '',
       doc: { positionToIndex: index, indexToPosition: position },
+      markUndoGroup: () => state.operations.push('mark'),
+      // the change event of ace follows a replacement, and the tab's draft follows the event
+      replace: (r, text) => {
+        state.text = state.text.slice(0, index(r.start)) + text + state.text.slice(index(r.end));
+        state.change({ target: { value: state.text } });
+      },
       setAnnotations: (a) => { state.annotations = a; },
       clearAnnotations: () => { state.annotations = []; },
       addMarker: (r, cls, type) => {
@@ -54,7 +68,10 @@ const makeAce = () => {
     commands: { addCommand: (c) => { state.commands[c.name] = c; } },
     on: jest.fn(),
     container: global.document.createElement('div'),
-    getCursorPosition: () => position(state.text.length),
+    getCursorPosition: () => position(state.cursor === null ? state.text.length : state.cursor),
+    getReadOnly: () => !!state.readOnly,
+    startOperation: ({ command }) => state.operations.push(`start ${command.name}`),
+    endOperation: () => state.operations.push('end'),
     resize: jest.fn(),
     focus: jest.fn(),
     scrollToLine: jest.fn(),
@@ -62,6 +79,7 @@ const makeAce = () => {
     select: (from, to) => { state.selection = { start: from, end: to }; },
     type: (text) => {
       state.text = text;
+      state.cursor = null;
       state.selection = null;
       state.change({ target: { value: text } });
     },
@@ -101,6 +119,11 @@ export const componentsMock = () => {
     }),
     Select,
     CodeEditor,
+    // the menu is there while it has a position and items, as the real one is shown
+    ContextMenu: ({ menus, position, menuClick }) => (position && (position.left || position.top)
+      ? R.createElement('ul', { className: 'fake-menu' }, menus.map(m => R.createElement('li', {
+        key: m.key, className: m.key, style: m.style, onClick: e => menuClick(e, m),
+      }, `${m.icon}|${m.name}`))) : null),
     openModal: jest.fn(() => ({ close: jest.fn() })),
     Download: jest.fn(),
     Message: { success: jest.fn(), warring: jest.fn() },

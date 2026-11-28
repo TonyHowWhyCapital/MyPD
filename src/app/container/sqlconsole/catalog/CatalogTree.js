@@ -156,6 +156,11 @@ const CatalogTree = ({
       on.primary(found);
       return;
     }
+    if (e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey) && found) {
+      e.preventDefault();
+      on.copy(found);
+      return;
+    }
     const move = keyMove(rows, selected, e.key, Math.max(1, Math.floor(size.height / ROW_HEIGHT)));
     if (move.select === null && move.toggle === null) {
       return;

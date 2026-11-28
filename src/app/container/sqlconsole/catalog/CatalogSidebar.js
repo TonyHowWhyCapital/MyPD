@@ -18,9 +18,14 @@
 import React, {
   useEffect, useMemo, useRef, useState,
 } from 'react';
-import { FormatMessage, Icon } from 'components';
+import {
+  ContextMenu, FormatMessage, Icon, Message,
+} from 'components';
 import { getPrefix } from '../../../../lib/prefixUtil';
+import { Copy } from '../../../../lib/event_tool';
+import { writeCatalogDrag } from '../../../../lib/table_drag';
 import { ask } from '../../../../lib/sqlconsole/catalog/store';
+import { actionById, menuFor, primaryAction } from '../../../../lib/sqlconsole/catalog/actions';
 import { KIND, NODE_ICONS } from '../../../../lib/sqlconsole/catalog/kinds';
 import { recall, remember } from '../../../../lib/sqlconsole/catalog/memo';
 import {
@@ -45,8 +50,29 @@ const withColumns = (open, row) => {
   return open;
 };
 
+// What each effect of the actions does, and the only place that does it. `host` is what the tab
+// lends (hostRef.current): the run, the editor, the shell of the calls.
+const PERFORM = {
+  run: ({ sql, subject }, { host }) => {
+    host.runObject(sql, subject) === 'busy' && Message.warring({ title: tr('busy') });
+  },
+  insertName: ({ parts, style }, { host }) => host.insertNames([{ source: 'database', parts, style }]),
+  copy: ({ text }) => Copy(text, tr('copied')),
+  ask: ({ request }, { key, host }) => ask(key, request, host.shell),
+};
+
+/**
+ * Carries out one Effect of lib/sqlconsole/catalog/actions.js.
+ * @param {import('../../../../lib/sqlconsole/catalog/actions').Effect} effect
+ * @param {{key: string, host: Object}} where
+ */
+export const perform = (effect, where) => PERFORM[effect.type](effect, where);
+
+// a menu item that cannot act now is greyed; ContextMenu has no disabled items, only a style
+const GREYED = { opacity: 0.45 };
+
 const CatalogPane = ({
-  target, draftId, shown, onFold, hostRef,
+  target, draftId, shown, idle, onFold, hostRef,
 }) => {
   const base = `${getPrefix()}-sqlconsole-catalog`;
   const { key } = target;
@@ -77,8 +103,11 @@ const CatalogPane = ({
     }
   }, [rows, view && view.stale, shown]);
 
+  const [menu, setMenu] = useState(null);
+  // what the actions are asked with: nothing is offered on rows of a catalog that is not read
+  const ctx = outline && outline.status === 'ready' ? { idle, outline: outline.value } : null;
   const latest = useRef(null);
-  latest.current = { rows, expanded };
+  latest.current = { rows, expanded, ctx };
   const on = useMemo(() => {
     const update = patch => setState(now => ({ ...now, ...patch }));
     const toggle = (id) => {
@@ -92,10 +121,47 @@ const CatalogPane = ({
       }
       update({ expanded: next });
     };
+    const act = (action, row) => {
+      const { ctx: now } = latest.current;
+      const why = action.blocked(now);
+      if (why) {
+        Message.warring({ title: tr(why) });
+        return;
+      }
+      perform(action.effect(row.node, now), { key, host: hostRef.current });
+    };
+    // the parts and the style a row is dragged by: the rows of objects and columns have them
+    const named = row => (latest.current.ctx && ['object', 'column'].includes(row.node.type)
+      ? actionById('insertName').effect(row.node, latest.current.ctx) : null);
     return {
       select: setSelected,
       toggle,
-      primary: row => row.expandable && toggle(row.id),
+      primary: (row) => {
+        const action = latest.current.ctx && primaryAction(row);
+        if (action) {
+          act(action, row);
+        } else if (row.expandable) {
+          toggle(row.id);
+        }
+      },
+      menu: (e, row) => {
+        const { ctx: now } = latest.current;
+        e.preventDefault();
+        setSelected(row.id);
+        now && menuFor(row, now).length > 0
+          && setMenu({ position: { left: e.clientX, top: e.clientY }, row });
+      },
+      menuClick: (e, item, row) => act(actionById(item.key), row),
+      copy: (row) => {
+        const { ctx: now } = latest.current;
+        now && menuFor(row, now).some(item => item.key === 'copyName')
+          && act(actionById('copyName'), row);
+      },
+      draggable: row => !!named(row),
+      dragStart: (e, row) => {
+        const { parts, style } = named(row);
+        writeCatalogDrag(e.dataTransfer, [{ parts, style }]);
+      },
       cancel: lane => ask(key, { type: 'cancel', lane }, hostRef.current.shell),
       ask: request => ask(key, request, hostRef.current.shell),
       scrolled: scroll => update({ scroll }),
@@ -138,6 +204,16 @@ const CatalogPane = ({
       />
     </div>
     <CatalogTree rows={rows} selected={selected} scroll={state.scroll} on={on}/>
+    {menu && ctx && <ContextMenu
+      position={menu.position}
+      menus={menuFor(menu.row, ctx).map(item => ({
+        key: item.key,
+        icon: item.icon,
+        name: tr(`action.${item.key}`),
+        style: item.blocked ? GREYED : undefined,
+      }))}
+      menuClick={(e, item) => on.menuClick(e, item, menu.row)}
+    />}
   </React.Fragment>;
 };
 
@@ -148,13 +224,14 @@ const CatalogPane = ({
  * @param {string} props.draftId
  * @param {boolean} props.shown       the tab is the one in front: nothing is asked of a tab that
  *   is not
+ * @param {boolean} props.idle        the tab's run is idle: the actions that run need it
  * @param {number} props.width
  * @param {boolean} props.folded      drawn as a rail, by choice or for lack of room
  * @param {(folded: boolean) => void} props.onFold   stable
  * @param {{current: {shell: Object}}} props.hostRef  stable; .current is new on each tab render
  */
 const CatalogSidebar = ({
-  target, draftId, shown, width, folded, onFold, hostRef,
+  target, draftId, shown, idle, width, folded, onFold, hostRef,
 }) => {
   const base = `${getPrefix()}-sqlconsole-catalog`;
   if (folded) {
@@ -174,6 +251,7 @@ const CatalogSidebar = ({
         target={target}
         draftId={draftId}
         shown={shown}
+        idle={idle}
         onFold={onFold}
         hostRef={hostRef}
       />

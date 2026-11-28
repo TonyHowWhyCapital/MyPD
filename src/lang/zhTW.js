@@ -2400,6 +2400,15 @@ export default {
         "notNull": "不可為空",
         "unique": "唯一"
       },
+      "action": {
+        "firstRows": "檢視前幾列",
+        "insertName": "插入名稱",
+        "copyName": "複製名稱",
+        "refreshObject": "重新整理",
+        "refresh": "重新整理"
+      },
+      "busy": "這個分頁正在執行查詢，請先停止它，或等它結束。",
+      "copied": "已複製",
       "note": {
         "loading": "正在讀取…",
         "cancel": "取消",

@@ -219,6 +219,8 @@ Modal.confirm = ({title, message, onOk, onCancel: cancelCallback}) => {
     small: true,
     title: <span><Icon type='fa-question'/>{title}</span>,
     status: 'warring',
+    // Esc and the x are a cancel too; without this the caller of onCancel waits for ever.
+    onClose: onCancel,
     buttons: [
       <Button key='onOK' onClick={onOK} type='primary'>
         <FormatMessage id='button.ok'/>

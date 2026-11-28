@@ -54,6 +54,7 @@ jest.mock('components', () => {
         : range(0, 0)),
       session: {
         getTextRange: r => state.text.slice(index(r.start), index(r.end)),
+        getLine: row => state.text.split('\n')[row] || '',
         doc: { positionToIndex: index, indexToPosition: position },
         setAnnotations: (a) => { state.annotations = a; },
         clearAnnotations: () => { state.annotations = []; },
@@ -65,6 +66,8 @@ jest.mock('components', () => {
         removeMarker: (id) => { state.markers = state.markers.filter(m => m.id !== id); },
       },
       commands: { addCommand: (c) => { state.commands[c.name] = c; } },
+      on: jest.fn(),
+      getCursorPosition: () => position(state.text.length),
       resize: jest.fn(),
       focus: jest.fn(),
       scrollToLine: jest.fn(),
@@ -484,6 +487,51 @@ describe('the response', () => {
     act(() => ace.type(`${script} `));
     expect(ace.state.annotations).toEqual([]);
     expect(ace.state.markers).toEqual([]);
+  });
+});
+
+describe('table names in the editor', () => {
+  const withModel = (extra) => {
+    const model = {
+      ...dataSource,
+      entities: [{ id: '1', defKey: 'orders', defName: '訂單' }, { id: '2', defKey: 'order_items' }],
+      views: [{ id: '3', defKey: 'v_orders', defName: '訂單檢視' }],
+      ...extra,
+    };
+    return { dataSource: model, getDataSource: () => model };
+  };
+  const rowsOf = (ace) => {
+    const found = [];
+    ace.completers[0].getCompletions(ace, ace.session, ace.getCursorPosition(), '', (e, rows) => {
+      found.push(...rows);
+    });
+    return found;
+  };
+
+  test('the tab attaches them to its editor when the editor loads, and to no other', () => {
+    const ace = mount();
+    expect(ace.completers.map(c => c.id)).toEqual(['sqlConsoleTableNames']);
+    expect(ace.on).toHaveBeenCalledWith('beforeEndOperation', expect.any(Function));
+    const other = mount();
+    expect(other).not.toBe(ace);
+    expect(other.completers).not.toBe(ace.completers);
+  });
+
+  test('the rows come from the model, with the kind written in the language of the tab', () => {
+    const ace = mount(withModel());
+    act(() => ace.type('select * from ord'));
+    expect(rowsOf(ace).map(row => [row.caption, row.meta])).toEqual([
+      ['orders', '訂單 · 資料表'], ['order_items', '資料表'], ['v_orders', '訂單檢視 · 檢視表'],
+    ]);
+  });
+
+  test('the model of the moment is read: a table added later is offered with no new load', () => {
+    let model = withModel();
+    const ace = mount({ dataSource: model.dataSource, getDataSource: () => model.dataSource });
+    act(() => ace.type('select * from zeta'));
+    expect(rowsOf(ace)).toEqual([]);
+    model = withModel({ entities: [{ id: '9', defKey: 'zeta_log' }] });
+    expect(rowsOf(ace).map(row => row.caption)).toEqual(['zeta_log']);
   });
 });
 

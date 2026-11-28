@@ -47,9 +47,24 @@ describe('did a run change what the tree lists', () => {
 
   test('a statement that failed changes nothing, and neither does one that was stopped', () => {
     expect(changesCatalog(runOf('DROP TABLE t', 'mysql', [bad]))).toBe(false);
+    expect(changesCatalog(runOf('DROP TABLE dbo.missing', 'mssql', [bad]))).toBe(false);
+    expect(changesCatalog(runOf('CREATE TABLE t (a int, b int)', 'mssql', [bad]))).toBe(false);
     const stopped = runOf('DROP TABLE t', 'mysql', [[ok]]);
     stopped.units[0].cancelled = true;
     expect(changesCatalog(stopped)).toBe(false);
+  });
+
+  test('a unit of several statements that failed or was stopped part-way may have run the others', () => {
+    // SQL Server goes on with a batch after most errors: a was dropped, missing was not
+    expect(changesCatalog(runOf('DROP TABLE dbo.a\nDROP TABLE dbo.missing', 'mssql', [ok, bad])))
+      .toBe(true);
+    expect(changesCatalog(runOf('SELECT 1\nDROP TABLE dbo.a\nSELECT 1/0', 'mssql', [ok, bad])))
+      .toBe(true);
+    const stopped = runOf("CREATE TABLE dbo.a (id int)\nWAITFOR DELAY '00:01'", 'mssql', [ok]);
+    stopped.units[0].cancelled = true;
+    expect(changesCatalog(stopped)).toBe(true);
+    // nothing in it changes the catalog: no refresh, failed or not
+    expect(changesCatalog(runOf('SELECT 1\nSELECT 1/0', 'mssql', [ok, bad]))).toBe(false);
   });
 
   test('a unit that did not run does not count, and the ones that did, do, in any place', () => {
@@ -70,6 +85,9 @@ describe('did a run change what the tree lists', () => {
       "execute sp_rename 'a', 'b'",
       'SELECT a INTO t2 FROM t',
       'INSERT INTO t VALUES (1)\nDROP TABLE u',
+      'SET NOCOUNT ON\nSELECT * INTO dbo.copy FROM dbo.t',
+      "sp_rename 'a', 'b'",
+      "EXEC sys.sp_rename 'a', 'b'",
       'IF 1 = 1\nCREATE TABLE t (a int)',
       'CREATE PROCEDURE p AS SELECT 1\nGO\nSELECT 1',
     ])('yes: %s', (sql) => {
@@ -83,6 +101,14 @@ describe('did a run change what the tree lists', () => {
     ])('no: %s', (sql) => {
       expect(changesCatalog(runOf(sql, 'mssql', [ok]))).toBe(false);
     });
+  });
+
+  test('PostgreSQL makes a table with SELECT INTO too, and an INSERT from a SELECT makes none', () => {
+    expect(changesCatalog(runOf('SELECT * INTO new_t FROM t', 'postgresql', [ok]))).toBe(true);
+    expect(changesCatalog(runOf('WITH x AS (SELECT 1 AS a) SELECT a INTO new_t FROM x', 'postgresql', [ok])))
+      .toBe(true);
+    expect(changesCatalog(runOf('INSERT INTO t SELECT * FROM u', 'postgresql', [ok]))).toBe(false);
+    expect(changesCatalog(runOf('SELECT a FROM t', 'postgresql', [ok]))).toBe(false);
   });
 
   test('a run with nothing in it changes nothing', () => {

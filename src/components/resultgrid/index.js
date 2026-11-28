@@ -201,15 +201,17 @@ const ResultGrid = ({
     setWidths(pre => pre.map((w, at) => (fitted.has(at) ? fitted.get(at) : w)));
   }, [columns, rows]);
   const fitOne = useCallback(at => fit([at]), [fit]);
+  // the parent reaches the grid through the ref it gave, as the query tab's hostRef does
   useLayoutEffect(() => {
-    if (actions) {
-      actions.current = { fitAll: () => fit(columns.map((c, at) => at)) };
+    if (!actions) {
+      return undefined;
     }
+    /* eslint-disable no-param-reassign */
+    actions.current = { fitAll: () => fit(columns.map((c, at) => at)) };
     return () => {
-      if (actions) {
-        actions.current = null;
-      }
+      actions.current = null;
     };
+    /* eslint-enable no-param-reassign */
   }, [actions, fit, columns]);
   const openMenu = useCallback((e, target) => {
     e.preventDefault();

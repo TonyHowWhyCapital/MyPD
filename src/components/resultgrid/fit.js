@@ -26,6 +26,8 @@ const measurer = (context, font) => {
     return text => widthOf(text, MAX_FIT_WIDTH / CHAR_WIDTH) * CHAR_WIDTH;
   }
   return (text) => {
+    // the canvas keeps one font at a time, and the header's is not the cells'
+    // eslint-disable-next-line no-param-reassign
     context.font = font;
     return Math.ceil(context.measureText(text).width);
   };

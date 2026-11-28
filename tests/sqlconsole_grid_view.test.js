@@ -7,7 +7,7 @@ const NUM = col('n', -5);
 const TXT = col('t', 12);
 const text = (clipped, length = clipped.length) => ({ clipped, length });
 const bin = (clipped, length = clipped.length / 2) => ({ clipped, length, binary: true });
-const sign = n => (n < 0 ? -1 : (n > 0 ? 1 : 0));
+const sign = n => Math.sign(n) || 0;
 
 describe('compareCells orders one column ascending', () => {
   // [smaller, larger, column]: each pair must come out -1, and 1 the other way round

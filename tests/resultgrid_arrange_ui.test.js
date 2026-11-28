@@ -59,7 +59,8 @@ const drawn = () => {
   const lines = {};
   container.querySelectorAll('.chiner-resultgrid-cell').forEach((cell) => {
     const top = parseInt(cell.style.top, 10);
-    lines[top] = (lines[top] || []).concat({ left: parseInt(cell.style.left, 10), text: cell.textContent });
+    lines[top] = (lines[top] || [])
+      .concat({ left: parseInt(cell.style.left, 10), text: cell.textContent });
   });
   return Object.keys(lines).map(Number).sort((a, b) => a - b)
     .map(top => lines[top].sort((a, b) => a.left - b.left).map(c => c.text));

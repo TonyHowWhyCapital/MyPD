@@ -12,7 +12,9 @@ export const Host = ({
   columns, rows, seen, ...rest
 }) => {
   const [view, setView] = React.useState(() => plainView(columns.length));
-  const order = React.useMemo(() => rowOrder(view.sorts, columns, rows), [view.sorts, columns, rows]);
+  const order = React.useMemo(
+    () => rowOrder(view.sorts, columns, rows), [view.sorts, columns, rows],
+  );
   const onView = (next) => {
     if (seen) {
       seen(next);

@@ -29,7 +29,7 @@ jest.mock('../src/components/splitter/style/index.less', () => ({}));
 jest.mock('react-virtualized-auto-sizer', () => ({ children }) => children({ width: 800, height: 400 }));
 jest.mock('../src/components/resultgrid/style/index.less', () => ({}));
 jest.mock('../src/components/gridview/style/index.less', () => ({}));
-// the sort mark of the grid views reads its text through the real FormatMessage, which wants a config
+// the sort mark reads its text through the real FormatMessage, which wants a config
 jest.mock('../src/components/formatmessage', () => ({
   __esModule: true,
   // eslint-disable-next-line global-require

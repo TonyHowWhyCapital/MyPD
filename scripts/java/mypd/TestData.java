@@ -17,7 +17,7 @@ import java.util.Map;
  *
  * The only argument is params=<file>: a JSON file (owner-only, deleted here once read unless
  * "keepParams" is true) so that neither the password nor the url shows in the process list:
- *   {"mode":"count|keys|keyrows|query|check|write|ddl|sql", "driver_class_name":..., "url":..., "username":...,
+ *   {"mode":"count|keys|keyrows|query|check|write|ddl|sql|catalog", "driver_class_name":..., "url":..., "username":...,
  *    "password":..., "out":<result file>, "dialect":<optional override>,
  *    count: "tables":[names]
  *    keys:  "table":..., "column":..., "limit":n
@@ -28,6 +28,8 @@ import java.util.Map;
  *    ddl:   "statements":[sql], "progress":<file>  (see ApplyDdl; never through TestDataSqlCheck)
  *    sql:   "units":[{"sql":..., "oneSelect":bool}], "maxRows":n, "spool":<directory>,
  *           "progress":<file>  (see SqlRun; never through TestDataSqlCheck)
+ *    catalog: "op":"outline|details|source" (see Catalog: read-only, only its own constant
+ *           statements, never through TestDataSqlCheck; ends when standard input does)
  * The result file holds {"status":"SUCCESS","body":...} or {"status":"FAILED","body":{code,message,...}}.
  */
 public class TestData {
@@ -84,7 +86,14 @@ public class TestData {
       // connects by itself: it listens for a stop before the login
       return SqlRun.run(p);
     }
+    if ("catalog".equals(mode)) {
+      // before the login, which may take long: a stop asked for meanwhile is not lost
+      Catalog.watchInput();
+    }
     try (TestDataDb db = TestDataDb.open(p)) {
+      if ("catalog".equals(mode)) {
+        return Catalog.run(db, p);
+      }
       if ("count".equals(mode)) {
         return count(db, TestDataJson.list(p.get("tables"), "tables"));
       }

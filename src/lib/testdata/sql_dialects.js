@@ -110,6 +110,53 @@ const BARE = {
   generic: PLAIN,
 };
 
+// Words a dialect refuses as a bare name, on top of RESERVED. A word listed here that the
+// dialect would in fact accept only costs a pair of quotes; a word missing here writes a
+// statement the database refuses, so the lists err on the long side.
+const reservedWith = words => new Set([...RESERVED, ...words.split(' ')]);
+const RESERVED_IN = {
+  mssql: reservedWith('authorization backup begin break browse bulk cascade checkpoint close '
+    + 'clustered coalesce collate commit compute contains containstable continue convert current '
+    + 'cursor database dbcc deallocate declare deny disk distributed double dump errlvl escape exec '
+    + 'execute exit external file fillfactor freetext freetexttable function goto holdlock identity '
+    + 'identity_insert identitycol if kill lineno load merge national nocheck nonclustered nullif of '
+    + 'off offsets open opendatasource openquery openrowset openxml option over percent pivot plan '
+    + 'precision print proc procedure public raiserror read readtext reconfigure replication restore '
+    + 'restrict return revert revoke rollback rowcount rowguidcol rule save schema securityaudit '
+    + 'setuser shutdown statistics system_user tablesample textsize top tran transaction trigger '
+    + 'truncate try_convert tsequal unpivot updatetext use varying waitfor while within writetext'),
+  mysql: reservedWith('accessible analyze asensitive before bigint binary blob both call cascade '
+    + 'change char character collate condition continue convert cube cume_dist cursor database '
+    + 'databases day_hour day_microsecond day_minute day_second dec decimal declare delayed '
+    + 'dense_rank describe deterministic distinctrow div double dual each elseif empty enclosed '
+    + 'escaped exit explain first_value float float4 float8 force fulltext function generated get '
+    + 'grouping groups high_priority hour_microsecond hour_minute hour_second if ignore infile inout '
+    + 'insensitive int int1 int2 int3 int4 int8 integer interval io_after_gtids io_before_gtids '
+    + 'iterate json_table keys kill lag last_value lateral lead leading leave linear lines load '
+    + 'localtime localtimestamp lock long longblob longtext loop low_priority master_bind match '
+    + 'maxvalue mediumblob mediumint mediumtext middleint minute_microsecond minute_second mod '
+    + 'modifies natural no_write_to_binlog nth_value ntile numeric of optimize optimizer_costs option '
+    + 'optionally out outfile over partition percent_rank precision procedure purge range rank read '
+    + 'reads read_write real recursive regexp release rename repeat replace require resignal restrict '
+    + 'return revoke rlike row rows row_number schema schemas second_microsecond sensitive separator '
+    + 'show signal smallint spatial specific sql sqlexception sqlstate sqlwarning sql_big_result '
+    + 'sql_calc_found_rows sql_small_result ssl starting stored straight_join system terminated '
+    + 'tinyblob tinyint tinytext trailing trigger undo unlock unsigned usage use utc_date utc_time '
+    + 'utc_timestamp varbinary varchar varcharacter varying virtual while window write xor year_month '
+    + 'zerofill'),
+  postgresql: reservedWith('analyse analyze array asymmetric authorization binary both cast collate '
+    + 'collation concurrently current_catalog current_role current_schema deferrable do freeze ilike '
+    + 'initially isnull lateral leading localtime localtimestamp natural notnull only overlaps '
+    + 'placing returning similar symmetric system_user tablesample trailing variadic verbose window'),
+  oracle: reservedWith('access audit char cluster column_value comment compress connect current date '
+    + 'decimal exclusive file float identified immediate increment initial integer level lock long '
+    + 'maxextents minus mlslabel mode modify nested_table_id noaudit nocompress nowait number of '
+    + 'offline online option pctfree prior public raw rename resource revoke row rowid rownum rows '
+    + 'session share size smallint start successful synonym sysdate trigger uid validate varchar '
+    + 'varchar2 whenever'),
+  generic: RESERVED,
+};
+
 export const NAME_CLOSE = { '"': '"', '[': ']', '`': '`' };
 
 // one part in the style of the opener the user typed, folded as the dialect folds a bare name
@@ -120,7 +167,7 @@ const quoteWith = (opener, part, dialect) => {
 
 /**
  * A table name as a person types it in a query: each part of `schema.table` bare when the
- * dialect allows it and it is no reserved word, else quoted with quoteName. With an opener (the
+ * dialect allows it and it is no reserved word of that dialect, else quoted with quoteName. With an opener (the
  * user already typed `[`, `"` or a backtick) every part is quoted in that style, so the result
  * has one pair of quotes. `skip` leaves out leading parts the user already typed. sqlite is
  * written as standard SQL (checkDialect does not know it, and it reads `"`, `[` and backticks
@@ -134,6 +181,9 @@ const quoteWith = (opener, part, dialect) => {
  *   dbo.User      dbo.[User]     dbo.`User`     dbo."user"     dbo."USER"     dbo."User"
  *   訂單          訂單           訂單           訂單           訂單           "訂單"
  *   #tmp          #tmp           `#tmp`         "#tmp"         "#tmp"         "#tmp"
+ *   Plan          [Plan]         Plan           Plan           Plan           Plan
+ *   Groups        Groups         `Groups`       Groups         Groups         Groups
+ *   Comment       Comment        Comment        Comment        "COMMENT"      Comment
  *
  * With opener `[` on mssql, `dbo.Orders` is `[dbo].[Orders]`. With opener `"` on postgresql,
  * `Orders` is `"orders"`. With skip 1, `dbo.Orders` is `Orders`.
@@ -148,7 +198,7 @@ export const writtenName = (defKey, dialect, { opener = '', skip = 0 } = {}) => 
   const parts = tableParts(defKey);
   return parts.slice(Math.min(skip, parts.length - 1))
     .map(p => (opener ? quoteWith(opener, p, d)
-      : (BARE[d].test(p) && !RESERVED.has(p.toLowerCase()) ? p : quoteName(p, d))))
+      : (BARE[d].test(p) && !RESERVED_IN[d].has(p.toLowerCase()) ? p : quoteName(p, d))))
     .join('.');
 };
 

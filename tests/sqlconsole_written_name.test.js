@@ -27,6 +27,29 @@ describe('writtenName: a name as a person types it', () => {
     expect(writtenName('GROUP', 'mysql')).toBe('`GROUP`');
   });
 
+  test('a word only one dialect reserves is quoted there and bare elsewhere', () => {
+    expect(['mssql', 'mysql', 'postgresql', 'oracle'].map(d => writtenName('Transaction', d)))
+      .toEqual(['[Transaction]', 'Transaction', 'Transaction', 'Transaction']);
+    expect(['mssql', 'mysql', 'postgresql', 'oracle'].map(d => writtenName('Plan', d)))
+      .toEqual(['[Plan]', 'Plan', 'Plan', 'Plan']);
+    expect(['mssql', 'mysql', 'postgresql', 'oracle'].map(d => writtenName('Groups', d)))
+      .toEqual(['Groups', '`Groups`', 'Groups', 'Groups']);
+    expect(['mssql', 'mysql', 'postgresql', 'oracle'].map(d => writtenName('Comment', d)))
+      .toEqual(['Comment', 'Comment', 'Comment', '"COMMENT"']);
+    expect(['mssql', 'mysql', 'postgresql', 'oracle'].map(d => writtenName('Level', d)))
+      .toEqual(['Level', 'Level', 'Level', '"LEVEL"']);
+    expect(['mssql', 'mysql', 'postgresql', 'oracle'].map(d => writtenName('Analyze', d)))
+      .toEqual(['Analyze', '`Analyze`', '"analyze"', 'Analyze']);
+    expect(writtenName('dbo.Plan', 'mssql')).toBe('dbo.[Plan]');
+  });
+
+  test('a word no dialect reserves stays bare everywhere', () => {
+    ['mssql', 'mysql', 'postgresql', 'oracle', 'sqlite', 'generic'].forEach((d) => {
+      expect(writtenName('Customers', d)).toBe('Customers');
+      expect(writtenName('order_items', d)).toBe('order_items');
+    });
+  });
+
   test('a schema and its table are decided one by one', () => {
     expect(writtenName('my schema.Orders', 'mssql')).toBe('[my schema].Orders');
     expect(writtenName('sales.order', 'mysql')).toBe('sales.`order`');

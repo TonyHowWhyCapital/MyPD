@@ -44,8 +44,10 @@ const makeAce = () => {
       isEmpty: () => !state.selection || state.selection.start === state.selection.end,
       setSelectionRange: (r) => { state.selection = { start: index(r.start), end: index(r.end) }; },
     },
-    getSelectionRange: () => (state.selection ? range(state.selection.start, state.selection.end)
-      : range(0, 0)),
+    getSelectionRange: () => {
+      const at = state.cursor === null ? state.text.length : state.cursor;
+      return state.selection ? range(state.selection.start, state.selection.end) : range(at, at);
+    },
     session: {
       getTextRange: r => state.text.slice(index(r.start), index(r.end)),
       getLine: row => state.text.split('\n')[row] || '',
@@ -119,6 +121,7 @@ export const componentsMock = () => {
     }),
     Select,
     CodeEditor,
+    CodeHighlight: ({ data }) => R.createElement('pre', { className: 'fake-code' }, data),
     // the menu is there while it has a position and items, as the real one is shown
     ContextMenu: ({ menus, position, menuClick }) => (position && (position.left || position.top)
       ? R.createElement('ul', { className: 'fake-menu' }, menus.map(m => R.createElement('li', {
@@ -126,7 +129,7 @@ export const componentsMock = () => {
       }, `${m.icon}|${m.name}`))) : null),
     openModal: jest.fn(() => ({ close: jest.fn() })),
     Download: jest.fn(),
-    Message: { success: jest.fn(), warring: jest.fn() },
+    Message: { success: jest.fn(), warring: jest.fn(), error: jest.fn() },
     __editors: editors,
   };
 };

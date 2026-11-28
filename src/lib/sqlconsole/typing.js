@@ -233,3 +233,23 @@ export const dropEdit = (refs, at, prev, next, dialect, where = 'code') => {
     from: at, to: at, text: `${lead}${written}${trail}`, caret: at + lead.length + written.length,
   };
 };
+
+/**
+ * A statement of several lines at the cursor: on a line of its own. A line break goes before it
+ * when the line before the cursor holds anything but blanks, and one after it when the rest of
+ * the line does. The caret ends after the statement, before a break added behind it. A selection
+ * is replaced.
+ * @param {number} from        selection start (offset into the editor text)
+ * @param {number} to          selection end
+ * @param {string} lineBefore  the text of the line before `from`
+ * @param {string} lineAfter   the text of the line after `to`
+ * @param {string} text
+ * @returns {Edit}
+ */
+export const blockEdit = (from, to, lineBefore, lineAfter, text) => {
+  const lead = lineBefore.trim() ? '\n' : '';
+  const trail = lineAfter.trim() ? '\n' : '';
+  return {
+    from, to, text: `${lead}${text}${trail}`, caret: from + lead.length + text.length,
+  };
+};

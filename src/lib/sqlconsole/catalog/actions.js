@@ -35,9 +35,12 @@ import { firstRowsSql } from './statements';
  * @typedef {{type: 'run', sql: string, subject: import('./model').ObjectRef}
  *   | {type: 'insertName', parts: string[], style: import('./model').NameStyle}
  *   | {type: 'copy', text: string}
+ *   | {type: 'source', ref: import('./model').ObjectRef}
+ *   | {type: 'insertStatement', form: import('./statements').Form, ref: import('./model').ObjectRef}
  *   | {type: 'ask', request: import('./store').Request}} Effect
  *   copy writes the name as it is written in SQL (catalogName), which is what a person pastes
- *   into a query.
+ *   into a query. insertStatement needs the details of the object (columns, keys, parameters):
+ *   the interpreter asks for them, waits, and then writes the statement at the cursor.
  */
 
 /**
@@ -52,6 +55,9 @@ import { firstRowsSql } from './statements';
  */
 
 const OBJECTS = ['table', 'view', 'procedure', 'function', 'trigger', 'sequence', 'synonym'];
+const ROUTINES = ['procedure', 'function'];
+const HAS_SOURCE = ROUTINES;
+const HAS_DEFINITION = ['table', 'view', 'trigger', 'sequence', 'synonym'];
 const never = () => null;
 const whenIdle = ctx => (ctx.idle ? null : 'busy');
 
@@ -72,6 +78,29 @@ export const ACTIONS = Object.freeze([
     }),
   },
   {
+    id: 'showSource',
+    icon: 'fa-file-code-o',
+    kinds: HAS_SOURCE,
+    primary: HAS_SOURCE,
+    blocked: never,
+    effect: node => ({ type: 'source', ref: node.object.ref }),
+  },
+  {
+    id: 'showDefinition',
+    icon: 'fa-file-code-o',
+    kinds: HAS_DEFINITION,
+    primary: ['trigger', 'sequence', 'synonym'],
+    blocked: never,
+    effect: node => ({ type: 'source', ref: node.object.ref }),
+  },
+  {
+    id: 'statement.call',
+    icon: 'fa-play-circle-o',
+    kinds: ROUTINES,
+    blocked: never,
+    effect: node => ({ type: 'insertStatement', form: 'call', ref: node.object.ref }),
+  },
+  {
     id: 'insertName',
     icon: 'fa-i-cursor',
     kinds: [...OBJECTS, 'column'],
@@ -81,6 +110,13 @@ export const ACTIONS = Object.freeze([
       type: 'insertName', parts: partsOf(node, ctx), style: ctx.outline.style,
     }),
   },
+  ...['select', 'insert', 'update', 'delete'].map(form => ({
+    id: `statement.${form}`,
+    icon: 'fa-pencil-square-o',
+    kinds: form === 'select' ? ['table', 'view'] : ['table'],
+    blocked: never,
+    effect: node => ({ type: 'insertStatement', form, ref: node.object.ref }),
+  })),
   {
     id: 'copyName',
     icon: 'fa-copy',

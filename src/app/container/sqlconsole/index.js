@@ -45,7 +45,8 @@ import {
   catalogNamesOf, useCatalogHold, useCatalogTarget, useStaleAfterRun,
 } from './catalog/useCatalog';
 import {
-  bindRunKey, insertNames, readSource, resizeEditor, revealRow, selectSpan, showMarks,
+  bindRunKey, insertNames, insertStatement, readSource, resizeEditor, revealRow, selectSpan,
+  showMarks,
 } from './editor';
 import './style/index.less';
 
@@ -171,6 +172,7 @@ const SqlConsole = ({
       text: sql, base: 0, baseLine: 1, scope: 'object', editorText: null,
     }, subject),
     insertNames: refs => aceRef.current && insertNames(aceRef.current, refs, dialectNow()),
+    insertStatement: text => aceRef.current && insertStatement(aceRef.current, text),
     shell: { getDataSource, getConfig, projectFile },
   };
 

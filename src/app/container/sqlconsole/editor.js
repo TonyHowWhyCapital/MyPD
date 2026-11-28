@@ -4,7 +4,7 @@
 // Keys are bound inside ace: the CodeEditor wrapper swallows Enter, and window.onkeydown
 // belongs to Cmd/Ctrl+S.
 
-import { dropEdit, typingAt } from '../../../lib/sqlconsole/typing';
+import { blockEdit, dropEdit, typingAt } from '../../../lib/sqlconsole/typing';
 
 const MARK_CLASS = 'chiner-sqlconsole-mark';
 const LINE_CLASS = 'chiner-sqlconsole-mark-line';
@@ -161,5 +161,27 @@ export const insertNames = (ace, refs, dialect) => {
   const { where } = typingAt(before, line.slice(pos.column), dialect);
   asOneStep(ace, 'catalogInsert', () => applyEdit(ace, dropEdit(
     refs, before.length, line[pos.column - 1] || '', line[pos.column] || '', dialect, where)));
+  ace.focus();
+};
+
+/**
+ * A generated statement at the cursor, on lines of its own, replacing a selection. Never run:
+ * the user finishes it and runs it, through the question that exists for dangerous ones.
+ * @param {Object} ace
+ * @param {string} text
+ */
+export const insertStatement = (ace, text) => {
+  if (ace.getReadOnly()) {
+    return;
+  }
+  const { session } = ace;
+  const range = ace.getSelectionRange();
+  const { doc } = session;
+  asOneStep(ace, 'catalogInsert', () => applyEdit(ace, blockEdit(
+    doc.positionToIndex(range.start),
+    doc.positionToIndex(range.end),
+    session.getLine(range.start.row).slice(0, range.start.column),
+    session.getLine(range.end.row).slice(range.end.column),
+    text)));
   ace.focus();
 };

@@ -24,15 +24,18 @@ import {
 import { getPrefix } from '../../../../lib/prefixUtil';
 import { Copy } from '../../../../lib/event_tool';
 import { writeCatalogDrag } from '../../../../lib/table_drag';
-import { ask } from '../../../../lib/sqlconsole/catalog/store';
+import { ask, view as storeView } from '../../../../lib/sqlconsole/catalog/store';
 import { actionById, menuFor, primaryAction } from '../../../../lib/sqlconsole/catalog/actions';
 import { KIND, NODE_ICONS } from '../../../../lib/sqlconsole/catalog/kinds';
 import { recall, remember } from '../../../../lib/sqlconsole/catalog/memo';
+import { statementText } from '../../../../lib/sqlconsole/catalog/statements';
+import { detailsOf } from '../../../../lib/sqlconsole/catalog/wait';
 import {
   asksOf, initialExpanded, nodeId, visibleRows,
 } from '../../../../lib/sqlconsole/catalog/rows';
 import { useCatalogView } from './useCatalog';
 import CatalogTree from './CatalogTree';
+import { openSourceDialog } from './SourceDialog';
 import './style/index.less';
 
 const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.catalog.${id}`, data });
@@ -50,21 +53,38 @@ const withColumns = (open, row) => {
   return open;
 };
 
-// What each effect of the actions does, and the only place that does it. `host` is what the tab
-// lends (hostRef.current): the run, the editor, the shell of the calls.
+// What each effect of the actions does, and the only place that does it. `hostRef.current` is
+// what the tab lends (the run, the editor, the shell of the calls); it is read when it is needed,
+// so a statement that waited for its details goes to the tab as it is then.
 const PERFORM = {
-  run: ({ sql, subject }, { host }) => {
-    host.runObject(sql, subject) === 'busy' && Message.warring({ title: tr('busy') });
+  run: ({ sql, subject }, { hostRef }) => {
+    hostRef.current.runObject(sql, subject) === 'busy' && Message.warring({ title: tr('busy') });
   },
-  insertName: ({ parts, style }, { host }) => host.insertNames([{ source: 'database', parts, style }]),
+  insertName: ({ parts, style }, { hostRef }) => hostRef.current.insertNames(
+    [{ source: 'database', parts, style }]),
   copy: ({ text }) => Copy(text, tr('copied')),
-  ask: ({ request }, { key, host }) => ask(key, request, host.shell),
+  source: ({ ref }, { key, hostRef }) => openSourceDialog(key, ref, hostRef.current.shell),
+  ask: ({ request }, { key, hostRef }) => ask(key, request, hostRef.current.shell),
+  insertStatement: async ({ form, ref }, { key, hostRef }) => {
+    const details = await detailsOf(key, ref, {
+      shell: hostRef.current.shell, columnsOnly: ['select', 'insert'].includes(form),
+    });
+    const now = storeView(key);
+    if (details.status !== 'ready' || !now || now.outline.status !== 'ready') {
+      Message.error({
+        title: tr('note.failed', { message: details.failure ? details.failure.message : '' }),
+      });
+      return;
+    }
+    hostRef.current.insertStatement(statementText(form, ref, details.value, now.outline.value));
+  },
 };
 
 /**
  * Carries out one Effect of lib/sqlconsole/catalog/actions.js.
  * @param {import('../../../../lib/sqlconsole/catalog/actions').Effect} effect
- * @param {{key: string, host: Object}} where
+ * @param {{key: string, hostRef: {current: Object}}} where
+ * @returns {void | Promise<void>}
  */
 export const perform = (effect, where) => PERFORM[effect.type](effect, where);
 
@@ -128,7 +148,7 @@ const CatalogPane = ({
         Message.warring({ title: tr(why) });
         return;
       }
-      perform(action.effect(row.node, now), { key, host: hostRef.current });
+      perform(action.effect(row.node, now), { key, hostRef });
     };
     // the parts and the style a row is dragged by: the rows of objects and columns have them
     const named = row => (latest.current.ctx && ['object', 'column'].includes(row.node.type)

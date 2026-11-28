@@ -2402,13 +2402,27 @@ export default {
       },
       "action": {
         "firstRows": "檢視前幾列",
+        "showSource": "檢視原始碼",
+        "showDefinition": "檢視定義",
         "insertName": "插入名稱",
+        "statement": {
+          "select": "插入 SELECT 陳述式",
+          "insert": "插入 INSERT 陳述式",
+          "update": "插入 UPDATE 陳述式",
+          "delete": "插入 DELETE 陳述式",
+          "call": "插入呼叫陳述式"
+        },
         "copyName": "複製名稱",
         "refreshObject": "重新整理",
         "refresh": "重新整理"
       },
       "busy": "這個分頁正在執行查詢，請先停止它，或等它結束。",
       "copied": "已複製",
+      "source": {
+        "assembled": "這段定義是根據資料庫的中繼資料拼出來的，不是原始文字。",
+        "truncated": "共 {length} 個字元，只顯示前 {shown} 個。",
+        "copy": "複製"
+      },
       "note": {
         "loading": "正在讀取…",
         "cancel": "取消",

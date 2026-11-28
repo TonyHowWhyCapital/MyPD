@@ -4,7 +4,9 @@
 import React from 'react';
 import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
-import { FormatMessage, Message, __editors as editors } from 'components';
+import {
+  FormatMessage, Message, __editors as editors, openModal,
+} from 'components';
 import SqlConsole from '../src/app/container/sqlconsole';
 import { Copy } from '../src/lib/event_tool';
 import { getUiState, setUiState } from '../src/lib/middle';
@@ -18,7 +20,7 @@ import {
 } from './sqlconsole_ui_fake';
 import { splitters } from './sqlconsole_components_fake';
 import {
-  contentsOf, failure, fakeCalls, flush, outlineOf, table, viewObject,
+  contentsOf, failure, fakeCalls, flush, objectOf, outlineOf, table, viewObject,
 } from './sqlconsole_catalog_fixtures';
 
 /* eslint-disable global-require */
@@ -60,6 +62,16 @@ jest.mock('react-window', () => {
 /* eslint-enable global-require */
 
 harness();
+
+// A JVM answers outside act, as React 16.8 cannot await one; that warning is the only one dropped
+const { error } = console;
+beforeAll(() => {
+  jest.spyOn(console, 'error').mockImplementation((...args) => {
+    /not wrapped in act/.test(`${args[0]}`) || error(...args);
+  });
+});
+afterAll(() => console.error.mockRestore());
+
 
 let fake;
 beforeEach(() => {
@@ -646,13 +658,16 @@ describe('working from the tree', () => {
     const ace = await opened();
     rightClick(rowOf('orders'));
     expect(menuItems().map(li => li.textContent)).toEqual([
-      'fa-table|檢視前幾列', 'fa-i-cursor|插入名稱', 'fa-copy|複製名稱', 'fa-refresh|重新整理',
+      'fa-table|檢視前幾列', 'fa-file-code-o|檢視定義', 'fa-i-cursor|插入名稱',
+      'fa-pencil-square-o|插入 SELECT 陳述式', 'fa-pencil-square-o|插入 INSERT 陳述式',
+      'fa-pencil-square-o|插入 UPDATE 陳述式', 'fa-pencil-square-o|插入 DELETE 陳述式',
+      'fa-copy|複製名稱', 'fa-refresh|重新整理',
     ]);
     expect(menuItems().every(li => li.textContent.split('|')[0].length > 0)).toBe(true);
-    expect(menuItems().map(li => li.style.opacity)).toEqual(['', '', '', '']);
+    expect(menuItems().map(li => li.style.opacity).join()).toBe(',,,,,,,,');
     press(ace);
     rightClick(rowOf('orders'));
-    expect(menuItems().map(li => li.style.opacity)).toEqual(['0.45', '', '', '']);
+    expect(menuItems().map(li => li.style.opacity).join()).toBe('0.45,,,,,,,,');
     choose('firstRows');
     expect(Message.warring).toHaveBeenCalledTimes(1);
     expect(startRun).toHaveBeenCalledTimes(1);
@@ -745,5 +760,163 @@ describe('working from the tree', () => {
     await settle();
     rightClick(rowOf('Main'));
     expect(menuItems()).toHaveLength(0);
+  });
+});
+
+describe('definitions', () => {
+  const routine = objectOf('procedure', null, 'close_month');
+  const trigger = objectOf('trigger', null, 'trg_orders', '', { parent: 'orders' });
+  const menuItems = () => Array.from(tab.container.querySelectorAll('.fake-menu li'));
+  const withRoutines = async () => {
+    mount();
+    await settle();
+    await answerWith(fake.log.outline, 0, {
+      outline,
+      contents: new Map([[schemaKey(null), contentsOf([
+        ['table', [orders]], ['procedure', [routine]], ['trigger', [trigger]],
+      ])]]),
+    });
+    openModal.mockClear();
+  };
+
+  test('a double click on a procedure or a trigger shows it in a dialog nothing can be typed in', async () => {
+    await withRoutines();
+    dbl(rowOf('預存程序'));
+    dbl(rowOf('close_month'));
+    expect(openModal).toHaveBeenCalledTimes(1);
+    expect(openModal.mock.calls[0][1]).toMatchObject({ plain: true, title: 'close_month' });
+    expect(fake.log.source.map(c => c.arg)).toEqual([routine.ref]);
+    dbl(rowOf('觸發程序'));
+    dbl(rowOf('trg_orders'));
+    expect(openModal).toHaveBeenCalledTimes(2);
+    // the lane reads one definition at a time
+    await answerWith(fake.log.source, 0, {
+      text: 'x', origin: 'database', truncated: false, length: 1,
+    });
+    expect(fake.log.source.map(c => c.arg)).toEqual([routine.ref, trigger.ref]);
+  });
+
+  test('a table\'s definition is in its menu, and the menu of a procedure has no first rows', async () => {
+    await withRoutines();
+    act(() => { Simulate.contextMenu(rowOf('orders'), { clientX: 5, clientY: 5 }); });
+    expect(menuItems().map(li => li.className)).toEqual([
+      'firstRows', 'showDefinition', 'insertName', 'statement.select', 'statement.insert',
+      'statement.update', 'statement.delete', 'copyName', 'refreshObject']);
+    act(() => { menuItems()[1].click(); });
+    expect(fake.log.source.map(c => c.arg)).toEqual([orders.ref]);
+    dbl(rowOf('預存程序'));
+    act(() => { Simulate.contextMenu(rowOf('close_month'), { clientX: 5, clientY: 5 }); });
+    expect(menuItems().map(li => li.className)).toEqual([
+      'showSource', 'statement.call', 'insertName', 'copyName']);
+  });
+});
+
+describe('statements from the tree', () => {
+  const routine = objectOf('procedure', null, 'close_month');
+  const menuItems = () => Array.from(tab.container.querySelectorAll('.fake-menu li'));
+  const rightClick = row => act(() => { Simulate.contextMenu(row, { clientX: 5, clientY: 5 }); });
+  const choose = key => act(() => { menuItems().find(li => li.className === key).click(); });
+  const withColumns = { columns: new Map([[orders.id, columns]]) };
+  const keyed = {
+    kind: 'table',
+    columns: [
+      { name: 'id', type: 'int', nullable: false, key: 'primary', comment: '' },
+      { name: 'note', type: 'varchar(40)', nullable: true, key: null, comment: '' },
+    ],
+    indexes: [],
+    keys: [{ name: 'pk', type: 'primary', columns: ['id'], references: null }],
+  };
+  const ready = value => ({ status: 'ready', value });
+
+  test('an INSERT or a SELECT is written from the columns the outline carried, at once, on its own line', async () => {
+    const ace = await loaded(withColumns);
+    act(() => ace.type('SELECT 99'));
+    rightClick(rowOf('orders'));
+    choose('statement.insert');
+    await settle();
+    expect(fake.log.details).toHaveLength(0);
+    expect(ace.getValue()).toBe(
+      'SELECT 99\nINSERT INTO orders (id, note)\nVALUES (<id int>, <note varchar(40)>);');
+    expect(startRun).not.toHaveBeenCalled();
+    expect(ace.state.operations).toContain('start catalogInsert');
+    rightClick(rowOf('orders'));
+    choose('statement.select');
+    await settle();
+    expect(ace.getValue()).toContain('SELECT id, note\nFROM orders;');
+  });
+
+  test('an UPDATE waits for the keys, and is written when they are there', async () => {
+    const ace = await loaded(withColumns);
+    act(() => ace.type(''));
+    rightClick(rowOf('orders'));
+    choose('statement.update');
+    await settle();
+    expect(fake.log.details).toHaveLength(1);
+    expect(ace.getValue()).toBe('');
+    await answerWith(fake.log.details, 0, [ready(keyed)]);
+    expect(ace.getValue()).toBe('UPDATE orders\nSET note = <note varchar(40)>\nWHERE id = <id int>;');
+    rightClick(rowOf('orders'));
+    choose('statement.delete');
+    await settle();
+    expect(fake.log.details).toHaveLength(1);
+    expect(ace.getValue()).toContain('\nDELETE FROM orders\nWHERE id = <id int>;');
+  });
+
+  test('a table whose outline carried no columns waits for them, for an INSERT too', async () => {
+    const ace = await loaded();
+    rightClick(rowOf('orders'));
+    choose('statement.insert');
+    await settle();
+    expect(fake.log.details).toHaveLength(1);
+    await answerWith(fake.log.details, 0, [ready(keyed)]);
+    expect(ace.getValue()).toContain('INSERT INTO orders (id, note)');
+  });
+
+  test('a failure to read them says so and writes nothing', async () => {
+    const ace = await loaded();
+    act(() => ace.type('SELECT 1'));
+    rightClick(rowOf('orders'));
+    choose('statement.update');
+    await settle();
+    fake.log.details[0].reject(failure('IO', 'tool broke'));
+    await settle();
+    expect(Message.error).toHaveBeenCalledWith({ title: '讀取失敗：tool broke' });
+    expect(ace.getValue()).toBe('SELECT 1');
+  });
+
+  test('a routine is called with placeholders for its parameters, and the OUT one is shown', async () => {
+    const ace = mount();
+    await settle();
+    act(() => ace.type(''));
+    await answerWith(fake.log.outline, 0, {
+      outline,
+      contents: new Map([[schemaKey(null), contentsOf([['procedure', [routine]]])]]),
+    });
+    dbl(rowOf('預存程序'));
+    rightClick(rowOf('close_month'));
+    expect(menuItems().map(li => li.className)).toEqual([
+      'showSource', 'statement.call', 'insertName', 'copyName']);
+    choose('statement.call');
+    await settle();
+    expect(fake.log.details[0].arg).toEqual([routine.ref]);
+    await answerWith(fake.log.details, 0, [ready({
+      kind: 'routine',
+      params: [
+        { name: 'p_from', type: 'date', mode: 'in' },
+        { name: 'p_total', type: 'numeric', mode: 'out' },
+      ],
+      returns: 'none',
+    })]);
+    expect(ace.getValue()).toBe(
+      'CALL close_month(<p_from date>, @p_total);\nSELECT @p_total AS p_total;');
+    expect(startRun).not.toHaveBeenCalled();
+  });
+
+  test('a statement the user did not touch cannot run: it stops at its first placeholder', async () => {
+    const ace = await loaded(withColumns);
+    rightClick(rowOf('orders'));
+    choose('statement.insert');
+    await settle();
+    expect(ace.getValue()).toContain('<id int>');
   });
 });

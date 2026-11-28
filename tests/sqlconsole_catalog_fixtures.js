@@ -11,6 +11,8 @@ export const STYLES = {
   postgresql: { dialect: 'postgresql', fold: 'lower', quote: '"' },
   oracle: { dialect: 'oracle', fold: 'upper', quote: '"' },
   sqlite: { dialect: 'sqlite', fold: 'none', quote: '"' },
+  // H2, DB2 and the like store a bare name in upper case
+  generic: { dialect: 'generic', fold: 'upper', quote: '"' },
 };
 
 export const refOf = (kind, schema, name, extra = {}) => ({

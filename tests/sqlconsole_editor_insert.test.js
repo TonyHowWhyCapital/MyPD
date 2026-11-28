@@ -105,3 +105,46 @@ describe('insert names at the cursor of the editor', () => {
     expect(closed).toEqual(['catalogInsert']);
   });
 });
+
+describe('insert a statement at the cursor of the editor', () => {
+  // eslint-disable-next-line global-require
+  const { insertStatement } = require('../src/app/container/sqlconsole/editor');
+  const statement = 'SELECT a\nFROM t;';
+
+  test('on a line of its own: after text it starts one, before text it ends one', () => {
+    const editor = editorWith('SELECT 1;');
+    insertStatement(editor, statement);
+    expect(editor.getValue()).toBe(`SELECT 1;\n${statement}`);
+    expect(editor.getCursorPosition()).toEqual({ row: 2, column: 7 });
+    const middle = editorWith('ab\ncd', 2);
+    insertStatement(middle, statement);
+    expect(middle.getValue()).toBe(`ab\n${statement}\ncd`);
+  });
+
+  test('replaces a selection', () => {
+    const editor = editorWith('x SELECT 1 y', 0);
+    editor.selection.setSelectionRange({
+      start: { row: 0, column: 2 }, end: { row: 0, column: 10 },
+    });
+    insertStatement(editor, 'SELECT 2;');
+    expect(editor.getValue()).toBe('x \nSELECT 2;\n y');
+  });
+
+  test('is one step of its own for the undo, and is never run', () => {
+    const editor = editorWith('');
+    type(editor, 'select 1;');
+    insertStatement(editor, statement);
+    type(editor, ' --');
+    undo(editor);
+    expect(editor.getValue()).toBe(`select 1;\n${statement}`);
+    undo(editor);
+    expect(editor.getValue()).toBe('select 1;');
+  });
+
+  test('a read-only editor is left alone', () => {
+    const editor = editorWith('x');
+    editor.setReadOnly(true);
+    insertStatement(editor, statement);
+    expect(editor.getValue()).toBe('x');
+  });
+});

@@ -1,6 +1,6 @@
 import { tokensOf } from '../src/lib/ddl_statements';
 import {
-  completionEdit, dropEdit, NAME_QUOTES, typingAt,
+  blockEdit, completionEdit, dropEdit, NAME_QUOTES, typingAt,
 } from '../src/lib/sqlconsole/typing';
 
 // `|` marks the cursor
@@ -338,5 +338,30 @@ describe('dropEdit: what dropping names writes', () => {
 
   test('nothing is replaced', () => {
     expect(drop('select * from |', ['a']).edit).toMatchObject({ from: 14, to: 14 });
+  });
+});
+
+describe('blockEdit: a statement on lines of its own', () => {
+  const text = 'SELECT a\nFROM t;';
+
+  test('at the start of an empty line it is written as it is, the caret after it', () => {
+    expect(blockEdit(0, 0, '', '', text)).toEqual({ from: 0, to: 0, text, caret: text.length });
+  });
+
+  test('after text on the line it starts a line of its own, and before text it ends one', () => {
+    expect(blockEdit(5, 5, 'a b c', '', text)).toEqual({
+      from: 5, to: 5, text: `\n${text}`, caret: 5 + 1 + text.length,
+    });
+    expect(blockEdit(0, 0, '', 'rest', text)).toEqual({
+      from: 0, to: 0, text: `${text}\n`, caret: text.length,
+    });
+    expect(blockEdit(4, 4, 'ab  ', ' cd', text).text).toBe(`\n${text}\n`);
+  });
+
+  test('blanks around the cursor are not text, and a selection is replaced', () => {
+    expect(blockEdit(3, 3, '   ', '  ', text).text).toBe(text);
+    expect(blockEdit(2, 9, 'ab', 'z', text)).toEqual({
+      from: 2, to: 9, text: `\n${text}\n`, caret: 2 + 1 + text.length,
+    });
   });
 });

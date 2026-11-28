@@ -301,14 +301,17 @@ const stopLane = (entry, name) => {
 
 const isIdle = (map, key) => !map.has(key);
 
+// An entry that goes is told to whoever still waits on it, which then finds no view
 const drop = (entry) => {
-  entry.listeners.clear();
   LANE_NAMES.forEach((name) => {
     const mine = entry.lanes[name];
     entry.lanes[name] = null;
     mine && mine.cancel();
   });
   entries.delete(entry.key);
+  const listeners = Array.from(entry.listeners);
+  entry.listeners.clear();
+  listeners.forEach(listener => listener());
 };
 
 const evict = () => {

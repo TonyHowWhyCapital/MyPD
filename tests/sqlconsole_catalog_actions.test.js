@@ -57,14 +57,28 @@ describe('the action table', () => {
     expect(primaryAction(rowFor('column')).id).toBe('insertName');
   });
 
+  test('a routine shows its source, a trigger, a sequence and a synonym their definition', () => {
+    ['procedure', 'function'].forEach(target => expect(primaryAction(rowFor(target)).id)
+      .toBe('showSource'));
+    ['trigger', 'sequence', 'synonym'].forEach(target => expect(primaryAction(rowFor(target)).id)
+      .toBe('showDefinition'));
+  });
+
   test('a schema, a group and the database open or close on a double click', () => {
     ['schema', 'group', 'database'].forEach(target => expect(primaryAction(rowFor(target))).toBeNull());
   });
 
   test('the menus, in order', () => {
     const keys = target => menuFor(rowFor(target), ctx()).map(item => item.key);
-    expect(keys('table')).toEqual(['firstRows', 'insertName', 'copyName', 'refreshObject']);
-    expect(keys('view')).toEqual(['firstRows', 'insertName', 'copyName', 'refreshObject']);
+    expect(keys('table')).toEqual([
+      'firstRows', 'showDefinition', 'insertName', 'statement.select', 'statement.insert',
+      'statement.update', 'statement.delete', 'copyName', 'refreshObject']);
+    expect(keys('view')).toEqual([
+      'firstRows', 'showDefinition', 'insertName', 'statement.select', 'copyName', 'refreshObject']);
+    expect(keys('procedure')).toEqual(['showSource', 'statement.call', 'insertName', 'copyName']);
+    expect(keys('function')).toEqual(['showSource', 'statement.call', 'insertName', 'copyName']);
+    ['trigger', 'sequence', 'synonym'].forEach(target => expect(keys(target))
+      .toEqual(['showDefinition', 'insertName', 'copyName']));
     expect(keys('column')).toEqual(['insertName', 'copyName']);
     ['schema', 'group', 'database'].forEach(target => expect(keys(target)).toEqual(['refresh']));
     menuFor(rowFor('table'), ctx()).forEach(item => expect(item.icon).toMatch(/^fa-/));
@@ -73,7 +87,9 @@ describe('the action table', () => {
   test('only the run is blocked while a run goes on, and the menu keeps its items, saying why', () => {
     const busy = ctx(pg, false);
     expect(menuFor(rowFor('table'), busy).map(i => [i.key, i.blocked])).toEqual([
-      ['firstRows', 'busy'], ['insertName', null], ['copyName', null], ['refreshObject', null]]);
+      ['firstRows', 'busy'], ['showDefinition', null], ['insertName', null],
+      ['statement.select', null], ['statement.insert', null], ['statement.update', null],
+      ['statement.delete', null], ['copyName', null], ['refreshObject', null]]);
     expect(menuFor(rowFor('table'), ctx()).every(i => i.blocked === null)).toBe(true);
     ACTIONS.filter(a => a.id !== 'firstRows').forEach(a => expect(a.blocked(busy)).toBeNull());
     expect(actionById('firstRows').blocked(busy)).toBe('busy');
@@ -83,7 +99,7 @@ describe('the action table', () => {
     TARGETS.forEach((target) => {
       menuFor(rowFor(target), ctx()).forEach((item) => {
         const effect = actionById(item.key).effect(rowFor(target).node, ctx());
-        expect(['run', 'insertName', 'copy', 'ask']).toContain(effect.type);
+        expect(['run', 'insertName', 'copy', 'source', 'insertStatement', 'ask']).toContain(effect.type);
         effect.type === 'run' && expect(effect.sql).toMatch(/^SELECT \* FROM /);
       });
     });
@@ -139,6 +155,27 @@ describe('what the actions ask for', () => {
   test('copy writes the name as it is written in SQL', () => {
     expect(effectOf('copyName', objectNode(orders))).toEqual({ type: 'copy', text: 'sales."Orders"' });
     expect(effectOf('copyName', objectNode(table('public', 'a.b')))).toEqual({ type: 'copy', text: '"a.b"' });
+  });
+
+  test('a statement is asked for by its form and the object, and nothing is run', () => {
+    expect(effectOf('statement.update', objectNode(orders))).toEqual({
+      type: 'insertStatement', form: 'update', ref: orders.ref,
+    });
+    const routine = objectOf('function', 'sales', 'order_total');
+    expect(effectOf('statement.call', objectNode(routine))).toEqual({
+      type: 'insertStatement', form: 'call', ref: routine.ref,
+    });
+    ACTIONS.filter(a => a.id.startsWith('statement.')).forEach((action) => {
+      expect(action.kinds.every(kind => ['table', 'view', 'procedure', 'function'].includes(kind)))
+        .toBe(true);
+      expect(action.blocked(ctx(pg, false))).toBeNull();
+    });
+  });
+
+  test('a definition is asked for by the object it is of', () => {
+    expect(effectOf('showDefinition', objectNode(orders))).toEqual({ type: 'source', ref: orders.ref });
+    const routine = objectOf('procedure', 'sales', 'close_month');
+    expect(effectOf('showSource', objectNode(routine))).toEqual({ type: 'source', ref: routine.ref });
   });
 
   test('refresh of a table is the details of that table, of the others the whole target', () => {

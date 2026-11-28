@@ -5,8 +5,13 @@
 //   draft (text, connection, database, row limit)   useDraft, this tab; a file per draft
 //   the run, its plan and its outcome               useSqlRun (lifecycle.js), this tab
 //   editor height                                   this tab, ui_state `sqlConsole.layout`
-//   table names in the editor (popup rows)          tableNames.js, per editor; reads the model
-//                                                   and the dialect through namesRef
+//   sidebar width and fold                          ui_state `sqlConsole.sidebar`,
+//                                                   catalog/layout.js
+//   the catalog of the tab's target (outline,       lib/sqlconsole/catalog/store.js, one for every
+//   details, definitions)                           tab on that target
+//   the open nodes, the search of the tree          CatalogSidebar, this tab and target
+//   table names in the editor (popup rows)          tableNames.js, per editor; reads the model,
+//                                                   the catalog and the dialect through namesRef
 //   the tab picked in the panel, the grid           ResultPanel, ResultGrid
 // The text lives in ace and is mirrored into the draft on every change.
 import React, {
@@ -23,7 +28,7 @@ import { addDomResize, removeDomResize } from '../../../lib/listener';
 import { dialectOfConn } from '../../../lib/ddl_statements';
 import { toUnits } from '../../../lib/sqlconsole/units';
 import { dangers } from '../../../lib/sqlconsole/danger';
-import { modelNames } from '../../../lib/sqlconsole/names';
+import { joinNames, modelNames } from '../../../lib/sqlconsole/names';
 import { runButton, shownRun } from '../../../lib/sqlconsole/lifecycle';
 import { failureMarks } from '../../../lib/sqlconsole/marks';
 import { connections, connTarget, pickConn } from '../tools/testdata/generate/connInfo';
@@ -34,6 +39,11 @@ import useDraft from './useDraft';
 import { memoryDraftsHeld } from '../../../lib/sqlconsole/drafts';
 import { databaseOf } from './target';
 import { attachTableNames } from './tableNames';
+import CatalogSidebar from './catalog/CatalogSidebar';
+import { useSidebarLayout } from './catalog/layout';
+import {
+  catalogNamesOf, useCatalogHold, useCatalogTarget, useStaleAfterRun,
+} from './catalog/useCatalog';
 import {
   bindRunKey, readSource, resizeEditor, revealRow, selectSpan, showMarks,
 } from './editor';
@@ -52,8 +62,9 @@ registerUnsaved({
     ? { kind: 'draft', label: tr('toolbar') } : null),
 });
 
-// the plan of a run: what is to be run and where, with no user name and no password
-const planOf = (source, conn, target, dialect, draft) => ({
+// the plan of a run: what is to be run and where, with no user name and no password. `subject` is
+// the object of the tree that a run from the tree is of, `{kind, schema, name, ...}`, else null
+const planOf = (source, conn, target, dialect, draft, subject) => ({
   units: toUnits(source, dialect),
   dialect,
   conn: {
@@ -66,6 +77,7 @@ const planOf = (source, conn, target, dialect, draft) => ({
   maxRows: draft.maxRows,
   scope: source.scope,
   text: source.editorText,
+  subject,
 });
 
 const NoConnection = ({ base, openConnSettings }) => <div className={`${base}-noconn`}>
@@ -94,40 +106,67 @@ const SqlConsole = ({
   const target = connTarget(dataSource, conn);
   const shown = shownRun(run.state);
 
-  const requestRun = () => {
-    const ace = aceRef.current;
+  /**
+   * Starts a run of `source`, which is not always the editor's text. The answer says what became
+   * of it, so what asked can tell a refused run from a started one:
+   *   'busy'      a run is going on or waits for the question (phase is not idle; the button
+   *               reads 'run' while confirming, so it is not the phase to judge by)
+   *   'noTarget'  no connection, or one that is not complete
+   *   'empty'     nothing to run (a warning only for an empty selection)
+   *   'started'
+   * @param {{text: string, base: number, baseLine: number, scope: string,
+   *   editorText: string|null}} source
+   * @param {Object|null} subject
+   * @returns {'started'|'busy'|'noTarget'|'empty'}
+   */
+  const requestPlan = (source, subject = null) => {
+    if (run.state.phase !== 'idle') {
+      return 'busy';
+    }
     const latest = getDataSource();
     const chosen = pickConn(latest, draft.connKey);
     const chosenTarget = connTarget(latest, chosen);
-    if (!ace || !chosen || !chosenTarget.complete) {
-      return;
+    if (!chosen || !chosenTarget.complete) {
+      return 'noTarget';
     }
     const dialect = dialectOfConn(latest, chosen);
-    const plan = planOf(readSource(ace), chosen, chosenTarget, dialect, draft);
+    const plan = planOf(source, chosen, chosenTarget, dialect, draft, subject);
     if (plan.units.length === 0) {
-      if (plan.scope === 'selection') {
-        Message.warring({ title: tr('nothingSelected') });
-      }
-      return;
+      plan.scope === 'selection' && Message.warring({ title: tr('nothingSelected') });
+      return 'empty';
     }
     flush();
     run.request(plan, dangers(plan.units, dialect));
+    return 'started';
   };
+  const requestRun = () => aceRef.current && requestPlan(readSource(aceRef.current));
   const runRef = useRef(requestRun);
   runRef.current = requestRun;
 
   // What the editor's table names read, at the moment they read it: the latest model (a closure
-  // from onLoad would keep the first one) and the dialect of the draft's connection, which
-  // changes when the user picks another connection. A second source joins here later:
-  // joinNames(modelNames(latest), namesOfDatabase), cached per connection and database.
+  // from onLoad would keep the first one), the names of the database the tab points at, and the
+  // dialect of the draft's connection, which changes when the user picks another connection.
+  const catalogTarget = useCatalogTarget(dataSource, draft, projectFile);
+  useCatalogHold(catalogTarget, projectFile);
+  useStaleAfterRun(run.state, getDataSource, projectFile);
   const namesRef = useRef(null);
   namesRef.current = () => {
     const latest = getDataSource();
     return {
-      names: modelNames(latest),
+      names: joinNames(catalogNamesOf(catalogTarget && catalogTarget.key), modelNames(latest)),
       dialect: dialectOfConn(latest, pickConn(latest, draft.connKey)),
-      labels: { table: tr('names.table'), view: tr('names.view') },
+      labels: { table: tr('names.table'), view: tr('names.view'), database: tr('names.database') },
     };
+  };
+
+  // What the sidebar may do to the tab, read at click time through a ref that is new on every
+  // render, so the sidebar's props stay as they are and typing does not redraw it.
+  const hostRef = useRef(null);
+  hostRef.current = {
+    runObject: (sql, subject) => requestPlan({
+      text: sql, base: 0, baseLine: 1, scope: 'object', editorText: null,
+    }, subject),
+    shell: { getDataSource, getConfig, projectFile },
   };
 
   // Closing stops a query that is running. `flush` puts what was typed a moment ago where the
@@ -146,6 +185,7 @@ const SqlConsole = ({
     }
   }, [activeKey]);
   const hasConn = connections(dataSource).length > 0;
+  const sidebar = useSidebarLayout(tabKey, hasConn);
   useEffect(() => {
     if (!hasConn) {
       return undefined;
@@ -199,28 +239,48 @@ const SqlConsole = ({
       onRun={requestRun}
       onStop={run.stop}
     />
-    <div
-      ref={editorBox}
-      className={`${base}-editor`}
-      style={layout.editor ? { flex: 'none', height: layout.editor } : undefined}
-    >
-      <CodeEditor
-        mode='sql'
-        value={draft.text}
-        onChange={e => update({ text: e.target.value })}
-        onLoad={onLoad}
-        width='100%'
-        height='100%'
-        style={{ height: '100%' }}
+    <div className={`${base}-body`} ref={sidebar.bodyRef}>
+      <CatalogSidebar
+        target={catalogTarget}
+        draftId={draftId}
+        shown={activeKey === tabKey}
+        width={sidebar.width}
+        folded={sidebar.folded}
+        onFold={sidebar.setFolded}
+        hostRef={hostRef}
       />
-    </div>
-    <Splitter axis='y' side='before' min={80} keep={120} onSize={onSize}/>
-    <div className={`${base}-response`}>
-      <ResultPanel
-        state={run.state}
-        canSelect={!!shown && shown.plan.text === draft.text}
-        onSelect={span => aceRef.current && selectSpan(aceRef.current, span)}
-      />
+      {!sidebar.folded && <Splitter
+        axis='x'
+        side='before'
+        min={sidebar.min}
+        keep={sidebar.keep}
+        onSize={sidebar.onSize}
+      />}
+      <div className={`${base}-main`}>
+        <div
+          ref={editorBox}
+          className={`${base}-editor`}
+          style={layout.editor ? { flex: 'none', height: layout.editor } : undefined}
+        >
+          <CodeEditor
+            mode='sql'
+            value={draft.text}
+            onChange={e => update({ text: e.target.value })}
+            onLoad={onLoad}
+            width='100%'
+            height='100%'
+            style={{ height: '100%' }}
+          />
+        </div>
+        <Splitter axis='y' side='before' min={80} keep={120} onSize={onSize}/>
+        <div className={`${base}-response`}>
+          <ResultPanel
+            state={run.state}
+            canSelect={!!shown && shown.plan.text === draft.text}
+            onSelect={span => aceRef.current && selectSpan(aceRef.current, span)}
+          />
+        </div>
+      </div>
     </div>
   </div>;
 };

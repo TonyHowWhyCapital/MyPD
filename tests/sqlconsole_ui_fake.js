@@ -13,6 +13,8 @@ import SqlConsole from '../src/app/container/sqlconsole';
 import { startRun } from '../src/lib/sqlconsole/run';
 import { parseUnitFile } from '../src/lib/sqlconsole/model';
 import { userDataDir } from '../src/lib/middle';
+import { forgetViews } from '../src/lib/sqlconsole/catalog/memo';
+import { resetCatalogs } from '../src/lib/sqlconsole/catalog/store';
 
 export const PASSWORD = 'S3cr3t-pw';
 export const USER = 'app_user';
@@ -97,6 +99,8 @@ export const harness = () => {
     tab.container && tab.container.parentNode && ReactDOM.unmountComponentAtNode(tab.container);
     tab.container && tab.container.remove();
     tab.container = null;
+    resetCatalogs();
+    forgetViews();
   });
 };
 

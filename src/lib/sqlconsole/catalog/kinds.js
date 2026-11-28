@@ -62,6 +62,6 @@ export const NODE_ICONS = Object.freeze({
   index: 'fa-sort-amount-asc',
   primaryKey: 'fa-key',
   foreignKey: 'fa-share',
-  loading: 'fa-spinner',
+  loading: 'fa-spinner fa-spin',
   failed: 'fa-exclamation-circle',
 });

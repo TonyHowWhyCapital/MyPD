@@ -5,6 +5,7 @@ import React from 'react';
 import { FormatMessage, Icon } from 'components';
 import { getPrefix } from '../../../lib/prefixUtil';
 import { summaryRows, TOOL_FAILED } from '../../../lib/sqlconsole/model';
+import { refLabel } from '../../../lib/sqlconsole/catalog/model';
 import { checkErrorParts } from '../tools/testdata/rules/queryText';
 import { say } from '../tools/testdata/rules/i18n';
 
@@ -109,6 +110,8 @@ const Summary = ({
     <div className={`${base}-head`}>
       <span>{headOf(run, plan.units.length)}</span>
       {plan.scope === 'selection' && <em>{tr('panel.scopeSelection')}</em>}
+      {plan.scope === 'object' && plan.subject
+        && <em>{tr('panel.scopeObject', { name: refLabel(plan.subject) })}</em>}
     </div>
     <div className={`${base}-scroll`}>
       <table>

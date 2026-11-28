@@ -94,7 +94,11 @@ export const componentsMock = () => {
     Button: ({ children, onClick, disable }) => R.createElement('button', {
       className: 'btn', disabled: !!disable, onClick: e => !disable && onClick && onClick(e),
     }, children),
-    Icon: () => null,
+    Icon: ({
+      type, className, title, onClick,
+    }) => R.createElement('i', {
+      className: `icon ${type} ${className || ''}`.trim(), title, onClick,
+    }),
     Select,
     CodeEditor,
     openModal: jest.fn(() => ({ close: jest.fn() })),
@@ -106,7 +110,7 @@ export const componentsMock = () => {
 
 /** The bridge to the main process: no ui_state on disk, no databases. */
 export const middleMock = () => ({
-  getUiState: (key, fallback) => fallback,
+  getUiState: jest.fn((key, fallback) => fallback),
   setUiState: jest.fn(),
   listDatabases: jest.fn(() => Promise.resolve([])),
   userDataDir: jest.fn(),
@@ -115,3 +119,22 @@ export const middleMock = () => ({
 /** The result grid as one line of text: its columns, how many rows, and where it was cut. */
 export const gridMock = () => ({ columns, rows, cut }) => R.createElement(
   'div', { className: 'fake-grid' }, `grid:${columns.map(c => c.name).join(',')}:${rows.length}:${cut}`);
+
+/**
+ * The bars of the tab, which a test drags by calling what the tab gave them: `splitters.x` and
+ * `splitters.y`, each {onSize, min, keep}. clampSize is the real one.
+ */
+export const splitters = {};
+export const splitterMock = () => {
+  const Bar = ({
+    axis, onSize, min, keep,
+  }) => {
+    splitters[axis] = { onSize, min, keep };
+    return R.createElement('div', { className: `fake-bar fake-bar-${axis}` });
+  };
+  return {
+    __esModule: true,
+    default: Bar,
+    clampSize: jest.requireActual('../src/components/splitter').clampSize,
+  };
+};

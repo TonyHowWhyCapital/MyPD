@@ -75,3 +75,46 @@ export const viewOf = (outline, contents = [], more = {}) => ({
 
 export const failure = (code = 'SQL_ERROR', message = 'denied') => ({ code, message });
 export const failedLoad = (code, message) => failed(failure(code, message));
+
+// ---------------------------------------------------------------- calls, targets
+
+/**
+ * Calls that answer when the test says so, in place of read.js: each call made is logged with its
+ * parameters and its resolve and reject, and cancelling one rejects it with CANCELLED as read.js
+ * does.
+ */
+export const fakeCalls = () => {
+  const log = { outline: [], details: [], source: [] };
+  const make = lane => (shell, target, arg) => {
+    const made = { shell, target, arg };
+    made.promise = new Promise((resolve, reject) => Object.assign(made, { resolve, reject }));
+    made.cancel = jest.fn(() => made.reject({ code: 'CANCELLED', message: '' }));
+    log[lane].push(made);
+    return made;
+  };
+  return {
+    log,
+    calls: {
+      outlineCall: make('outline'), detailsCall: make('details'), sourceCall: make('source'),
+    },
+  };
+};
+
+/** Lets every promise that is ready run. */
+export const flush = () => new Promise(resolve => setImmediate(resolve));
+
+/**
+ * target.js for the tests of the tab: the key says the connection and the database, nothing is
+ * hashed. A connection without a URL has no target, as in the real one.
+ */
+export const targetMock = () => ({
+  catalogTarget: jest.fn((dataSource, conn, database) => (conn.properties && conn.properties.url
+    ? {
+      key: `cat:${conn.defKey}:${database}`,
+      connKey: conn.defKey,
+      database,
+      dialect: 'mysql',
+      title: { conn: conn.defName, database },
+    } : null)),
+  catalogKeyOfPlan: jest.fn((dataSource, plan) => `cat:${plan.conn.key}:${plan.database}`),
+});

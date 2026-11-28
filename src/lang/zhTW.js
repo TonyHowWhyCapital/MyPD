@@ -2293,6 +2293,7 @@ export default {
       "idle": "輸入 SQL，按 {key} 執行。",
       "tabs": "執行結果",
       "scopeSelection": "只執行了選取的部分",
+      "scopeObject": "{name} 的前幾列",
       "summaryHead": "在 {conn} 執行了 {count} 段 SQL，耗時 {time}",
       "summaryHeadRunning": "正在 {conn} 執行，共 {count} 段 SQL",
       "summaryHeadStopped": "在 {conn} 執行，共 {count} 段 SQL，已停止",
@@ -2368,7 +2369,47 @@ export default {
     },
     "names": {
       "table": "資料表",
-      "view": "檢視表"
+      "view": "檢視表",
+      "database": "資料庫"
+    },
+    "catalog": {
+      "title": "資料庫",
+      "search": "篩選物件",
+      "refresh": "重新整理",
+      "refreshing": "正在重新整理…",
+      "fold": "收起資料庫樹",
+      "unfold": "展開資料庫樹",
+      "noTarget": "選好資料庫連線後，這裡會顯示它的結構。",
+      "stale": "剛才的查詢改動了這個資料庫的物件",
+      "kind": {
+        "table": "資料表",
+        "view": "檢視表",
+        "procedure": "預存程序",
+        "function": "函式",
+        "sequence": "序列",
+        "trigger": "觸發程序",
+        "synonym": "同義字"
+      },
+      "folder": {
+        "columns": "欄位",
+        "indexes": "索引",
+        "keys": "索引鍵",
+        "triggers": "觸發程序"
+      },
+      "flag": {
+        "notNull": "不可為空",
+        "unique": "唯一"
+      },
+      "note": {
+        "loading": "正在讀取…",
+        "cancel": "取消",
+        "failed": "讀取失敗：{message}",
+        "cancelled": "已取消",
+        "retry": "重試",
+        "empty": "無",
+        "truncated": "只顯示前 {shown} 個，請用篩選縮小範圍",
+        "unsearched": "尚未讀取，展開後才能篩選"
+      }
     }
   },
   "testData": {

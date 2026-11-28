@@ -16,10 +16,13 @@ jest.mock('../src/lib/middle', () => require('./sqlconsole_components_fake').mid
 jest.mock('../src/lib/sqlconsole/run', () => ({ startRun: jest.fn() }));
 jest.mock('../src/lib/listener', () => ({ addDomResize: jest.fn(), removeDomResize: jest.fn() }));
 jest.mock('../src/lib/event_tool', () => ({ Copy: jest.fn() }));
-jest.mock('../src/components/splitter', () => () => null);
+jest.mock('../src/components/splitter', () => require('./sqlconsole_components_fake').splitterMock());
+jest.mock('../src/components/splitter/style/index.less', () => ({}));
 jest.mock('../src/components/resultgrid',
   () => require('./sqlconsole_components_fake').gridMock());
 jest.mock('../src/app/container/sqlconsole/style/index.less', () => ({}));
+jest.mock('../src/app/container/sqlconsole/catalog/style/index.less', () => ({}));
+jest.mock('../src/lib/sqlconsole/catalog/target', () => require('./sqlconsole_catalog_fixtures').targetMock());
 /* eslint-enable global-require */
 
 harness();

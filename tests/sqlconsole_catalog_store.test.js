@@ -6,27 +6,9 @@ import {
   KEEP_SOURCES, KEEP_UNHELD, acquire, ask, markStale, resetCatalogs, setCalls, subscribe, view,
 } from '../src/lib/sqlconsole/catalog/store';
 import {
-  contentsOf, failure, objectOf, outlineOf, refOf, table,
+  contentsOf, failure, fakeCalls, flush, objectOf, outlineOf, refOf, table,
 } from './sqlconsole_catalog_fixtures';
 
-// Calls that answer when the test says so. Each call made is logged with its parameters and its
-// resolve and reject; cancelling one rejects it with CANCELLED, as read.js does.
-const fakeCalls = () => {
-  const log = { outline: [], details: [], source: [] };
-  const make = lane => (shell, target, arg) => {
-    const made = { shell, target, arg };
-    made.promise = new Promise((resolve, reject) => Object.assign(made, { resolve, reject }));
-    made.cancel = jest.fn(() => made.reject({ code: CANCELLED, message: '' }));
-    log[lane].push(made);
-    return made;
-  };
-  return {
-    log,
-    calls: { outlineCall: make('outline'), detailsCall: make('details'), sourceCall: make('source') },
-  };
-};
-
-const flush = () => new Promise(resolve => setImmediate(resolve));
 const shell = { projectFile: 'p1', getDataSource: () => ({}), getConfig: () => ({}) };
 const targetOf = (name = 'a') => ({
   key: `cat:${name}`, connKey: 'c1', database: '', dialect: 'postgresql', title: { conn: name, database: '' },

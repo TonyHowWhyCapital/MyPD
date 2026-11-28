@@ -7,6 +7,7 @@ import { act, Simulate } from 'react-dom/test-utils';
 import { Message } from 'components';
 import SqlConsole from '../src/app/container/sqlconsole';
 import { Copy } from '../src/lib/event_tool';
+import { mouseDownOn } from './resultgrid_fake';
 import { schemaKey } from '../src/lib/sqlconsole/catalog/model';
 import { setCalls } from '../src/lib/sqlconsole/catalog/store';
 import { toUnits } from '../src/lib/sqlconsole/units';
@@ -132,7 +133,8 @@ describe('the items that copy rows as SQL', () => {
     const names = items => items.map(li => li.className);
     expect(names(openMenu(numbers()[0]))).toEqual(
       ['copyRow', 'copyAll', 'csv', 'xlsx', ...FORMS]);
-    expect(names(openMenu(tab.container.querySelector('.chiner-resultgrid-cell')))).toEqual(
+    // a cell of the other row: one inside the row picked by the first right click would keep it
+    expect(names(openMenu(tab.container.querySelectorAll('.chiner-resultgrid-cell')[3]))).toEqual(
       ['copyCell', 'copyRow', 'copyAll', 'csv', 'xlsx', ...FORMS]);
     const items = openMenu(tab.container.querySelector('.chiner-resultgrid-corner'));
     expect(names(items)).toEqual(['copyAll', 'csv', 'xlsx', ...FORMS]);
@@ -180,12 +182,34 @@ describe('the items that copy rows as SQL', () => {
     await answered();
     expect(copied()).toEqual(['WHERE (id = 1)\n   OR (id = 2)']);
     expect(Copy.mock.calls[0][1]).toBe('已複製 WHERE 條件（2 列）');
+    // a click on the cell makes it the selection, and what is selected is what the item copies
+    mouseDownOn(tab.container.querySelectorAll('.chiner-resultgrid-cell')[3]);
     openMenu(tab.container.querySelectorAll('.chiner-resultgrid-cell')[3]);
     click('update');
     await settle();
     answerDetails();
     await settle();
     expect(copied()[1]).toBe('UPDATE orders SET note = \'b\' WHERE id = 2;');
+  });
+
+  test('three rows picked are three statements, in the order they are drawn', async () => {
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a'], [2, 'b'], [3, 'c'], [4, 'd']])]]);
+    // id descending: the lines are the records with id 4, 3, 2, 1
+    const marks = tab.container.querySelectorAll('.chiner-gridview-sort');
+    act(() => Simulate.click(marks[0]));
+    act(() => Simulate.click(marks[0]));
+    mouseDownOn(numbers()[1]);
+    mouseDownOn(numbers()[3], { shiftKey: true });
+    const items = openMenu(numbers()[2]);
+    expect(items.map(li => li.className)).toContain('insert');
+    click('insert');
+    await answered();
+    expect(copied()).toEqual([[
+      'INSERT INTO orders (id, note) VALUES (3, \'c\');',
+      'INSERT INTO orders (id, note) VALUES (2, \'b\');',
+      'INSERT INTO orders (id, note) VALUES (1, \'a\');',
+    ].join('\n')]);
+    expect(Copy.mock.calls[0][1]).toBe('已複製 SQL INSERT 語句（含主鍵）（3 列）');
   });
 
   test('two plain SELECTs of one SQL Server style batch are told apart', async () => {

@@ -1,0 +1,285 @@
+/**
+ * @jest-environment jsdom
+ */
+import { mouseDownOn } from './resultgrid_fake';
+import {
+  cell, cleanUp, click, corner, enter, lit, mark, mount, names, number, picked, release,
+  ringed, setPlatform, shade, showNewResult, sortById, moveIdLast,
+} from './resultgrid_select_fake';
+
+/* eslint-disable global-require */
+jest.mock('components', () => require('./sqlconsole_components_fake').componentsMock(), { virtual: true });
+jest.mock('../src/components/formatmessage', () => ({
+  __esModule: true,
+  default: require('./sqlconsole_components_fake').componentsMock().FormatMessage,
+}));
+/* eslint-enable global-require */
+jest.mock('react-virtualized-auto-sizer', () => ({ children }) => children({ width: 800, height: 400 }));
+jest.mock('../src/components/resultgrid/style/index.less', () => ({}));
+jest.mock('../src/components/gridview/style/index.less', () => ({}));
+jest.mock('../src/lib/event_tool', () => ({ Copy: jest.fn() }));
+
+afterEach(cleanUp);
+
+describe('selecting with the mouse', () => {
+  test('a press on a cell selects it and rings it; on a row number it selects the record', () => {
+    mount();
+    mouseDownOn(cell(1, 1));
+    expect(picked()).toEqual([['bb']]);
+    expect(ringed()).toEqual(['bb']);
+    mouseDownOn(number(2));
+    expect(lit()).toEqual(['3']);
+    expect(picked()).toEqual([['2', 'aa', 'x']]);
+    expect(ringed()).toEqual([]);
+  });
+
+  test('the corner selects everything', () => {
+    mount();
+    mouseDownOn(corner());
+    // the corner is drawn selected too
+    expect(lit()).toEqual(['#', '1', '2', '3', '4', '5']);
+    expect(picked()).toHaveLength(5);
+    expect(picked().every(cells => cells.length === 3)).toBe(true);
+  });
+
+  test('a click is not a press: the selection is made when the button goes down', () => {
+    mount();
+    click(cell(1, 1));
+    click(number(0));
+    expect(picked()).toEqual([]);
+    expect(lit()).toEqual([]);
+  });
+
+  test('the buttons that open the menu pick nothing', () => {
+    mount();
+    mouseDownOn(cell(1, 1), { button: 2 });
+    mouseDownOn(number(0), { button: 1 });
+    expect(picked()).toEqual([]);
+  });
+
+  test('a new result starts with nothing selected', () => {
+    mount();
+    mouseDownOn(cell(1, 1));
+    showNewResult();
+    expect(picked()).toEqual([]);
+  });
+});
+
+describe('Ctrl: adding and taking out', () => {
+  test('row numbers are added, and taken out again', () => {
+    mount();
+    mouseDownOn(number(0));
+    mouseDownOn(number(2), { ctrlKey: true });
+    mouseDownOn(number(4), { ctrlKey: true });
+    expect(lit()).toEqual(['1', '3', '5']);
+    mouseDownOn(number(2), { ctrlKey: true });
+    expect(lit()).toEqual(['1', '5']);
+    mouseDownOn(number(0), { ctrlKey: true });
+    mouseDownOn(number(4), { ctrlKey: true });
+    expect(lit()).toEqual([]);
+    expect(picked()).toEqual([]);
+  });
+
+  test('cells are added and taken out one by one, the ring on the one pressed last', () => {
+    mount();
+    mouseDownOn(cell(0, 0));
+    mouseDownOn(cell(2, 1), { ctrlKey: true });
+    mouseDownOn(cell(2, 2), { ctrlKey: true });
+    expect(shade()[0]).toEqual(['[3]', 'cc', 'x']);
+    expect(shade()[2]).toEqual(['2', '[aa]', '[x]']);
+    expect(ringed()).toEqual(['x']);
+    mouseDownOn(cell(2, 1), { ctrlKey: true });
+    expect(picked()).toEqual([['3'], ['x']]);
+    expect(ringed()).toEqual([]);
+  });
+
+  test('a press that adds to a selection of the other kind is a plain press', () => {
+    mount();
+    mouseDownOn(number(1));
+    mouseDownOn(cell(3, 1), { ctrlKey: true });
+    expect(picked()).toEqual([['dd']]);
+    mouseDownOn(number(1), { ctrlKey: true });
+    expect(lit()).toEqual(['2']);
+    expect(picked()).toEqual([['1', 'bb', 'y']]);
+  });
+
+  test('on macOS it is Cmd that adds, and Ctrl with a press picks nothing', () => {
+    setPlatform('MacIntel');
+    mount();
+    mouseDownOn(number(0));
+    mouseDownOn(number(2), { metaKey: true });
+    expect(lit()).toEqual(['1', '3']);
+    // Ctrl and the button is the context menu: what is selected stays
+    mouseDownOn(number(4), { ctrlKey: true });
+    mouseDownOn(cell(1, 1), { ctrlKey: true });
+    expect(lit()).toEqual(['1', '3']);
+    expect(picked()).toHaveLength(2);
+    // Ctrl alone is not what adds there
+    mouseDownOn(number(3));
+    expect(lit()).toEqual(['4']);
+  });
+
+  test('elsewhere Cmd is not the key: a press with it is a plain press', () => {
+    setPlatform('Win32');
+    mount();
+    mouseDownOn(number(0));
+    mouseDownOn(number(2), { metaKey: true });
+    expect(lit()).toEqual(['3']);
+  });
+});
+
+describe('Shift: a range in the order drawn', () => {
+  test('rows: the lines between, which are other records once the rows are sorted', () => {
+    mount();
+    mouseDownOn(number(0));
+    mouseDownOn(number(2), { shiftKey: true });
+    expect(picked().map(cells => cells[1])).toEqual(['cc', 'bb', 'aa']);
+    sortById();
+    mouseDownOn(number(0));
+    mouseDownOn(number(2), { shiftKey: true });
+    // the lines 1 to 3 are the records with id NULL, 1 and 2
+    expect(picked().map(cells => cells[1])).toEqual(['dd', 'bb', 'aa']);
+    expect(lit()).toEqual(['1', '2', '3']);
+  });
+
+  test('rows: the same records stay selected, wherever they are drawn after another sort', () => {
+    mount();
+    sortById();
+    mouseDownOn(number(0));
+    mouseDownOn(number(2), { shiftKey: true });
+    click(mark('id'));
+    // descending: 10, 3, 2, 1, NULL; the records NULL, 1 and 2 are on the lines 3, 4 and 5
+    expect(lit()).toEqual(['3', '4', '5']);
+    expect(picked().map(cells => cells[1])).toEqual(['aa', 'bb', 'dd']);
+  });
+
+  test('cells: the rectangle of drawn lines by drawn columns', () => {
+    mount();
+    sortById();
+    moveIdLast();
+    expect(names()).toEqual(['name', 'kind', 'id']);
+    mouseDownOn(cell(0, 0));
+    mouseDownOn(cell(1, 1), { shiftKey: true });
+    expect(shade().slice(0, 3)).toEqual([
+      ['[dd]', '[y]', 'NULL'],
+      ['[bb]', '[y]', '1'],
+      ['aa', 'x', '2'],
+    ]);
+    // the anchor keeps the ring
+    expect(ringed()).toEqual(['dd']);
+  });
+
+  test('a second Shift press takes the range from the same anchor again', () => {
+    mount();
+    mouseDownOn(number(1));
+    mouseDownOn(number(3), { shiftKey: true });
+    mouseDownOn(number(0), { shiftKey: true });
+    expect(lit()).toEqual(['1', '2']);
+  });
+
+  test('with Ctrl too the range is added to what was selected', () => {
+    mount();
+    mouseDownOn(number(0));
+    mouseDownOn(number(2), { ctrlKey: true });
+    mouseDownOn(number(4), { ctrlKey: true, shiftKey: true });
+    // from the anchor, line 3, to line 5, added to line 1
+    expect(lit()).toEqual(['1', '3', '4', '5']);
+  });
+
+  test('with nothing selected, or cells, on a row number it is a plain press', () => {
+    mount();
+    mouseDownOn(number(3), { shiftKey: true });
+    expect(lit()).toEqual(['4']);
+    mouseDownOn(cell(0, 0));
+    mouseDownOn(number(2), { shiftKey: true });
+    expect(lit()).toEqual(['3']);
+  });
+});
+
+describe('a drag', () => {
+  test('over cells takes the rectangle from the one pressed, and follows the pointer back', () => {
+    mount();
+    mouseDownOn(cell(0, 0));
+    enter(cell(1, 1));
+    enter(cell(2, 2));
+    expect(picked()).toEqual([['3', 'cc', 'x'], ['1', 'bb', 'y'], ['2', 'aa', 'x']]);
+    enter(cell(1, 0));
+    expect(picked()).toEqual([['3'], ['1']]);
+    release();
+    enter(cell(4, 2));
+    expect(picked()).toEqual([['3'], ['1']]);
+  });
+
+  test('over row numbers takes the lines, and ends when the button goes up anywhere', () => {
+    mount();
+    mouseDownOn(number(1));
+    enter(number(3));
+    expect(lit()).toEqual(['2', '3', '4']);
+    enter(number(2));
+    expect(lit()).toEqual(['2', '3']);
+    release();
+    enter(number(4));
+    expect(lit()).toEqual(['2', '3']);
+  });
+
+  test('from a cell onto a row number, or the other way round, changes nothing', () => {
+    mount();
+    mouseDownOn(cell(0, 0));
+    enter(number(3));
+    expect(picked()).toEqual([['3']]);
+    release();
+    mouseDownOn(number(1));
+    enter(cell(3, 1));
+    expect(lit()).toEqual(['2']);
+    expect(picked()).toEqual([['1', 'bb', 'y']]);
+  });
+
+  test('with Ctrl held it adds the span to what was selected before the press', () => {
+    mount();
+    mouseDownOn(number(0));
+    mouseDownOn(number(2), { ctrlKey: true });
+    enter(number(3));
+    expect(lit()).toEqual(['1', '3', '4']);
+  });
+
+  test('over cells with Ctrl held it adds the rectangle to the cells already selected', () => {
+    mount();
+    mouseDownOn(cell(0, 0));
+    release();
+    mouseDownOn(cell(2, 0), { ctrlKey: true });
+    enter(cell(3, 1));
+    expect(picked()).toEqual([['3'], ['2', 'aa'], ['NULL', 'dd']]);
+  });
+
+  test('without Ctrl a new press and drag replace what was selected', () => {
+    mount();
+    mouseDownOn(number(0));
+    release();
+    mouseDownOn(number(2));
+    enter(number(3));
+    expect(lit()).toEqual(['3', '4']);
+  });
+
+  test('is taken in the drawn order of a sorted result', () => {
+    mount();
+    sortById();
+    mouseDownOn(number(1));
+    enter(number(3));
+    expect(picked().map(cells => cells[1])).toEqual(['bb', 'aa', 'cc']);
+  });
+
+  test('a Shift press starts none: the range stays when the pointer slips onto the next one', () => {
+    mount();
+    mouseDownOn(number(0));
+    release();
+    mouseDownOn(number(3), { shiftKey: true });
+    enter(number(4));
+    expect(lit()).toEqual(['1', '2', '3', '4']);
+    release();
+    mouseDownOn(cell(0, 0));
+    release();
+    mouseDownOn(cell(2, 1), { shiftKey: true });
+    enter(cell(2, 2));
+    expect(picked()).toEqual([['3', 'cc'], ['1', 'bb'], ['2', 'aa']]);
+  });
+});

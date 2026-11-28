@@ -4,8 +4,6 @@
 // {clipped, length, binary}. A text longer than the tool keeps is {clipped, length} with the head
 // of the text; a binary value is always {clipped, length, binary: true}, `clipped` being its hex
 // and `length` its bytes (all of it when clipped.length === 2 * length).
-//
-// Selection = {kind: 'cell', row, col} | {kind: 'row', row} | {kind: 'all'} | null
 
 /** @typedef {import('./model').Cell} Cell */
 /** @typedef {import('./model').Column} Column */
@@ -165,31 +163,4 @@ export const measureColumns = (columns, rows) => {
     );
     return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.ceil(units * CHAR_WIDTH) + PADDING));
   });
-};
-
-/**
- * A selection that points into a result of that size, or null when nothing can be selected.
- * @param {Selection} selection
- * @param {number} rowCount
- * @param {number} colCount
- * @returns {Selection}
- */
-export const clampSelection = (selection, rowCount, colCount) => {
-  if (!selection || !selection.kind) {
-    return null;
-  }
-  if (selection.kind === 'all') {
-    return selection;
-  }
-  if (rowCount <= 0) {
-    return null;
-  }
-  const row = Math.min(Math.max(0, selection.row), rowCount - 1);
-  if (selection.kind === 'row') {
-    return { kind: 'row', row };
-  }
-  if (colCount <= 0) {
-    return null;
-  }
-  return { kind: 'cell', row, col: Math.min(Math.max(0, selection.col), colCount - 1) };
 };

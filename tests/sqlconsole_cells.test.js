@@ -1,6 +1,5 @@
 import {
   cellText, displayCell, rowText, resultText, exportMatrix, measureColumns,
-  clampSelection,
 } from '../src/lib/sqlconsole/cells';
 import { toCsv } from '../src/lib/grid_export';
 
@@ -116,26 +115,5 @@ describe('column widths', () => {
   test('a clipped value of 32768 characters is measured by its head', () => {
     const cell = { clipped: 'x'.repeat(32768), length: 40000, binary: false };
     expect(measureColumns([col('c')], [[cell]])).toEqual([420]);
-  });
-});
-
-describe('selection clamping', () => {
-  test('a cell or a row past the end moves to the last one', () => {
-    expect(clampSelection({ kind: 'cell', row: 99, col: 99 }, 3, 2))
-      .toEqual({ kind: 'cell', row: 2, col: 1 });
-    expect(clampSelection({ kind: 'row', row: 5 }, 3, 2)).toEqual({ kind: 'row', row: 2 });
-  });
-
-  test('a negative index moves to the first', () => {
-    expect(clampSelection({ kind: 'cell', row: -1, col: -4 }, 3, 2))
-      .toEqual({ kind: 'cell', row: 0, col: 0 });
-  });
-
-  test('nothing can be selected in an empty result, except all', () => {
-    expect(clampSelection({ kind: 'cell', row: 0, col: 0 }, 0, 2)).toBeNull();
-    expect(clampSelection({ kind: 'cell', row: 0, col: 0 }, 2, 0)).toBeNull();
-    expect(clampSelection({ kind: 'row', row: 0 }, 0, 2)).toBeNull();
-    expect(clampSelection({ kind: 'all' }, 0, 0)).toEqual({ kind: 'all' });
-    expect(clampSelection(null, 3, 3)).toBeNull();
   });
 });

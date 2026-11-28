@@ -3,12 +3,15 @@ package mypd;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.Reader;
+import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
+import java.util.Locale;
 import java.util.TimeZone;
 
 /**
@@ -26,6 +29,8 @@ import java.util.TimeZone;
  * whole result into memory (PostgreSQL and MySQL do by default) holds every value first.
  * Dates and times come in full, with their fraction of a second and their zone: TestDataDb
  * cuts them to the second, which generated test data wants and a query result must not show.
+ * MySQL's TINYINT(1), BIT(n) and YEAR come as the numbers they hold: Connector/J calls the first
+ * two BIT and reads them as a boolean (5 and -1 would be true), and calls YEAR a DATE.
  */
 final class SqlRunCells {
   static final int MAX_CHARS = 32768;
@@ -34,7 +39,12 @@ final class SqlRunCells {
   private SqlRunCells() {
   }
 
-  static String json(TestDataDb db, ResultSet rs, int column, int jdbcType) throws SQLException {
+  static String json(TestDataDb db, ResultSet rs, int column, int jdbcType, String typeName)
+      throws SQLException {
+    String number = "mysql".equals(db.dialect) ? mysqlNumber(rs, column, jdbcType, typeName) : null;
+    if (number != null) {
+      return number;
+    }
     // SQLite values carry their own type whatever the column was declared as
     if (!"sqlite".equals(db.dialect)) {
       switch (jdbcType) {
@@ -51,6 +61,36 @@ final class SqlRunCells {
       }
     }
     return whole(db, rs, column, jdbcType);
+  }
+
+  /**
+   * The number a MySQL TINYINT(1), BIT(n) or YEAR holds, or null for any other column.
+   * Connector/J names TINYINT(1) and BIT(n) alike (type BIT, type name BIT) and tells them apart
+   * only by precision: 1 for TINYINT(1) and BIT(1), whose text is their number, n for BIT(n),
+   * whose text is a signed long and whose bytes are the bits.
+   */
+  private static String mysqlNumber(ResultSet rs, int column, int jdbcType, String typeName)
+      throws SQLException {
+    String type = typeName == null ? "" : typeName.toUpperCase(Locale.ROOT);
+    boolean year = type.startsWith("YEAR");
+    if (!(jdbcType == Types.BIT || jdbcType == Types.BOOLEAN) && !year) {
+      return null;
+    }
+    if (!year && rs.getMetaData().getPrecision(column) > 1) {
+      byte[] b = rs.getBytes(column);
+      return b == null ? "null" : TestDataDb.number(new BigDecimal(new BigInteger(1, b)));
+    }
+    String text = rs.getString(column);
+    if (text == null) {
+      return "null";
+    }
+    // a YEAR is read as the date 2024-01-01
+    String digits = year && text.length() > 4 ? text.substring(0, 4) : text.trim();
+    try {
+      return TestDataDb.number(new BigDecimal(digits));
+    } catch (NumberFormatException e) {
+      return Tool.json(text);
+    }
   }
 
   private static String temporal(TestDataDb db, ResultSet rs, int column, int jdbcType)

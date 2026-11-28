@@ -14,7 +14,7 @@ import java.nio.file.StandardCopyOption;
  * What one unit of a sql run did, on its way to spool/unit-&lt;index&gt;.json:
  * <pre>
  *   {"index":i, "items":[...], "ms":n, "cancelled":bool}
- *   item: {"kind":"rows","no":k,"columns":[{"name","typeName","jdbcType"}],"rows":[[...]],
+ *   item: {"kind":"rows","no":k,"columns":[{"name","typeName","jdbcType","auto","readOnly"}],"rows":[[...]],
  *          "cut":null|"rows"|"budget"}
  *       | {"kind":"count","count":n}
  *       | {"kind":"message","text":...,"sqlState":...,"code":n}

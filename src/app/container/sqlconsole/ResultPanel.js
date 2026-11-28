@@ -13,6 +13,18 @@ import { RUN_KEYS } from './runKey';
 
 const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.panel.${id}`, data });
 
+// where a result set stands among those of its unit. A unit that was cut short (`elided`) is not
+// whole, so its count is unknown.
+const placeOf = (units, set, sets) => {
+  const unit = units.find(u => u.index === set.unit);
+  const own = sets.filter(s => s.unit === set.unit);
+  return {
+    unit: set.unit,
+    at: own.indexOf(set),
+    count: unit && unit.items.some(i => i.kind === 'elided') ? null : own.length,
+  };
+};
+
 const Tab = ({
   base, on, onClick, children,
 }) => <span className={`${base}-tab${on ? ` ${base}-tab-on` : ''}`} onClick={onClick}>
@@ -20,10 +32,14 @@ const Tab = ({
 </span>;
 
 /**
- * @param {{state: Object, canSelect: boolean, onSelect: (span: Object) => void}} props
- *   state: the run state of lifecycle.js; canSelect: the editor still holds the text of the run
+ * @param {{state: Object, canSelect: boolean, onSelect: (span: Object) => void,
+ *   catalogRef: {current: Object}}} props
+ *   state: the run state of lifecycle.js; canSelect: the editor still holds the text of the run;
+ *   catalogRef: the tab's catalog target and shell, for the SQL of a row
  */
-const ResultPanel = ({ state, canSelect, onSelect }) => {
+const ResultPanel = ({
+  state, canSelect, onSelect, catalogRef,
+}) => {
   const base = `${getPrefix()}-sqlconsole-panel`;
   const [pick, setPick] = useState({ run: '', tab: 'summary' });
   const shown = shownRun(state);
@@ -58,7 +74,13 @@ const ResultPanel = ({ state, canSelect, onSelect }) => {
     </div>
     <div className={`${base}-body`}>
       {current
-        ? <ResultView key={`${run.startedAt}:${current.item.no}`} item={current.item}/>
+        ? <ResultView
+          key={`${run.startedAt}:${current.item.no}`}
+          item={current.item}
+          plan={run.plan}
+          {...placeOf(run.units, current, sets)}
+          catalogRef={catalogRef}
+        />
         : <Summary
           run={run}
           canSelect={canSelect}

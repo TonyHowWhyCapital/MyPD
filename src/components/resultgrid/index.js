@@ -5,6 +5,10 @@
 //   rows     Cell[][], one array per row
 //   cut      null | 'rows' | 'budget': the result stops before the end; a notice says so
 //   onExport (kind: 'csv' | 'xlsx') => void; the context menu offers the export when it is given
+//   rowMenu  [{key, name, icon, disabled}] more items for the context menu, after a divider; the
+//            grid knows nothing of what they do
+//   onRowMenu (key, rowIndexes) => void; the rows of the item clicked: the row or cell under the
+//            pointer, or every row for the corner
 //
 // The parent gives the grid a `key` of the result it shows. A new result is a new grid, so the
 // selection, the widths and the scroll position start again and props never change under a
@@ -24,6 +28,11 @@ import {
 import './style/index.less';
 
 const ROW_HEIGHT = 24;
+// a menu item that cannot act now is greyed; ContextMenu has no disabled items, only a style
+const GREYED = { opacity: 0.45 };
+const DIVIDER = {
+  borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'rgba(128,128,128,0.3)',
+};
 // room at the end of the header and of the gutter for the scrollbars of the grid
 const SPACE = 24;
 
@@ -167,7 +176,7 @@ const Body = ({
 };
 
 const ResultGrid = ({
-  columns, rows, cut, onExport,
+  columns, rows, cut, onExport, rowMenu, onRowMenu,
 }) => {
   const base = `${getPrefix()}-resultgrid`;
   const [widths, setWidths] = useState(() => measureColumns(columns, rows));
@@ -215,8 +224,14 @@ const ResultGrid = ({
       items.push({ key: 'csv', name: tr('exportCsv'), icon: 'fa-file-text-o' });
       items.push({ key: 'xlsx', name: tr('exportXlsx'), icon: 'fa-file-excel-o' });
     }
+    (rowMenu || []).forEach((item, i) => items.push({
+      key: item.key,
+      name: item.name,
+      icon: item.icon,
+      style: { ...(i === 0 ? DIVIDER : {}), ...(item.disabled ? GREYED : {}) },
+    }));
     return items;
-  }, [menu, onExport]);
+  }, [menu, onExport, rowMenu]);
   const menuClick = (e, item) => {
     const { target } = menu;
     if (item.key === 'copyCell') {
@@ -225,6 +240,8 @@ const ResultGrid = ({
       copy(rowText(rows[target.row]));
     } else if (item.key === 'copyAll') {
       copy(resultText(columns, rows));
+    } else if ((rowMenu || []).some(own => own.key === item.key)) {
+      onRowMenu(item.key, target.kind === 'all' ? rows.map((row, at) => at) : [target.row]);
     } else {
       onExport(item.key);
     }

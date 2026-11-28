@@ -244,6 +244,28 @@ final class SqlRun {
     return true;
   }
 
+  /** A driver that cannot tell, or throws, says false: the column is then written like any other. */
+  private static boolean autoIncrement(ResultSetMetaData md, int column) {
+    try {
+      return md.isAutoIncrement(column);
+    } catch (SQLException | RuntimeException e) {
+      return false;
+    }
+  }
+
+  /**
+   * The driver's word that no value can be written to the column. SQL Server says so for an
+   * identity, a computed column, a rowversion and an expression; MySQL for an expression;
+   * PostgreSQL and SQLite never do (measured on the drivers in the jar).
+   */
+  private static boolean readOnly(ResultSetMetaData md, int column) {
+    try {
+      return md.isReadOnly(column);
+    } catch (SQLException | RuntimeException e) {
+      return false;
+    }
+  }
+
   /**
    * Where the driver does not limit the rows, a result past the limit is closed, and the driver
    * then reads the rest from the wire for as long as the server sends it. A unit that is one
@@ -260,14 +282,18 @@ final class SqlRun {
       ResultSetMetaData md = rs.getMetaData();
       int width = md.getColumnCount();
       int[] types = new int[width];
+      String[] typeNames = new String[width];
       StringBuilder columns = new StringBuilder("[");
       for (int i = 0; i < width; i++) {
         types[i] = md.getColumnType(i + 1);
         String type = md.getColumnTypeName(i + 1);
+        typeNames[i] = type;
         columns.append(i > 0 ? "," : "").append("{\"name\":")
             .append(Tool.json(String.valueOf(md.getColumnLabel(i + 1))))
             .append(",\"typeName\":").append(Tool.json(type == null ? "" : type))
-            .append(",\"jdbcType\":").append(types[i]).append('}');
+            .append(",\"jdbcType\":").append(types[i])
+            .append(",\"auto\":").append(autoIncrement(md, i + 1))
+            .append(",\"readOnly\":").append(readOnly(md, i + 1)).append('}');
       }
       results++;
       file.beginRows(results, columns.append(']').toString());
@@ -282,7 +308,7 @@ final class SqlRun {
           } else {
             StringBuilder row = new StringBuilder("[");
             for (int i = 0; i < width; i++) {
-              row.append(i > 0 ? "," : "").append(SqlRunCells.json(db, rs, i + 1, types[i]));
+              row.append(i > 0 ? "," : "").append(SqlRunCells.json(db, rs, i + 1, types[i], typeNames[i]));
             }
             budget -= row.length();
             file.row(row.append(']'));

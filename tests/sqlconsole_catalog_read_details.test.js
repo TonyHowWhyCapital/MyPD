@@ -26,8 +26,8 @@ describe('parseDetails', () => {
     expect(load.value).toEqual({
       kind: 'table',
       columns: [
-        { name: 'id', type: 'integer', nullable: false, key: 'primary', comment: 'the key' },
-        { name: 'customer_id', type: 'integer', nullable: false, key: 'foreign', comment: '' },
+        { name: 'id', type: 'integer', nullable: false, key: 'primary', comment: 'the key', computed: false },
+        { name: 'customer_id', type: 'integer', nullable: false, key: 'foreign', comment: '', computed: false },
       ],
       indexes: [
         { name: 'orders_pkey', unique: true, columns: ['id'] },
@@ -69,7 +69,7 @@ describe('parseDetails', () => {
       ],
     }, 2);
     expect(loads[0].value).toEqual({
-      kind: 'view', columns: [{ name: 'n', type: 'bigint', nullable: true, key: null, comment: '' }],
+      kind: 'view', columns: [{ name: 'n', type: 'bigint', nullable: true, key: null, comment: '', computed: false }],
     });
     expect(loads[1].value).toEqual({
       kind: 'routine',
@@ -128,6 +128,20 @@ describe('parseDetails', () => {
   ])('throws BAD_ANSWER when the body is %s', (name, body, count) => {
     expect(() => parseDetails(body, count)).toThrow(expect.objectContaining({ code: 'BAD_ANSWER' }));
   });
+
+  it('marks the columns the database computes, and none when the answer does not say', () => {
+    const [load] = parseDetails({ objects: [table({ computed: ['customer_id'] })] }, 1);
+    expect(load.value.columns.map(c => [c.name, c.computed])).toEqual([['id', false], ['customer_id', true]]);
+    const [none] = parseDetails({ objects: [table()] }, 1);
+    expect(none.value.columns.map(c => c.computed)).toEqual([false, false]);
+  });
+
+  it.each([['a text', 'g'], ['a list holding a number', ['g', 5]]])(
+    'fails the table whose computed columns are %s', (name, computed) => {
+      const [load] = parseDetails({ objects: [table({ computed })] }, 1);
+      expect(load.failure.code).toBe('BAD_ANSWER');
+    },
+  );
 
   it('is frozen from the load to its columns', () => {
     const [load] = parseDetails({ objects: [table()] }, 1);

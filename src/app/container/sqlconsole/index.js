@@ -178,6 +178,14 @@ const SqlConsole = ({
     shell: { getDataSource, getConfig, projectFile },
   };
 
+  // What the rows of a result need of the tab when one of the "copy as SQL" items is clicked, as
+  // of that moment: the tab's target now, and the shell the catalog reads through.
+  const catalogRef = useRef(null);
+  catalogRef.current = {
+    target: catalogTarget,
+    shell: { getDataSource, getConfig, projectFile },
+  };
+
   // Closing stops a query that is running. `flush` puts what was typed a moment ago where the
   // drafts are kept, before anybody asks what they hold.
   useUnsaved(() => (run.busy ? { kind: 'running', label: tr('toolbar') } : null), flush);
@@ -291,6 +299,7 @@ const SqlConsole = ({
             state={run.state}
             canSelect={!!shown && shown.plan.text === draft.text}
             onSelect={span => aceRef.current && selectSpan(aceRef.current, span)}
+            catalogRef={catalogRef}
           />
         </div>
       </div>

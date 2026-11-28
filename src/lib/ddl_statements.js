@@ -49,22 +49,30 @@ export const dialectOfConn = (dataSource, conn) => {
 // (mypd.ApplyDdl decides the same way)
 export const isTransactional = dialect => ['postgresql', 'mssql', 'sqlite'].includes(dialect);
 
-const isWordChar = c => /[A-Za-z0-9_$#\u0080-￿]/.test(c);
+// One character of an unquoted word. The query tab hands it to ace as the completer's
+// identifierRegexps, so the word ace filters by is the word this lexer sees. No `g` flag: ace
+// calls `.test` on it once per character.
+export const WORD_CHAR = /[A-Za-z0-9_$#\u0080-￿]/;
+const isWordChar = c => WORD_CHAR.test(c);
 const SEPARATOR_LINE = /^\s*(?:\/|go)\s*$/i;
 // SQL Server reads a line holding only `/` as a division
 const BATCH_LINE = /^\s*go\s*$/i;
 
-// token = {type: 'word' | 'quoted' | 'string' | 'semi' | 'sep' | 'open' | 'close' | 'other',
-//          start, end, word (upper case, words only)}; comments and spaces leave no token
-const scan = (text, dialect, separator = SEPARATOR_LINE) => {
+// token = {type: 'word' | 'quoted' | 'string' | 'comment' | 'semi' | 'sep' | 'open' | 'close'
+//          | 'other', start, end, word (upper case, words only), open (a string, quoted name or
+//          comment that ran to the end of the text without closing)}
+// Comments leave a token only with {comments: true}; spaces never do.
+const scan = (text, dialect, separator = SEPARATOR_LINE, options = {}) => {
   const tokens = [];
   const n = text.length;
   const mysql = dialect === 'mysql';
   const brackets = !['mysql', 'postgresql', 'oracle'].includes(dialect);
-  const push = (type, start, end) => tokens.push({
-    type, start, end, word: type === 'word' ? text.slice(start, end).toUpperCase() : undefined,
+  const push = (type, start, end, open = false) => tokens.push({
+    type, start, end, word: type === 'word' ? text.slice(start, end).toUpperCase() : undefined, open,
   });
-  // the index after the closing quote; a doubled one is part of the text; unclosed: the end
+  // the index after the closing quote; a doubled one is part of the text; unclosed: the end.
+  // `open` is read from the scan and not guessed from the last character: a quote that closes
+  // at the very end of the text and one that never closes both end at `n`.
   const quoteEnd = (start, close, backslash) => {
     let j = start + 1;
     while (j < n) {
@@ -73,12 +81,12 @@ const scan = (text, dialect, separator = SEPARATOR_LINE) => {
       } else if (text[j] === close && text[j + 1] === close) {
         j += 2;
       } else if (text[j] === close) {
-        return j + 1;
+        return { end: j + 1, open: false };
       } else {
         j += 1;
       }
     }
-    return n;
+    return { end: n, open: true };
   };
   const lineEnd = (from) => {
     const at = text.indexOf('\n', from);
@@ -97,23 +105,27 @@ const scan = (text, dialect, separator = SEPARATOR_LINE) => {
     } else if (/\s/.test(c)) {
       i += 1;
     } else if ((c === '-' && d === '-') || (mysql && c === '#')) {
-      i = lineEnd(i);
+      const end = lineEnd(i);
+      options.comments && push('comment', i, end, end === n);
+      i = end;
     } else if (c === '/' && d === '*') {
       const close = text.indexOf('*/', i + 2);
-      i = close < 0 ? n : close + 2;
+      const end = close < 0 ? n : close + 2;
+      options.comments && push('comment', i, end, close < 0);
+      i = end;
     } else if (c === '\'' || c === '"' || c === '`') {
-      const end = quoteEnd(i, c, mysql && c !== '`');
-      push(c === '\'' ? 'string' : 'quoted', i, end);
+      const { end, open } = quoteEnd(i, c, mysql && c !== '`');
+      push(c === '\'' ? 'string' : 'quoted', i, end, open);
       i = end;
     } else if (c === '[' && brackets) {
       const close = text.indexOf(']', i + 1);
       const end = close < 0 ? n : close + 1;
-      push('quoted', i, end);
+      push('quoted', i, end, close < 0);
       i = end;
     } else if (dollar) {
       const close = text.indexOf(dollar[0], i + dollar[0].length);
       const end = close < 0 ? n : close + dollar[0].length;
-      push('string', i, end);
+      push('string', i, end, close < 0);
       i = end;
     } else if (isWordChar(c) && c !== '$') {
       let end = i + 1;
@@ -208,8 +220,11 @@ const follow = (block, tokens, i, dialect) => {
 const textOf = text => (text === undefined || text === null ? '' : `${text}`);
 const langOf = dialect => (DIALECTS.includes(dialect) ? dialect : 'generic');
 
-// The tokens the splitter itself reads, for callers that judge a statement by its words
-export const tokensOf = (text, dialect = 'generic') => scan(textOf(text), langOf(dialect));
+// The tokens the splitter itself reads, for callers that judge a statement by its words.
+// options.comments: also a token per comment, for the query tab to tell whether its cursor is in
+// one. Without it the tokens are the splitter's own.
+export const tokensOf = (text, dialect = 'generic', options = {}) => scan(textOf(text),
+  langOf(dialect), SEPARATOR_LINE, options);
 
 // Where each statement of splitStatements stands in `text`: [{start, end}], end exclusive
 export const splitRanges = (text, dialect = 'generic') => {

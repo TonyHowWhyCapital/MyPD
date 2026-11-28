@@ -98,6 +98,61 @@ export const tableParts = (defKey) => {
 export const quoteTable = (defKey, dialect) => tableParts(defKey)
   .map(p => quoteName(p, dialect)).join('.');
 
+// What a person may write without quotes, per dialect. Mixed case alone never needs quotes: the
+// project's DDL writes names unquoted, so the database folded them the way it folds a bare name
+// typed now (see FOLD). Non-ASCII letters are legal in a bare name on the four real databases;
+// standard SQL keeps to PLAIN.
+const BARE = {
+  mssql: /^[A-Za-z_#\u0080-\uFFFE][A-Za-z0-9_@#$\u0080-\uFFFE]*$/,
+  mysql: /^[A-Za-z_$\u0080-\uFFFE][A-Za-z0-9_$\u0080-\uFFFE]*$/,
+  postgresql: FOLD.postgresql,
+  oracle: FOLD.oracle,
+  generic: PLAIN,
+};
+
+// the closing quote of each opening one
+export const NAME_CLOSE = { '"': '"', '[': ']', '`': '`' };
+
+// one part in the style of the opener the user typed, folded as the dialect folds a bare name
+const quoteWith = (opener, part, dialect) => {
+  const close = NAME_CLOSE[opener];
+  return `${opener}${foldName(part, dialect).split(close).join(close + close)}${close}`;
+};
+
+/**
+ * A table name as a person types it in a query: each part of `schema.table` bare when the
+ * dialect allows it and it is no reserved word, else quoted with quoteName. With an opener (the
+ * user already typed `[`, `"` or a backtick) every part is quoted in that style, so the result
+ * has one pair of quotes. `skip` leaves out leading parts the user already typed. sqlite is
+ * written as standard SQL (checkDialect does not know it, and it reads `"`, `[` and backticks
+ * alike).
+ *
+ *   name          mssql          mysql          postgresql     oracle         generic
+ *   Orders        Orders         Orders         Orders         Orders         Orders
+ *   order         [order]        `order`        "order"        "ORDER"        "order"
+ *   Order Item    [Order Item]   `Order Item`   "Order Item"   "Order Item"   "Order Item"
+ *   2024_sales    [2024_sales]   `2024_sales`   "2024_sales"   "2024_sales"   "2024_sales"
+ *   dbo.User      dbo.[User]     dbo.`User`     dbo."user"     dbo."USER"     dbo."User"
+ *   訂單          訂單           訂單           訂單           訂單           "訂單"
+ *   #tmp          #tmp           `#tmp`         "#tmp"         "#tmp"         "#tmp"
+ *
+ * With opener `[` on mssql, `dbo.Orders` is `[dbo].[Orders]`. With opener `"` on postgresql,
+ * `Orders` is `"orders"`. With skip 1, `dbo.Orders` is `Orders`.
+ *
+ * @param {string} defKey
+ * @param {string} dialect   mssql | mysql | postgresql | oracle | sqlite | generic
+ * @param {{opener?: '' | '"' | '[' | '`', skip?: number}} [options]
+ * @returns {string}
+ */
+export const writtenName = (defKey, dialect, { opener = '', skip = 0 } = {}) => {
+  const d = checkDialect(dialect === 'sqlite' ? 'generic' : dialect);
+  const parts = tableParts(defKey);
+  return parts.slice(Math.min(skip, parts.length - 1))
+    .map(p => (opener ? quoteWith(opener, p, d)
+      : (BARE[d].test(p) && !RESERVED.has(p.toLowerCase()) ? p : quoteName(p, d))))
+    .join('.');
+};
+
 // ---------------------------------------------------------------- numbers
 
 // A number without exponent and without locale formatting; null when it is no number.

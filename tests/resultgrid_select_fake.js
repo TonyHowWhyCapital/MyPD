@@ -23,6 +23,8 @@ export const rows = [
 export const ROW_MENU = [{ key: 'sql', name: 'SQL', icon: 'x' }];
 
 let container;
+/** The element the grid is mounted in. */
+export const holder = () => container;
 export const mount = (props = {}) => {
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -48,10 +50,10 @@ export const showNewResult = () => act(() => {
 
 const heads = () => Array.from(container.querySelectorAll('.chiner-resultgrid-head-cell'));
 export const names = () => heads().map(h => h.querySelector('.chiner-resultgrid-head-name').textContent);
-const headOf = name => heads()[names().indexOf(name)];
+export const headOf = name => heads()[names().indexOf(name)];
 export const mark = name => headOf(name).querySelector('.chiner-gridview-sort');
 export const click = el => act(() => Simulate.click(el));
-const dataTransfer = () => ({ setData: jest.fn(), effectAllowed: '', dropEffect: '' });
+export const dataTransfer = () => ({ setData: jest.fn(), effectAllowed: '', dropEffect: '' });
 export const drag = (from, onto) => {
   const transfer = dataTransfer();
   act(() => Simulate.dragStart(headOf(from), { dataTransfer: transfer }));
@@ -87,7 +89,8 @@ export const lit = () => Array.from(container.querySelectorAll('.chiner-resultgr
 export const ringed = () => Array.from(container.querySelectorAll('.chiner-resultgrid-cell-focus'))
   .map(el => el.textContent);
 
-export const enter = el => act(() => Simulate.mouseEnter(el));
+// the pointer moving onto a place; `buttons` held as the event says them, the left one by default
+export const enter = (el, buttons = 1) => act(() => Simulate.mouseEnter(el, { buttons }));
 export const release = () => act(() => {
   document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 });

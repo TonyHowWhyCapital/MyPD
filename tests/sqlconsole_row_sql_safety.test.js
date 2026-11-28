@@ -70,9 +70,9 @@ describe('B2: a value is written by its own nature', () => {
   // measured on PostgreSQL 16: `00000101` written as a number is refused for a bit(8) column,
   // after the DELETE of its row has run
   test('a bit string of PostgreSQL stays a text: only MySQL\'s BIT travels as digits', () => {
-    const table = tableOf('postgresql', [own('id', true), own('v')]);
+    const pg = tableOf('postgresql', [own('id', true), own('v')]);
     const columns = [col('id', INT), col('v', { typeName: 'bit', jdbcType: -7 })];
-    expect(write('insert', table, columns, [[1, '00000101']]).text)
+    expect(write('insert', pg, columns, [[1, '00000101']]).text)
       .toBe('INSERT INTO t (id, v) VALUES (1, \'00000101\');');
   });
 
@@ -164,6 +164,39 @@ describe('B4: DELETE and INSERT needs the whole key and the whole row', () => {
     const noKey = tableOf('postgresql', [own('r'), own('b')]);
     ROW_FORMS.filter(form => form !== 'deleteInsert').forEach((form) => {
       expect(write(form, noKey, [col('r', INT)], [[1]]).refused).toBeNull();
+    });
+  });
+});
+
+describe('D5: a result with no column of the table is refused, every form', () => {
+  const keyed = tableOf('mssql', [own('id', true), own('note'), own('qty')]);
+  const refusedFor = (table, columns) => ROW_FORMS.map(form => write(form, table, columns, [[1, 'a']]))
+    .map(out => [out.text, out.refused]);
+  const REFUSED = ROW_FORMS.map(() => ['', { reason: 'noColumns' }]);
+
+  test('every column an alias or an expression', () => {
+    const columns = [col('a', INT, { plain: false }), col('b', TEXT, { plain: false })];
+    expect(refusedFor(keyed, columns)).toEqual(REFUSED);
+    expect(refusedFor(tableOf('sqlite', null), columns)).toEqual(REFUSED);
+  });
+
+  test('every column plain but none of them a column of the table', () => {
+    expect(refusedFor(keyed, [col('a', INT), col('b', TEXT)])).toEqual(REFUSED);
+  });
+
+  test('says what it left out', () => {
+    const out = write('insert', keyed, [col('a', INT, { plain: false }), col('b', TEXT)], [[1, 'a']]);
+    expect(out.notes.skipped).toEqual(['a', 'b']);
+  });
+
+  test('one column of the table is enough to write as before', () => {
+    const columns = [col('a', INT, { plain: false }), col('note', TEXT)];
+    expect(write('insert', keyed, columns, [[1, 'x']])).toEqual({
+      text: 'INSERT INTO t (note) VALUES (N\'x\');',
+      notes: {
+        unknown: false, loose: true, cut: 0, skipped: ['a'],
+      },
+      refused: null,
     });
   });
 });

@@ -6,6 +6,7 @@ import ReactDOM from 'react-dom';
 import { act, Simulate } from 'react-dom/test-utils';
 import { Host, mouseDownOn } from './resultgrid_fake';
 import { Copy } from '../src/lib/event_tool';
+import * as cellsLib from '../src/lib/sqlconsole/cells';
 
 jest.mock('components', () => {
   /* eslint-disable global-require */
@@ -169,5 +170,43 @@ describe('the result grid', () => {
   test('a result cut at the row limit says so', () => {
     mount({ cut: 'rows' });
     expect(container.querySelector('.chiner-resultgrid-cut').textContent).toContain('10000');
+  });
+});
+
+describe('C4, C5: what is drawn again', () => {
+  let drawn;
+  beforeEach(() => {
+    drawn = jest.spyOn(cellsLib, 'displayCell');
+  });
+  afterEach(() => drawn.mockRestore());
+
+  test('C4: on mount each cell in view is drawn once', () => {
+    mount();
+    expect(drawn.mock.calls.length).toBe(cells().length);
+  });
+
+  test('C5: a right click inside the selection opens the menu and draws no cell again', () => {
+    mount();
+    mouseDownOn(cellOf('r2c1'));
+    drawn.mockClear();
+    act(() => Simulate.contextMenu(cellOf('r2c1'), { clientX: 5, clientY: 5 }));
+    expect(container.querySelector('.menu')).not.toBeNull();
+    expect(drawn).not.toHaveBeenCalled();
+  });
+});
+
+describe('C3: a column resized while the grid goes', () => {
+  test('leaves no listener: moving on sets no state of the grid that is gone', () => {
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mount();
+    const resizer = container.querySelector('.chiner-resultgrid-head-cell .chiner-resultgrid-resizer');
+    act(() => Simulate.mouseDown(resizer, { clientX: 100 }));
+    act(() => {
+      ReactDOM.unmountComponentAtNode(container);
+    });
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 190, bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 });

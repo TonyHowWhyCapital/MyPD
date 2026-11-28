@@ -12,6 +12,14 @@ const ContextMenu = React.memo(({prefix, menuClick, menus = [], position = {left
     const contextDom = contextRef?.current;
     contextDom.setAttribute('class', `${currentPrefix}-contextmenu-hidden`);
   };
+  // Escape closes an open menu, as leaving it does, and is used up there
+  const _onKeyDown = (e) => {
+    const contextDom = contextRef?.current;
+    if (e.key === 'Escape' && contextDom.classList.contains(`${currentPrefix}-contextmenu-show`)) {
+      e.stopPropagation();
+      _onBlur();
+    }
+  };
   const _menuClick = (e, m) => {
     _onBlur();
     menuClick && menuClick(e, m);
@@ -31,6 +39,7 @@ const ContextMenu = React.memo(({prefix, menuClick, menus = [], position = {left
   return <div
     className={`${currentPrefix}-contextmenu-hidden`}
     onBlur={_onBlur}
+    onKeyDown={_onKeyDown}
     style={{...position}}
     ref={contextRef}
     tabIndex='0'

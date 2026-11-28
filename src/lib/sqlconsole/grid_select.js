@@ -16,7 +16,9 @@
 // every operation gives a new one, so a Set or a Map may be shared by two of them. The records of
 // a range share one set of columns, so 10,000 rows by 50 columns is 10,000 entries, not 500,000.
 import { cellText, resultText, rowText } from './cells';
-import { shownColumns, shownRow, shownRows } from './grid_view';
+import {
+  drawnOrder, shownColumns, shownRow, shownRows,
+} from './grid_view';
 
 /** @typedef {import('./model').Cell} Cell */
 /** @typedef {import('./model').Column} Column */
@@ -58,8 +60,6 @@ const rowsBetween = (shape, a, b) => {
   }
   return Array.from({ length: Math.abs(a - b) + 1 }, (_, at) => Math.min(a, b) + at);
 };
-
-const rowOrderOf = shape => shape.rows || Array.from({ length: shape.rowCount }, (_, at) => at);
 
 /**
  * The selection between two targets of one kind, the rows or the columns taken in the drawn
@@ -212,7 +212,7 @@ export const rowsOf = (selection, shape) => {
   if (!selection) {
     return [];
   }
-  const drawn = rowOrderOf(shape);
+  const drawn = drawnOrder(shape.rows, shape.rowCount);
   if (selection.kind === 'all') {
     return drawn.slice();
   }
@@ -220,7 +220,8 @@ export const rowsOf = (selection, shape) => {
   return drawn.filter(row => held.has(row));
 };
 
-const shapeOf = (view, order, rows) => ({
+/** @returns {Object} the Shape of rows drawn in a view and a row order */
+export const shapeOf = (view, order, rows) => ({
   columns: view.order, rows: order, rowCount: rows.length,
 });
 

@@ -1,10 +1,11 @@
 /**
  * @jest-environment jsdom
  */
+import { act, Simulate } from 'react-dom/test-utils';
 import { mouseDownOn } from './resultgrid_fake';
 import {
-  cell, cleanUp, click, corner, enter, lit, mark, mount, names, number, picked, release,
-  ringed, setPlatform, shade, showNewResult, sortById, moveIdLast,
+  cell, cleanUp, click, corner, dataTransfer, enter, headOf, holder, lit, mark, mount, names,
+  number, picked, release, ringed, setPlatform, shade, showNewResult, sortById, moveIdLast,
 } from './resultgrid_select_fake';
 
 /* eslint-disable global-require */
@@ -222,16 +223,33 @@ describe('a drag', () => {
     expect(lit()).toEqual(['2', '3']);
   });
 
-  test('from a cell onto a row number, or the other way round, changes nothing', () => {
+  test('from a cell onto a row number changes nothing', () => {
     mount();
     mouseDownOn(cell(0, 0));
     enter(number(3));
     expect(picked()).toEqual([['3']]);
-    release();
+  });
+
+  test('D4: from a row number onto the cells, the rows are taken by the height of the pointer', () => {
+    mount();
     mouseDownOn(number(1));
     enter(cell(3, 1));
-    expect(lit()).toEqual(['2']);
-    expect(picked()).toEqual([['1', 'bb', 'y']]);
+    expect(lit()).toEqual(['2', '3', '4']);
+    enter(cell(4, 2));
+    expect(lit()).toEqual(['2', '3', '4', '5']);
+    enter(cell(0, 0));
+    expect(lit()).toEqual(['1', '2']);
+    // back on the row numbers it goes on as before
+    enter(number(2));
+    expect(lit()).toEqual(['2', '3']);
+  });
+
+  test('D4: a row number drag over a sorted result takes the drawn lines', () => {
+    mount();
+    sortById();
+    mouseDownOn(number(1));
+    enter(cell(3, 2));
+    expect(picked().map(cells => cells[1])).toEqual(['bb', 'aa', 'cc']);
   });
 
   test('with Ctrl held it adds the span to what was selected before the press', () => {
@@ -281,5 +299,85 @@ describe('a drag', () => {
     mouseDownOn(cell(2, 1), { shiftKey: true });
     enter(cell(2, 2));
     expect(picked()).toEqual([['3', 'cc'], ['1', 'bb'], ['2', 'aa']]);
+  });
+
+  test('C2: once the button is up, moving on changes nothing, though the mouseup never came', () => {
+    mount();
+    mouseDownOn(cell(0, 0));
+    enter(cell(4, 2), 0);
+    expect(picked()).toEqual([['3']]);
+    // the drag is over: a press is needed for another
+    enter(cell(2, 2));
+    expect(picked()).toEqual([['3']]);
+    mouseDownOn(number(1));
+    enter(number(3), 0);
+    expect(lit()).toEqual(['2']);
+  });
+});
+
+describe('D1: a column lands where the bar was shown', () => {
+  const start = (from) => {
+    const transfer = dataTransfer();
+    act(() => Simulate.dragStart(headOf(from), { dataTransfer: transfer }));
+    return transfer;
+  };
+  const header = () => holder().querySelector('.chiner-resultgrid-head');
+
+  test('a drop on the header itself lands by the heading marked last', () => {
+    mount();
+    const transfer = start('id');
+    act(() => Simulate.dragOver(headOf('name'), { dataTransfer: transfer }));
+    act(() => Simulate.drop(header(), { dataTransfer: transfer }));
+    expect(names()).toEqual(['name', 'id', 'kind']);
+  });
+
+  test('a drop on a heading the scroll brought under the pointer, with no dragover yet, lands by the marked one', () => {
+    mount();
+    const transfer = start('id');
+    act(() => Simulate.dragOver(headOf('name'), { dataTransfer: transfer }));
+    expect(headOf('name').className).toContain('drop-after');
+    act(() => Simulate.drop(headOf('kind'), { dataTransfer: transfer }));
+    expect(names()).toEqual(['name', 'id', 'kind']);
+  });
+
+  test('the bar stays on the marked heading while the pointer moves inside the header', () => {
+    mount();
+    const transfer = start('id');
+    act(() => Simulate.dragOver(headOf('name'), { dataTransfer: transfer }));
+    act(() => Simulate.dragLeave(headOf('name'), { relatedTarget: headOf('kind') }));
+    expect(headOf('name').className).toContain('drop-after');
+    act(() => Simulate.dragOver(headOf('kind'), { dataTransfer: transfer }));
+    expect(headOf('name').className).not.toMatch(/drop-/);
+    expect(headOf('kind').className).toContain('drop-after');
+  });
+
+  test('with no heading marked a drop lands by the heading under the pointer', () => {
+    mount();
+    const transfer = start('id');
+    act(() => Simulate.drop(headOf('kind'), { dataTransfer: transfer }));
+    expect(names()).toEqual(['name', 'kind', 'id']);
+  });
+
+  test('over its own heading the bar goes and a drop moves nothing', () => {
+    const seen = jest.fn();
+    mount({ seen });
+    const transfer = start('id');
+    act(() => Simulate.dragOver(headOf('name'), { dataTransfer: transfer }));
+    act(() => Simulate.dragOver(headOf('id'), { dataTransfer: transfer }));
+    expect(headOf('name').className).not.toMatch(/drop-/);
+    act(() => Simulate.drop(headOf('id'), { dataTransfer: transfer }));
+    expect(names()).toEqual(['id', 'name', 'kind']);
+    expect(seen).not.toHaveBeenCalled();
+  });
+
+  test('the header takes the drag in: a dragenter of a column is canceled, of anything else not', () => {
+    mount();
+    const outside = jest.fn();
+    act(() => Simulate.dragEnter(headOf('kind'), { preventDefault: outside }));
+    expect(outside).not.toHaveBeenCalled();
+    const transfer = start('id');
+    const inside = jest.fn();
+    act(() => Simulate.dragEnter(headOf('kind'), { dataTransfer: transfer, preventDefault: inside }));
+    expect(inside).toHaveBeenCalled();
   });
 });

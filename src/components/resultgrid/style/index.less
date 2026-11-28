@@ -1,6 +1,11 @@
 @import "~style";
 @import "./night.less";
 
+// the shade of what is selected: seen at once on white (1.5:1), the text on it still 5.9:1, and
+// the anchor, white inside its ring, apart from it
+@selected-color: #C4D2FD;
+@sort-mark-color: #6F7C91;
+
 .@{prefix}-resultgrid {
   display: flex;
   flex-direction: column;
@@ -52,9 +57,13 @@
       overflow: hidden;
       border-right: 1px solid @table-header-border;
       cursor: grab;
-      // the name gives way to the sort mark, which stays in view
+      // the name gives way to the sort mark, which stays in view; unlit it is dark enough to be
+      // seen on the heading (3:1), lit it keeps the primary colour
       .@{prefix}-gridview-sort {
         flex: none;
+        &:not(:hover):not(.active) {
+          color: @sort-mark-color;
+        }
       }
       // the column a dragged heading would land on, and the side it lands
       &.drop-before {
@@ -101,7 +110,7 @@
     border-bottom: 1px solid @primary-border-color-simple;
     &-on {
       color: @primary-color;
-      background: @third-primary-color;
+      background: @selected-color;
     }
   }
   &-cell {
@@ -118,7 +127,7 @@
       font-style: italic;
     }
     &-on {
-      background: @third-primary-color;
+      background: @selected-color;
     }
     &-focus {
       background: @background-color;

@@ -18,6 +18,10 @@ body[theme='themeNigh'] {
   .@{prefix}-resultgrid-resizer:not(:hover) {
     background-color: transparent !important;
   }
+  // an unlit sort mark is quieter than the name beside it
+  .@{prefix}-resultgrid-head-cell .@{prefix}-gridview-sort:not(:hover):not(.active) {
+    color: @n-dim !important;
+  }
   .@{prefix}-resultgrid-head-cell {
     &.drop-before {
       box-shadow: inset 3px 0 0 @n-accent;
@@ -26,8 +30,13 @@ body[theme='themeNigh'] {
       box-shadow: inset -3px 0 0 @n-accent;
     }
   }
-  .@{prefix}-resultgrid-numbers, .@{prefix}-resultgrid-number {
+  // one tone down the whole gutter: the base rule would paint the empty place after the last
+  // row, and the list's inner box, in the panel's tone
+  .@{prefix}-resultgrid-numbers {
     background-color: @n-chrome !important;
+  }
+  .@{prefix}-resultgrid-numbers * {
+    background-color: transparent !important;
   }
   .@{prefix}-resultgrid-number {
     color: @n-dim !important;

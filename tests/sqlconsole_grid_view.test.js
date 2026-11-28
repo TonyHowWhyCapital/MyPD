@@ -77,6 +77,51 @@ describe('compareCells orders one column ascending', () => {
   });
 });
 
+describe('C1: every finite number compares by its exact decimal, exponent or not', () => {
+  const DEC = col('d', 3);
+  // a value of 15 digits or fewer comes as a JS number, and JS writes one below 1e-6 as 1e-7
+  const A = '0.0000001000000000000000001';
+  const B = '0.00000010000000000000000001';
+  const C = 0.0000001;
+
+  test('a tiny JS number sits by value between two long decimal texts', () => {
+    expect(sign(compareCells(A, B, DEC))).toBe(1);
+    expect(sign(compareCells(C, B, DEC))).toBe(-1);
+    expect(sign(compareCells(C, A, DEC))).toBe(-1);
+  });
+
+  test.each([
+    ['1e-7', '0.0000001'],
+    [1e-7, '0.0000001'],
+    ['1.5e3', '1500'],
+    [1.5e3, '1500'],
+    ['-2E-3', '-0.002'],
+    ['.5e1', '5'],
+  ])('%p equals %p', (a, b) => {
+    expect(compareCells(a, b, DEC)).toBe(0);
+    expect(compareCells(b, a, DEC)).toBe(0);
+  });
+
+  test('rowOrder over them is sorted, ascending and descending', () => {
+    const values = [A, C, B, '-2E-3', 1.5e3, '1e-8', 2e-7, '-0.002000001'];
+    const rows = values.map(v => [v]);
+    const asc = rowOrder([{ key: 0, dir: 'asc' }], [DEC], rows);
+    expect(asc.map(at => values[at]))
+      .toEqual(['-0.002000001', '-2E-3', '1e-8', C, B, A, 2e-7, 1.5e3]);
+    for (let i = 1; i < asc.length; i += 1) {
+      expect(sign(compareCells(values[asc[i - 1]], values[asc[i]], DEC))).toBe(-1);
+    }
+    const desc = rowOrder([{ key: 0, dir: 'desc' }], [DEC], rows);
+    expect(desc).toEqual([...asc].reverse());
+  });
+
+  test('NaN and Infinity stay text, a JS number or a string', () => {
+    expect(sign(compareCells('Infinity', '99', DEC))).toBe(1);
+    expect(compareCells(Infinity, 'Infinity', DEC)).toBe(0);
+    expect(sign(compareCells(NaN, 99, DEC))).toBe(1);
+  });
+});
+
 describe('rowOrder', () => {
   const columns = [col('id', 4), col('name', 12), col('kind', 12)];
   const rows = [

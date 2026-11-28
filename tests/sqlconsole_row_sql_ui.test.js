@@ -333,6 +333,25 @@ describe('the items that copy rows as SQL', () => {
     ]);
   });
 
+  test('D5: a result with no column of the table copies nothing in any form and says why once', async () => {
+    run('SELECT id AS a, note AS b FROM orders', [[rowsOf(1, [
+      { ...COLUMNS[0], name: 'a' }, { ...COLUMNS[1], name: 'b' },
+    ], [[1, 'x']])]]);
+    const said = [];
+    for (let i = 0; i < FORMS.length; i += 1) {
+      Message.warring.mockClear();
+      openMenu(numbers()[0]);
+      click(FORMS[i]);
+      // eslint-disable-next-line no-await-in-loop
+      await (i === 0 ? answered() : settle());
+      said.push(Message.warring.mock.calls.map(call => call[0].title));
+    }
+    expect(Copy).not.toHaveBeenCalled();
+    expect(said).toEqual(FORMS.map(() => [
+      '這個結果沒有任何一欄對應到資料表的欄位（例如全部取了別名或是運算式），無法寫成 SQL。',
+    ]));
+  });
+
   test('M2: a run that changes the database names point into gets no catalog', async () => {
     run('USE archive;\nSELECT * FROM orders', [[], [rowsOf(1, COLUMNS, [[1, 'a']])]]);
     openMenu(numbers()[0]);

@@ -154,7 +154,9 @@ const CatalogTree = ({
     const found = rows.find(r => r.id === selected);
     if (e.key === 'Enter' && found) {
       e.preventDefault();
-      on.primary(found);
+      // a read that failed is read again: its Retry is a link the keys do not reach
+      const failedNote = found.node.type === 'note' && found.node.note.state === 'failed';
+      failedNote ? on.ask(found.node.note.retry) : on.primary(found);
       return;
     }
     if (e.key.toLowerCase() === 'c' && (e.ctrlKey || e.metaKey) && found) {

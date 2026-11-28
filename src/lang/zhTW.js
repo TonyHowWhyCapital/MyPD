@@ -2427,7 +2427,8 @@ export default {
       "source": {
         "assembled": "這段定義是根據資料庫的中繼資料組出來的，不是原始文字；預設值、檢查條件約束等可能沒有列出。",
         "truncated": "共 {length} 個字元，只顯示前 {shown} 個。",
-        "copy": "複製"
+        "copy": "複製",
+        "gone": "這棵資料庫樹已經關閉或換了連線，請從樹上重新開啟定義。"
       },
       "note": {
         "loading": "正在讀取…",

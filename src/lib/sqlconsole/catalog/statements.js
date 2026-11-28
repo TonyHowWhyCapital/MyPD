@@ -114,8 +114,11 @@ const whereOf = (columns, style) => {
 const ROW_STATEMENTS = {
   select: (name, columns, style) => `SELECT ${columns.length > 0
     ? columns.map(c => named(c, style)).join(', ') : '*'}\nFROM ${name};`,
-  insert: (name, columns, style) => `INSERT INTO ${name} (${
-    columns.map(c => named(c, style)).join(', ')})\nVALUES (${columns.map(holder).join(', ')});`,
+  // no columns known: with empty brackets MySQL would run it and add a row of defaults
+  insert: (name, columns, style) => (columns.length > 0
+    ? `INSERT INTO ${name} (${columns.map(c => named(c, style)).join(', ')})\nVALUES (${
+      columns.map(holder).join(', ')});`
+    : `INSERT INTO ${name} (<columns>)\nVALUES (<values>);`),
   update: (name, columns, style) => {
     // the key is what the WHERE finds the row by; a table that is all key still gets a SET
     const settable = columns.filter(c => c.key !== 'primary');

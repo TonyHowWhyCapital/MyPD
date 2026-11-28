@@ -149,4 +149,13 @@ describe('the definition of an object', () => {
     await settle();
     expect(fake.log.source).toHaveLength(2);
   });
+
+  test('a catalog that went away while the dialog is open says so and does not spin', async () => {
+    open();
+    // the last tab of that database closed, or the project changed
+    act(() => { resetCatalogs(); });
+    await settle();
+    expect(text()).toContain('資料庫樹已經關閉');
+    expect(link('取消')).toBeUndefined();
+  });
 });

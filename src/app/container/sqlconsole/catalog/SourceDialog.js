@@ -36,6 +36,13 @@ export const SourceBody = ({ targetKey, object, shell }) => {
     load.status === 'idle' && current && ask(targetKey, request, shell);
   }, [load.status, !!current]);
   const link = (id, run) => <a className={`${base}-link`} onClick={run}>{tr(`note.${id}`)}</a>;
+  if (!current) {
+    // the last tab of that database closed, or the project changed: nothing will answer
+    return <div className={`${base} ${base}-wait`}>
+      <Icon type={NODE_ICONS.failed}/>
+      <span className={`${base}-message`}>{tr('source.gone')}</span>
+    </div>;
+  }
   if (load.status === 'ready') {
     const { value } = load;
     return <div className={base}>

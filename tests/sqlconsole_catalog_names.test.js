@@ -36,10 +36,26 @@ describe('a name read from the database, written as stored', () => {
     ['訂單', '訂單', '訂單', '訂單', '訂單', '"訂單"'],
     ['Ünal', 'Ünal', 'Ünal', '"Ünal"', '"Ünal"', '"Ünal"'],
     ['#tmp', '#tmp', '`#tmp`', '"#tmp"', '"#tmp"', '"#tmp"'],
+    // Measured on SQL Server 2022: a bare name with an ideographic space reads ANOTHER table
+    // under an alias, and one with a full-width bracket or a middle dot is a syntax error.
+    // PostgreSQL 16 and MySQL 8.4 take all three bare and reach the table.
+    ['訂單　明細', '[訂單　明細]', '訂單　明細', '訂單　明細', null, '"訂單　明細"'],
+    ['訂單（舊）', '[訂單（舊）]', '訂單（舊）', '訂單（舊）', null, '"訂單（舊）"'],
+    ['x·y', '[x·y]', 'x·y', 'x·y', null, '"x·y"'],
+    ['訂單2', '訂單2', '訂單2', '訂單2', null, '"訂單2"'],
   ])('%s', (stored, ...written) => {
     DIALECTS.forEach((dialect, i) => {
-      expect([dialect, catalogName([stored], STYLES[dialect])]).toEqual([dialect, written[i]]);
+      // null: not measured on that database (Oracle, where the tree is not offered)
+      written[i] !== null
+        && expect([dialect, catalogName([stored], STYLES[dialect])]).toEqual([dialect, written[i]]);
     });
+  });
+
+  test('the model\'s names follow the same rule on SQL Server', () => {
+    expect(writtenName('訂單　明細', 'mssql')).toBe('[訂單　明細]');
+    expect(writtenName('dbo.訂單（舊）', 'mssql')).toBe('dbo.[訂單（舊）]');
+    expect(writtenName('訂單', 'mssql')).toBe('訂單');
+    expect(writtenName('Ünal_2', 'mssql')).toBe('Ünal_2');
   });
 
   test('a name that differs from what a model name would be keeps its own spelling', () => {

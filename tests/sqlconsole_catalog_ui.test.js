@@ -198,6 +198,18 @@ describe('the keys of the tree', () => {
   const box = () => tab.container.querySelector('.chiner-sqlconsole-catalog-tree');
   const key = name => act(() => { Simulate.keyDown(box(), { key: name }); });
 
+  test('Enter on a read that failed reads again, so the keys alone get past a failure', async () => {
+    mount();
+    await settle();
+    fake.log.outline[0].reject(failure('LOGIN', 'wrong password'));
+    await settle();
+    key('ArrowDown');
+    key('ArrowDown');
+    key('Enter');
+    await settle();
+    expect(fake.log.outline).toHaveLength(2);
+  });
+
   test('move the selection, open and close, and Enter does what a double click does', async () => {
     await loaded();
     key('Home');

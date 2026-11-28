@@ -290,3 +290,13 @@ describe('placeholders', () => {
     }, 'oracle')).toHaveLength(1);
   });
 });
+
+describe('a table whose columns are not known', () => {
+  test('gets an INSERT that cannot run as it stands', () => {
+    // MySQL runs `INSERT INTO t () VALUES ()` and adds a row of defaults
+    const outline = outlineOf({ dialect: 'mysql', schemas: null });
+    const text = statementText('insert', refOf('table', null, 't'),
+      { kind: 'table', columns: [], indexes: [], keys: [] }, outline);
+    expect(text).toBe('INSERT INTO t (<columns>)\nVALUES (<values>);');
+  });
+});

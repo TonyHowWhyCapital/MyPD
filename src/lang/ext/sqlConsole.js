@@ -166,6 +166,7 @@ export default {
           assembled: '这段定义是根据数据库的元数据拼出来的，不是原始文本；默认值、检查约束等可能没有列出。',
           truncated: '共 {length} 个字符，只显示前 {shown} 个。',
           copy: '复制',
+          gone: '这棵数据库树已经关闭或换了连接，请从树上重新打开定义。',
         },
         note: {
           loading: '正在读取…',
@@ -347,6 +348,7 @@ export default {
           assembled: 'Assembled from the catalog of the database; this is not the original text, and defaults, check constraints and the like may be missing.',
           truncated: '{length} characters in all, the first {shown} shown.',
           copy: 'Copy',
+          gone: 'This database tree was closed or its connection changed. Open the definition from the tree again.',
         },
         note: {
           loading: 'Loading…',
@@ -377,7 +379,10 @@ export default {
       catalog: {
         notOffered: 'Oracle 連線目前不提供資料庫樹；執行查詢與資料表名稱提示不受影響。',
         key: { primary: '主索引鍵', foreign: '外部索引鍵' },
-        source: { assembled: '這段定義是根據資料庫的中繼資料組出來的，不是原始文字；預設值、檢查條件約束等可能沒有列出。' },
+        source: {
+          assembled: '這段定義是根據資料庫的中繼資料組出來的，不是原始文字；預設值、檢查條件約束等可能沒有列出。',
+          gone: '這棵資料庫樹已經關閉或換了連線，請從樹上重新開啟定義。',
+        },
         kind: { table: '資料表' },
         folder: { columns: '欄位', keys: '索引鍵' },
         action: { firstRows: '檢視前幾列' },

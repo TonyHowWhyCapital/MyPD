@@ -101,9 +101,10 @@ export const quoteTable = (defKey, dialect) => tableParts(defKey)
 // What a person may write without quotes, per dialect. Mixed case alone never needs quotes: the
 // project's DDL writes names unquoted, so the database folded them the way it folds a bare name
 // typed now (see FOLD). Non-ASCII letters are legal in a bare name on the four real databases;
-// standard SQL keeps to PLAIN.
+// standard SQL keeps to PLAIN. SQL Server takes letters and digits only: a full-width bracket is
+// a syntax error there and an ideographic space ends the name (both measured on 2022).
 const BARE = {
-  mssql: /^[A-Za-z_#\u0080-\uFFFE][A-Za-z0-9_@#$\u0080-\uFFFE]*$/,
+  mssql: new RegExp('^[A-Za-z_#\\p{L}][A-Za-z0-9_@#$\\p{L}\\p{Nd}]*$', 'u'),
   mysql: /^[A-Za-z_$\u0080-\uFFFE][A-Za-z0-9_$\u0080-\uFFFE]*$/,
   postgresql: FOLD.postgresql,
   oracle: FOLD.oracle,

@@ -1,19 +1,23 @@
-// Table names in one query editor: the rows of ace's popup. Like editor.js, this is ace glue
-// only; the rest of the tab calls attachTableNames and never an ace method. The decisions
-// (which names, in which order, written how) are in lib/sqlconsole/names.js and typing.js.
+// Table names in one query editor: the rows of ace's popup, and drops from the model tree. Like
+// editor.js, this is ace glue only; the rest of the tab calls attachTableNames and never an ace
+// method. The decisions (which names, in which order, written how) are in
+// lib/sqlconsole/names.js, typing.js and table_drag.js.
 //
 // ace 1.43.2 asks the completers once when its popup opens and afterwards only filters that
 // list (ext-language_tools.js:1871-1885). Our rows are ranked by us and ace's filter leaves them
 // as they are, so the list is asked for again after every keystroke that changes the word while
 // the popup is open: popupMove says when.
 //
-// State and its owner: `shown`, the captions of our rows in the last gather, in the closure of
-// attachTableNames. Nothing else is kept; the model, the dialect and the labels are read through
-// `read` whenever they are needed.
+// State and its owner, all in the closure of attachTableNames: `shown`, the captions of our rows
+// in the last gather, and, in acceptDrops, the drop caret and how many elements of the editor a
+// table drag has entered. Nothing else is kept; the model, the dialect and the labels are read
+// through `read` whenever they are needed.
 
 import { WORD_CHAR } from '../../../lib/ddl_statements';
+import { getPrefix } from '../../../lib/prefixUtil';
 import { LIMIT_OTHER, LIMIT_TABLE, rankNames } from '../../../lib/sqlconsole/names';
-import { completionEdit, typingAt } from '../../../lib/sqlconsole/typing';
+import { completionEdit, dropEdit, typingAt } from '../../../lib/sqlconsole/typing';
+import { isTableDrag, readTableDrag } from '../../../lib/table_drag';
 
 const COMPLETER_ID = 'sqlConsoleTableNames';
 // above every score ace gives: a keyword scores 0, a local word at most the words of the text
@@ -107,9 +111,104 @@ const applyEdit = (editor, edit) => {
 };
 
 /**
- * Gives one query editor table names: popup rows while typing. Only this editor changes: its
- * own new completers array is assigned, and the module-level array ace shares between all
- * editors is never touched. A second call on the same editor does nothing.
+ * Drops of table names from the model tree. ace itself refuses them: its canAccept wants
+ * text/plain (ace.js:4014-4019), so nothing of ace's drag handling runs and this is the only
+ * handler that acts. Any other drag is left alone, and so is a read-only editor.
+ *   dragenter, dragover  preventDefault, dropEffect 'copy', and a caret mark where the names will
+ *                        land, moved at most once per animation frame
+ *   dragleave            enters and leaves are counted (the elements inside the editor fire them
+ *                        too, as in ace's own handler); at 0 the mark goes
+ *   drop                 dropEdit at the drop position, caret after the names, editor focused
+ * The mark is gone after a drop, after a leave and, when the drag ends somewhere else (Escape, or
+ * a drop outside), at the dragend of the document. The editor's own caret and selection are never
+ * moved by a drag.
+ */
+const acceptDrops = (ace, read) => {
+  const box = ace.container;
+  const caretClass = `${getPrefix()}-sqlconsole-drop-caret`;
+  let depth = 0;
+  let caret = null;
+  let frame = 0;
+  let pointer = null;
+
+  const hide = () => {
+    depth = 0;
+    pointer = null;
+    cancelAnimationFrame(frame);
+    frame = 0;
+    caret && caret.remove();
+    caret = null;
+    document.removeEventListener('dragend', hide);
+  };
+  const place = () => {
+    frame = 0;
+    if (!caret || !pointer) {
+      return;
+    }
+    const pos = ace.renderer.screenToTextCoordinates(pointer.x, pointer.y);
+    const at = ace.renderer.textToScreenCoordinates(pos.row, pos.column);
+    const rect = box.getBoundingClientRect();
+    Object.assign(caret.style, {
+      left: `${at.pageX - rect.left}px`,
+      top: `${at.pageY - rect.top}px`,
+      height: `${ace.renderer.lineHeight}px`,
+    });
+  };
+  const over = (e) => {
+    if (!isTableDrag(e.dataTransfer) || ace.getReadOnly()) {
+      return false;
+    }
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    pointer = { x: e.clientX, y: e.clientY };
+    if (!caret) {
+      caret = document.createElement('div');
+      caret.className = caretClass;
+      box.appendChild(caret);
+      document.addEventListener('dragend', hide);
+    }
+    frame = frame || requestAnimationFrame(place);
+    return true;
+  };
+  const drop = (e) => {
+    if (!isTableDrag(e.dataTransfer) || ace.getReadOnly()) {
+      return;
+    }
+    e.preventDefault();
+    const names = readTableDrag(e.dataTransfer);
+    const pos = ace.renderer.screenToTextCoordinates(e.clientX, e.clientY);
+    hide();
+    if (names.length === 0) {
+      return;
+    }
+    const { dialect } = read();
+    const { session } = ace;
+    const line = session.getLine(pos.row);
+    const before = session.getTextRange({ start: { row: 0, column: 0 }, end: pos });
+    const next = line[pos.column] || '';
+    const { where } = typingAt(before, next, dialect);
+    applyEdit(ace, dropEdit(names, before.length, line[pos.column - 1] || '', next, dialect, where));
+    ace.focus();
+  };
+  box.addEventListener('dragenter', (e) => {
+    if (over(e)) {
+      depth += 1;
+    }
+  });
+  box.addEventListener('dragover', over);
+  box.addEventListener('dragleave', (e) => {
+    if (isTableDrag(e.dataTransfer)) {
+      depth -= 1;
+      depth <= 0 && hide();
+    }
+  });
+  box.addEventListener('drop', drop);
+};
+
+/**
+ * Gives one query editor table names: popup rows while typing, and drops from the model tree.
+ * Only this editor changes: its own new completers array is assigned, and the module-level array
+ * ace shares between all editors is never touched. A second call on the same editor does nothing.
  *
  * @param {Object} ace           the editor of react-ace's onLoad
  * @param {() => NameContext} read
@@ -215,4 +314,5 @@ export const attachTableNames = (ace, read) => {
       popup.detach();
     }
   });
+  acceptDrops(ace, read);
 };

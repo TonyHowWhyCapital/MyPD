@@ -4,154 +4,9 @@
 import { WORD_CHAR } from '../src/lib/ddl_statements';
 import { modelNames } from '../src/lib/sqlconsole/names';
 import { attachTableNames, popupMove } from '../src/app/container/sqlconsole/tableNames';
-
-const model = {
-  entities: [
-    { id: '1', defKey: 'orders', defName: '訂單' },
-    { id: '2', defKey: 'order_items', defName: '訂單明細' },
-    { id: '3', defKey: 'Order Details' },
-    { id: '4', defKey: 'dbo.OrderLog', defName: '訂單日誌' },
-    { id: '5', defKey: 'dbo.Customers', defName: '客戶' },
-    { id: '6', defKey: 'user_selections', defName: '使用者選擇' },
-    { id: '7', defKey: 'a_very_long_display', defName: '一個非常非常非常非常非常非常非常非常非常非常非常非常長的顯示名稱' },
-  ],
-  views: [{ id: '8', defKey: 'v_order_summary', defName: '訂單彙總' }],
-  logicEntities: [{ id: '9', defKey: 'order_draft', defName: '草稿' }],
-};
-const LABELS = { table: 'table', view: 'view' };
-
-// a stand-in for the ace editor of one query tab, as far as tableNames.js reads and writes it
-const makeEditor = (marked, shared = []) => {
-  const at = marked.indexOf('|');
-  const state = { text: marked.replace('|', ''), cursor: at < 0 ? marked.length : at };
-  const lines = () => state.text.split('\n');
-  const position = (i) => {
-    const before = state.text.slice(0, i);
-    return { row: (before.match(/\n/g) || []).length, column: i - (before.lastIndexOf('\n') + 1) };
-  };
-  const index = ({ row, column }) => lines().slice(0, row)
-    .reduce((n, l) => n + l.length + 1, 0) + column;
-  const listeners = {};
-  const editor = {
-    state,
-    completers: shared,
-    completer: { activated: false, showPopup: jest.fn(), detach: jest.fn() },
-    curOp: null,
-    inMultiSelectMode: false,
-    textInput: { inComposition: false },
-    getCursorPosition: () => position(state.cursor),
-    session: {
-      getLine: row => lines()[row] || '',
-      getTextRange: r => state.text.slice(index(r.start), index(r.end)),
-      doc: { positionToIndex: index, indexToPosition: position },
-      replace: (r, text) => {
-        state.text = state.text.slice(0, index(r.start)) + text + state.text.slice(index(r.end));
-      },
-    },
-    selection: { moveToPosition: (pos) => { state.cursor = index(pos); } },
-    on: (name, fn) => { listeners[name] = (listeners[name] || []).concat(fn); },
-    emit: name => (listeners[name] || []).forEach(fn => fn()),
-    focus: jest.fn(),
-    // what ends an operation: the command ace ran, and what it changed
-    endOperation: (command, changed = { docChanged: true }) => {
-      editor.curOp = { command: { name: command }, ...changed };
-      editor.emit('beforeEndOperation');
-      editor.curOp = null;
-    },
-    text: () => `${state.text.slice(0, state.cursor)}|${state.text.slice(state.cursor)}`,
-  };
-  return editor;
-};
-
-// what the connection of the tab says, changed by the tests like the user changes it
-let context;
-const read = () => context;
-
-const keywords = {
-  id: 'keywordCompleter',
-  getCompletions: (editor, session, pos, prefix, callback) => callback(null, ['select', 'from',
-    'order', 'group'].map(name => ({ name, value: name, score: 0, meta: 'keyword' }))),
-};
-const words = {
-  id: 'textCompleter',
-  getCompletions: (editor, session, pos, prefix, callback) => callback(null, [
-    { caption: 'orders', value: 'orders', score: 3, meta: 'local' },
-    { caption: 'amount', value: 'amount', score: 2, meta: 'local' },
-  ]),
-};
-
-const attach = (marked, dialect = 'mssql') => {
-  context = { names: modelNames(model), dialect, labels: LABELS };
-  const shared = [words, keywords];
-  const editor = makeEditor(marked, shared);
-  attachTableNames(editor, read);
-  return { editor, shared };
-};
-
-const wordBefore = (editor) => {
-  const { row, column } = editor.getCursorPosition();
-  const line = editor.session.getLine(row);
-  let from = column;
-  while (from > 0 && WORD_CHAR.test(line[from - 1])) {
-    from -= 1;
-  }
-  return line.slice(from, column);
-};
-
-// every completer of the editor in its order, as ace's gatherCompletions asks them
-const gather = (editor) => {
-  let matches = [];
-  editor.completers.forEach((completer) => {
-    completer.getCompletions(editor, editor.session, editor.getCursorPosition(),
-      wordBefore(editor), (err, items) => { matches = matches.concat(items || []); });
-  });
-  return matches;
-};
-
-// A copy of what ace does with the gathered rows: FilteredList.setFilter and filterCompletions
-// of ext-language_tools.js (1.43.2). A row with skipFilter is kept with `$score = score` and its
-// own exactMatch; the others are matched against the word, by substring or by letters in order.
-const aceList = (editor) => {
-  const needle = wordBefore(editor);
-  const lower = needle.toLowerCase();
-  const upper = needle.toUpperCase();
-  const kept = [];
-  gather(editor).map(item => ({ ...item })).forEach((item) => {
-    if (item.skipFilter) {
-      item.$score = item.score;
-      kept.push(item);
-      return;
-    }
-    const caption = item.caption || item.value;
-    let penalty = 0;
-    const whole = caption.toLowerCase().indexOf(lower);
-    if (whole > -1) {
-      penalty = whole;
-    } else {
-      let last = -1;
-      for (let j = 0; j < needle.length; j += 1) {
-        const i1 = caption.indexOf(lower[j], last + 1);
-        const i2 = caption.indexOf(upper[j], last + 1);
-        const found = (i1 >= 0) ? ((i2 < 0 || i1 < i2) ? i1 : i2) : i2;
-        if (found < 0) {
-          return;
-        }
-        if (found - last - 1 > 0) {
-          penalty += (last === -1 ? 10 : 0) + found - last - 1;
-        }
-        last = found;
-      }
-    }
-    item.exactMatch = penalty ? 0 : 1;
-    item.$score = (item.score || 0) - penalty;
-    kept.push(item);
-  });
-  return kept.sort((a, b) => b.exactMatch - a.exactMatch || b.$score - a.$score
-    || (a.caption || a.value).localeCompare(b.caption || b.value))
-    .map(item => item.caption || item.value);
-};
-
-const rows = editor => gather(editor).filter(item => item.completerId === 'sqlConsoleTableNames');
+import {
+  aceList, attach, gather, keywords, LABELS, makeEditor, model, read, rows, tab, words,
+} from './sqlconsole_editor_fake';
 
 describe('attachTableNames: this editor and no other', () => {
   test('the editor gets an array of its own, ours first, and the shared array is as it was', () => {
@@ -179,7 +34,7 @@ describe('attachTableNames: this editor and no other', () => {
 
   test('an editor without completers of its own still gets ours', () => {
     const editor = makeEditor('select * from ord|', undefined);
-    context = { names: modelNames(model), dialect: 'mssql', labels: LABELS };
+    tab.context = { names: modelNames(model), dialect: 'mssql', labels: LABELS };
     attachTableNames(editor, read);
     expect(editor.completers.map(c => c.id)).toEqual(['sqlConsoleTableNames']);
   });
@@ -249,7 +104,7 @@ describe('the rows of the popup', () => {
 
   test('elsewhere at most 12 rows, where a table is expected at most 50', () => {
     const many = { entities: Array.from({ length: 80 }, (v, i) => ({ id: `${i}`, defKey: `t_${i}` })) };
-    context = { names: modelNames(many), dialect: 'mssql', labels: LABELS };
+    tab.context = { names: modelNames(many), dialect: 'mssql', labels: LABELS };
     const table = makeEditor('select * from t|', []);
     attachTableNames(table, read);
     expect(rows(table)).toHaveLength(50);
@@ -309,7 +164,7 @@ describe('the rows of the popup', () => {
 
   test('an error while answering gives no rows and leaves the other completers alone', () => {
     const { editor } = attach('select * from ord|');
-    context = { get names() { throw new Error('boom'); }, dialect: 'mssql', labels: LABELS };
+    tab.context = { get names() { throw new Error('boom'); }, dialect: 'mssql', labels: LABELS };
     expect(rows(editor)).toEqual([]);
     expect(gather(editor).map(item => item.value)).toEqual(['orders', 'amount', 'select', 'from',
       'order', 'group']);
@@ -392,7 +247,7 @@ describe('choosing a row', () => {
     expect(editor.text()).toBe('select * from "orders"|');
     editor.state.text = 'select * from `Ord';
     editor.state.cursor = editor.state.text.length;
-    context = { ...context, dialect: 'mysql' };
+    tab.context = { ...tab.context, dialect: 'mysql' };
     choose(editor, 'orders');
     expect(editor.text()).toBe('select * from `orders`|');
   });

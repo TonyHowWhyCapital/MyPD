@@ -67,6 +67,7 @@ jest.mock('components', () => {
       },
       commands: { addCommand: (c) => { state.commands[c.name] = c; } },
       on: jest.fn(),
+      container: global.document.createElement('div'),
       getCursorPosition: () => position(state.text.length),
       resize: jest.fn(),
       focus: jest.fn(),

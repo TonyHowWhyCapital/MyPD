@@ -1,7 +1,7 @@
 // What the mouse does to the selection of the result grid: a press picks, and moving over other
 // cells or row numbers with the button held takes the span from the pressed one (from a row
-// number, a cell stands for its row). Selecting moves
-// from the click to the press, so a drag can start at once; a click then has nothing left to do.
+// number, a cell stands for its row). Selecting moves from the click to the press, so a drag can
+// start at once; a click then has nothing left to do.
 import { useCallback, useEffect, useRef } from 'react';
 import { isMac } from '../../lib/sqlconsole/run_key';
 import { merge, pick, span } from '../../lib/sqlconsole/grid_select';
@@ -48,9 +48,8 @@ const usePointer = ({ shape, selection, setSelection }) => {
     document.addEventListener('mouseup', stop);
   }, [selection, shape, setSelection]);
   const enter = useCallback((e, target) => {
-    // the button went up where no mouseup reached the document (the window lost the focus, a
-    // dialog took it): the drag is over, and moving on must not go on extending it
-    // the left button is the lowest bit of buttons
+    // the left button is up although no mouseup reached the document (the window lost the
+    // focus, a dialog took it): the drag is over, and moving on must not extend it
     if (e.buttons % 2 === 0) {
       release.current && release.current();
       return;

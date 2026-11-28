@@ -316,9 +316,9 @@ describe('in the editor', () => {
   test('the popup lists a table once, with its display name and the mark of the database', () => {
     const { editor } = withDatabase('select * from ord|');
     const found = rows(editor).filter(row => /^order/i.test(row.caption));
-    expect(found.map(row => [row.caption, row.meta])).toEqual([
-      ['Order Details', 'table'], ['order_items', '訂單明細 · table · db'],
-      ['Orders', '訂單 · table · db'],
+    expect(found.map(row => [row.caption, row.meta, row.message])).toEqual([
+      ['Order Details', '', 'table'], ['order_items', '訂單明細', 'table · db'],
+      ['Orders', '訂單', 'table · db'],
     ]);
   });
 

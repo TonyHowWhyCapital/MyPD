@@ -207,8 +207,8 @@ describe('database names while typing', () => {
   test('are offered once the outline is in, once for each table, marked as the database\'s', async () => {
     const ace = await loaded();
     const found = rowsOfPopup(ace, 'select * from ord');
-    expect(found.map(r => [r.caption, r.meta])).toEqual([
-      ['order_items', '資料表 · 資料庫'], ['orders', 'rows of orders · 資料表 · 資料庫'],
+    expect(found.map(r => [r.caption, r.meta, r.message])).toEqual([
+      ['order_items', '', '資料表 · 資料庫'], ['orders', 'rows of orders', '資料表 · 資料庫'],
     ]);
   });
 

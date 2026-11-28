@@ -5,7 +5,8 @@ import { WORD_CHAR } from '../src/lib/ddl_statements';
 import { modelNames } from '../src/lib/sqlconsole/names';
 import { attachTableNames, popupMove } from '../src/app/container/sqlconsole/tableNames';
 import {
-  aceList, attach, gather, keywords, LABELS, makeEditor, model, read, rows, tab, words,
+  aceList, attach, gather, keywords, LABELS, makeEditor, model, read, rows, screenColumns, tab,
+  words,
 } from './sqlconsole_editor_fake';
 
 describe('attachTableNames: this editor and no other', () => {
@@ -56,7 +57,8 @@ describe('the rows of the popup', () => {
     expect(found[3]).toMatchObject({
       caption: 'orders',
       value: 'orders',
-      meta: '訂單 · table',
+      meta: '訂單',
+      message: 'table',
       skipFilter: true,
       exactMatch: 1,
       completerId: 'sqlConsoleTableNames',
@@ -67,14 +69,14 @@ describe('the rows of the popup', () => {
     expect(new Set(scores).size).toBe(scores.length);
   });
 
-  test('the grey text names the kind, and a long display name is cut', () => {
+  test('the description is the display name, whole however long, and the kind is apart from it', () => {
+    const long = model.entities.find(e => e.defKey === 'a_very_long_display').defName;
     const { editor } = attach('select * from a_very|');
-    expect(rows(editor)[0].meta).toMatch(/^一個非常.*… · table$/);
-    expect(rows(editor)[0].meta.split(' · ')[0]).toHaveLength(24);
+    expect(rows(editor)[0]).toMatchObject({ meta: long, message: 'table' });
     const view = attach('select * from v_order|');
-    expect(rows(view.editor)[0].meta).toBe('訂單彙總 · view');
+    expect(rows(view.editor)[0]).toMatchObject({ meta: '訂單彙總', message: 'view' });
     const bare = attach('select * from orderdet|');
-    expect(rows(bare.editor)[0].meta).toBe('table');
+    expect(rows(bare.editor)[0]).toMatchObject({ meta: '', message: 'table' });
   });
 
   test('a view is offered with the tables, a logic entity is not', () => {
@@ -195,6 +197,53 @@ describe('the rows of the popup', () => {
     const { editor } = attach('select * from zzz|');
     expect(gather(editor).filter(item => item.meta === 'local').map(item => item.value))
       .toEqual(['orders', 'amount']);
+  });
+});
+
+describe('the popup of the editor is as wide as its rows', () => {
+  const popupOf = editor => editor.completer.getPopup();
+  const columnsOf = row => screenColumns(row.caption) + screenColumns(row.meta)
+    + screenColumns(row.message);
+
+  test('a gather with rows of ours marks the popup and makes it as wide as its widest row', () => {
+    const { editor } = attach('select * from ord|');
+    const widest = Math.max(...rows(editor).map(columnsOf));
+    expect(popupOf(editor).container.classList.contains('chiner-sqlconsole-names')).toBe(true);
+    expect(popupOf(editor).container.style.width).toBe(`calc(${widest}ch + 64px)`);
+  });
+
+  test('a full-width character of the description takes two columns', () => {
+    const { editor } = attach('select * from v_order_su|');
+    gather(editor);
+    // v_order_summary 15, 訂單彙總 8, view 4
+    expect(popupOf(editor).container.style.width).toBe('calc(27ch + 64px)');
+  });
+
+  test('a gather with no row of ours leaves the width to ace', () => {
+    const { editor } = attach('select * from ord|');
+    gather(editor);
+    expect(popupOf(editor).container.style.width).not.toBe('');
+    Object.assign(editor.state, { text: '-- ord', cursor: 6 });
+    gather(editor);
+    expect(popupOf(editor).container.style.width).toBe('');
+  });
+
+  test('a width that changed makes ace place the popup again, the same width does not', () => {
+    const { editor } = attach('select * from ord|');
+    gather(editor);
+    expect(popupOf(editor).anchorPos).toBeNull();
+    const placed = { top: 40, left: 120 };
+    popupOf(editor).anchorPos = placed;
+    gather(editor);
+    expect(popupOf(editor).anchorPos).toBe(placed);
+  });
+
+  test('an editor without the popup accessor, or without a completer, still gets its rows', () => {
+    const { editor } = attach('select * from ord|');
+    delete editor.completer.getPopup;
+    expect(rows(editor).length).toBeGreaterThan(0);
+    editor.completer = undefined;
+    expect(rows(editor).length).toBeGreaterThan(0);
   });
 });
 

@@ -19,6 +19,9 @@ export const model = {
 };
 export const LABELS = { table: 'table', view: 'view' };
 
+// ace's count of screen columns: a full-width character takes two
+export const screenColumns = text => [...(text || '')].reduce((n, c) => n + (/[ᄀ-ￜ]/.test(c) ? 2 : 1), 0);
+
 export const makeEditor = (marked, shared = []) => {
   const at = marked.indexOf('|');
   const state = { text: marked.replace('|', ''), cursor: at < 0 ? marked.length : at };
@@ -30,10 +33,16 @@ export const makeEditor = (marked, shared = []) => {
   const index = ({ row, column }) => lines().slice(0, row)
     .reduce((n, l) => n + l.length + 1, 0) + column;
   const listeners = {};
+  const container = document.createElement('div');
+  // jsdom 11 drops a width written with calc(), which Chromium keeps as written
+  Object.defineProperty(container, 'style', { value: { width: '' } });
+  const popup = { container, anchorPos: { top: 0, left: 0 } };
   const editor = {
     state,
     completers: shared,
-    completer: { activated: false, showPopup: jest.fn(), detach: jest.fn() },
+    completer: {
+      activated: false, showPopup: jest.fn(), detach: jest.fn(), getPopup: () => popup,
+    },
     curOp: null,
     inMultiSelectMode: false,
     textInput: { inComposition: false },
@@ -41,6 +50,7 @@ export const makeEditor = (marked, shared = []) => {
     session: {
       getLine: row => lines()[row] || '',
       getTextRange: r => state.text.slice(index(r.start), index(r.end)),
+      $getStringScreenWidth: text => [screenColumns(text)],
       doc: { positionToIndex: index, indexToPosition: position },
       replace: (r, text) => {
         state.text = state.text.slice(0, index(r.start)) + text + state.text.slice(index(r.end));

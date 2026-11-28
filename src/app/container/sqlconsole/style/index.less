@@ -109,31 +109,38 @@
   &-space {
     flex: 1;
   }
+  // A label and its select. The bar stands in the main column, which is narrow beside a wide
+  // tree: a field takes its least width when the row is laid out and grows to its most with what
+  // is left, so the selects give way before the row wraps.
   &-field {
-    display: inline-flex;
+    display: grid;
+    flex: 100 1 auto;
     align-items: center;
+    width: min-content;
+    max-width: max-content;
     > i {
       margin-right: 6px;
       font-style: normal;
       font-size: 12px;
+      white-space: nowrap;
       color: @second-font-color;
+    }
+    &-conn {
+      grid-template-columns: auto minmax(110px, 170px);
+    }
+    &-db {
+      grid-template-columns: auto minmax(110px, 160px);
+    }
+    &-rows {
+      grid-template-columns: auto minmax(84px, 100px);
     }
   }
   &-select {
-    display: inline-block;
+    min-width: 0;
     // the select has a width of its own (200px); here the box around it decides
     .@{prefix}-multiple-select, .@{prefix}-multiple-select-data {
       width: 100%;
       box-sizing: border-box;
-    }
-    &-conn {
-      width: 170px;
-    }
-    &-db {
-      width: 160px;
-    }
-    &-rows {
-      width: 100px;
     }
   }
 }

@@ -19,7 +19,9 @@ const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.toolbarItem.${id
 
 const { Option } = Select;
 
-const Field = ({ base, label, children }) => <span className={`${base}-field`}>
+const Field = ({
+  base, kind, label, children,
+}) => <span className={`${base}-field ${base}-field-${kind}`}>
   <i>{label}</i>
   {children}
 </span>;
@@ -87,7 +89,7 @@ const Toolbar = ({
         </Button>
       </span>}
     <span className={`${base}-space`}/>
-    <Field base={base} label={tr('connection')}>
+    <Field base={base} kind='conn' label={tr('connection')}>
       <span className={`${base}-select ${base}-select-conn`}>
         <Select
           value={conn ? conn.defKey : ''}
@@ -101,7 +103,7 @@ const Toolbar = ({
         </Select>
       </span>
     </Field>
-    {showDatabase && <Field base={base} label={tr('database')}>
+    {showDatabase && <Field base={base} kind='db' label={tr('database')}>
       <span
         className={`${base}-select ${base}-select-db`}
         title={list.status === 'loading' ? tr('loadingDatabases') : current}
@@ -121,7 +123,7 @@ const Toolbar = ({
         </Select>
       </span>
     </Field>}
-    <Field base={base} label={tr('maxRows')}>
+    <Field base={base} kind='rows' label={tr('maxRows')}>
       <span className={`${base}-select ${base}-select-rows`}>
         <Select
           value={`${draft.maxRows}`}

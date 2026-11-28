@@ -11,6 +11,10 @@
 //
 // Seam file: the signatures are fixed, the bodies belong to the data layer.
 
+import crypto from 'crypto';
+import { databaseOfUrl, withDatabase } from '../../db_database';
+import { dialectOfConn } from '../../ddl_statements';
+
 /**
  * @typedef {Object} CatalogTarget
  * @property {string} key                 the hash described above, with the prefix `cat:`
@@ -27,9 +31,23 @@
  * @param {string} projectFile
  * @returns {CatalogTarget | null}     null: no connection, or no URL or driver class yet
  */
-// eslint-disable-next-line no-unused-vars
 export const catalogTarget = (dataSource, conn, database, projectFile) => {
-  throw new Error('not implemented');
+  const props = (conn && conn.properties) || {};
+  if (!conn || !`${props.url || ''}`.trim() || !`${props.driver_class_name || ''}`.trim()) {
+    return null;
+  }
+  const url = database ? withDatabase(props.url, database) : props.url;
+  const hash = crypto.createHash('sha256').update(JSON.stringify([
+    projectFile, conn.defKey, url, props.driver_class_name, props.username || '',
+    props.customer_driver || '',
+  ])).digest('hex');
+  return {
+    key: `cat:${hash}`,
+    connKey: conn.defKey,
+    database,
+    dialect: dialectOfConn(dataSource, conn),
+    title: { conn: conn.defName || conn.defKey, database: database || databaseOfUrl(props.url) },
+  };
 };
 
 /**
@@ -40,9 +58,10 @@ export const catalogTarget = (dataSource, conn, database, projectFile) => {
  * @param {string} projectFile
  * @returns {Object|null}
  */
-// eslint-disable-next-line no-unused-vars
 export const connOfTarget = (dataSource, target, projectFile) => {
-  throw new Error('not implemented');
+  const conn = ((dataSource && dataSource.dbConn) || []).find(c => c && c.defKey === target.connKey);
+  const again = conn ? catalogTarget(dataSource, conn, target.database, projectFile) : null;
+  return again && again.key === target.key ? conn : null;
 };
 
 /**
@@ -53,7 +72,8 @@ export const connOfTarget = (dataSource, target, projectFile) => {
  * @param {string} projectFile
  * @returns {string|null}
  */
-// eslint-disable-next-line no-unused-vars
 export const catalogKeyOfPlan = (dataSource, plan, projectFile) => {
-  throw new Error('not implemented');
+  const conn = ((dataSource && dataSource.dbConn) || []).find(c => c && c.defKey === plan.conn.key);
+  const target = conn ? catalogTarget(dataSource, conn, plan.database, projectFile) : null;
+  return target ? target.key : null;
 };

@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 import { readCatalog } from '../src/lib/testdata/db';
-import { outlineCall } from '../src/lib/sqlconsole/catalog/read';
+import { detailsCall, outlineCall } from '../src/lib/sqlconsole/catalog/read';
 import { objectId, schemaKey } from '../src/lib/sqlconsole/catalog/model';
 import {
   cleanUp, filesUnder, hasJava, hasSqlite, shellOf, sqliteConn, targetOf, tmpDir, work,
@@ -21,6 +21,8 @@ CREATE UNIQUE INDEX orders_cust_idx ON orders (customer_id, order_id);
 CREATE TABLE "a.b" (x INT, y INT, PRIMARY KEY (x, y));
 CREATE TABLE "order" (id INT);
 CREATE TABLE "100%_done" (id INT);
+CREATE TABLE "1000_done" (zzz INT);
+CREATE TABLE pairs (code TEXT PRIMARY KEY, a INT, b INT, FOREIGN KEY (a, b) REFERENCES "a.b" (x, y));
 CREATE VIEW customer_names AS SELECT id, name FROM customers;
 `;
 const file = path.join(work, 'catalog.db');
@@ -61,7 +63,7 @@ describeLive('the catalog mode on SQLite', () => {
   it('lists tables and views by name as stored, leaving out the tables SQLite keeps for itself', async () => {
     const body = await outline();
     const named = kind => body.objects.filter(o => o[1] === kind).map(o => o[2]).sort();
-    expect(named('table')).toEqual(['100%_done', 'a.b', 'customers', 'order', 'orders']);
+    expect(named('table')).toEqual(['100%_done', '1000_done', 'a.b', 'customers', 'order', 'orders', 'pairs']);
     expect(named('view')).toEqual(['customer_names']);
     expect(body.objects.map(o => o[2])).not.toContain('sqlite_sequence');
   });
@@ -142,13 +144,107 @@ describeLive('the catalog mode on SQLite', () => {
     await expect(readCatalog({}, {}, conn, { op: 'drop' }).promise).rejects.toMatchObject({ code: 'BAD_PARAMS' });
   });
 
+  describe('details', () => {
+    const ref = (name, kind = 'table', schema = null) => ({
+      kind, schema, name, parent: null, specific: null,
+    });
+    const details = async (refs, more = {}) => (await readCatalog({}, {}, conn, {
+      op: 'details', objects: refs, ...more,
+    }).promise).objects;
+    const detailOf = async (name, more = {}) => (await details([ref(name)], more))[0].details;
+
+    it('reads a table: columns with their marks, indexes and keys', async () => {
+      const d = await detailOf('orders');
+      expect(d.kind).toBe('table');
+      expect(d.columns).toEqual([
+        ['order_id', 'INTEGER', false, 'primary', null],
+        ['customer_id', 'INT', false, 'foreign', null],
+        ['total', 'DECIMAL(10,2)', true, null, null],
+      ]);
+      expect(d.indexes).toEqual(expect.arrayContaining([
+        ['orders_total_idx', false, ['total']],
+        ['orders_cust_idx', true, ['customer_id', 'order_id']],
+      ]));
+      expect(d.keys).toEqual([
+        ['PRIMARY', 'primary', ['order_id'], null, null, []],
+        ['', 'foreign', ['customer_id'], null, 'customers', ['id']],
+      ]);
+    });
+
+    it('reads a composite foreign key as one key, columns in order', async () => {
+      const d = await detailOf('pairs');
+      expect(d.keys.filter(k => k[1] === 'foreign')).toEqual([['', 'foreign', ['a', 'b'], null, 'a.b', ['x', 'y']]]);
+      expect(d.columns.map(c => c[3])).toEqual(['primary', 'foreign', 'foreign']);
+      const ab = await detailOf('a.b');
+      expect(ab.keys).toEqual([['PRIMARY', 'primary', ['x', 'y'], null, null, []]]);
+    });
+
+    it('reads a view as its columns', async () => {
+      const [view] = await details([ref('customer_names', 'view')]);
+      expect(view).toEqual({
+        status: 'ok',
+        details: {
+          kind: 'view',
+          columns: [['id', 'INTEGER', true, null, null], ['name', 'VARCHAR(40)', true, null, null]],
+        },
+      });
+    });
+
+    it('answers one object per ref in order, and one that is gone fails alone', async () => {
+      const answers = await details([ref('orders'), ref('vanished'), ref('customer_names', 'view'), ref('pairs')]);
+      expect(answers.map(a => a.status)).toEqual(['ok', 'failed', 'ok', 'ok']);
+      expect(answers[1]).toMatchObject({ code: 'OBJECT_MISSING' });
+    });
+
+    it('does not read a table whose name holds a pattern character as a pattern', async () => {
+      // `100%_done` as a LIKE pattern would find 1000_done as well
+      const native = await detailOf('100%_done');
+      const generic = await detailOf('100%_done', { as: 'generic' });
+      expect(native.columns.map(c => c[0])).toEqual(['id']);
+      expect(generic.columns.map(c => c[0])).toEqual(['id']);
+    });
+
+    it('reads the same through DatabaseMetaData alone', async () => {
+      const native = await detailOf('pairs');
+      const generic = await detailOf('pairs', { as: 'generic' });
+      expect(generic.keys).toEqual(native.keys);
+      expect(generic.columns.map(c => [c[0], c[3]])).toEqual(native.columns.map(c => [c[0], c[3]]));
+    });
+
+    it('fails an object that has no details to read, and takes 1 to 50 refs', async () => {
+      const [seq] = await details([ref('s', 'sequence')]);
+      expect(seq).toMatchObject({ status: 'failed', code: 'BAD_KIND' });
+      await expect(readCatalog({}, {}, conn, { op: 'details', objects: [] }).promise)
+        .rejects.toMatchObject({ code: 'BAD_PARAMS' });
+      const many = Array.from({ length: 51 }, () => ref('orders'));
+      await expect(readCatalog({}, {}, conn, { op: 'details', objects: many }).promise)
+        .rejects.toMatchObject({ code: 'BAD_PARAMS' });
+      expect(await details(Array.from({ length: 50 }, () => ref('orders')))).toHaveLength(50);
+    });
+
+    it('reaches the model through detailsCall: a load per ref', async () => {
+      const target = targetOf(conn);
+      const t = ref('pairs');
+      const loads = await detailsCall(shell, target, [t, ref('vanished')]).promise;
+      expect(loads[0].status).toBe('ready');
+      expect(loads[0].value.keys[1].references.table).toEqual(
+        { kind: 'table', schema: null, name: 'a.b', parent: null, specific: null },
+      );
+      expect(loads[1]).toMatchObject({ status: 'failed', failure: { code: 'OBJECT_MISSING' } });
+    });
+
+    it('leaves nothing behind', () => {
+      expect(fs.readdirSync(tmpDir)).toEqual([]);
+    });
+  });
+
   describe('through outlineCall', () => {
     it('reads into the model: refs made of parts, ids, and columns by object id', async () => {
       const target = targetOf(conn);
       const answer = await outlineCall(shell, target, null).promise;
       expect(answer.outline).toMatchObject({ dialect: 'sqlite', currentSchema: null });
       const tables = objectsOf(answer, 'table');
-      expect(tables.map(t => t.ref.name)).toEqual(['100%_done', 'a.b', 'customers', 'order', 'orders']);
+      expect(tables.map(t => t.ref.name)).toEqual(['100%_done', '1000_done', 'a.b', 'customers', 'order', 'orders', 'pairs']);
       const ids = tables.map(t => t.id);
       expect(new Set(ids).size).toBe(ids.length);
       const customers = tables.find(t => t.ref.name === 'customers');

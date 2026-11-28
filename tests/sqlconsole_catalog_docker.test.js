@@ -167,6 +167,130 @@ describeLive('the catalog mode on the containers', () => {
         expect(cut.truncated).toEqual(expect.arrayContaining([[home === null ? 0 : indexOfSchema(cut, home), 'table']]));
       });
 
+      describe('details', () => {
+        const NAMES = {
+          customers: dialect === 'oracle' ? 'MYPDCAT_CUSTOMERS' : 'customers',
+          orders: dialect === 'oracle' ? 'mypdcat_Orders' : 'Orders',
+          pair: dialect === 'oracle' ? 'mypdcat.a.b' : 'a.b',
+          view: dialect === 'oracle' ? 'MYPDCAT_CUSTOMER_NAMES' : 'customer_names',
+        };
+        const up = n => (dialect === 'oracle' ? n.toUpperCase() : n);
+        const ref = (kind, name, more = {}) => ({
+          kind, schema: home, name, parent: null, specific: null, ...more,
+        });
+        const details = (refs, more = {}) => readCatalog({}, {}, connFor(dialect), {
+          op: 'details', objects: refs, ...more,
+        }).promise.then(b => b.objects);
+        const one = async (kind, name, more = {}) => (await details([ref(kind, name)], more))[0];
+        const primary = d => d.keys.find(k => k[1] === 'primary');
+        const foreign = d => d.keys.filter(k => k[1] === 'foreign');
+
+        it('reads a table: columns with their marks and comments, the primary key, the foreign key', async () => {
+          const orders = (await one('table', NAMES.orders)).details;
+          expect(orders.columns.map(c => [c[0], c[3]])).toEqual([
+            [up('order_id'), 'primary'], [up('customer_id'), 'foreign'], [up('total'), null],
+          ]);
+          expect(primary(orders)).toMatchObject({ 2: [up('order_id')], 3: null, 4: null });
+          expect(foreign(orders)).toHaveLength(1);
+          expect(foreign(orders)[0].slice(2)).toEqual([
+            [up('customer_id')], home, NAMES.customers, [up('id')],
+          ]);
+          const customers = (await one('table', NAMES.customers)).details;
+          expect(customers.columns.find(c => c[0] === up('name'))).toEqual(
+            [up('name'), expect.any(String), false, null, 'full name'],
+          );
+        });
+
+        it('reads the indexes with their columns in order, the one behind the primary key too', async () => {
+          const { indexes } = (await one('table', NAMES.orders)).details;
+          const byColumns = cols => indexes.find(i => i[2].join() === cols.map(up).join());
+          expect(byColumns(['total'])).toMatchObject({ 1: false });
+          expect(byColumns(['customer_id', 'order_id'])).toMatchObject({ 1: true });
+          expect(byColumns(['order_id'])).toMatchObject({ 1: true });
+          expect(indexes).toHaveLength(3);
+        });
+
+        it('reads a composite primary key in order, and a name with a dot as it is', async () => {
+          const pair = (await one('table', NAMES.pair)).details;
+          expect(primary(pair)[2]).toEqual([up('x'), up('y')]);
+          expect(pair.columns.map(c => c[3])).toEqual(['primary', 'primary']);
+        });
+
+        it('reads a view as its columns', async () => {
+          const view = (await one('view', NAMES.view)).details;
+          expect(view.kind).toBe('view');
+          expect(view.columns.map(c => c[0])).toEqual([up('id'), up('name')]);
+        });
+
+        it('answers each ref in its place, and what is gone fails alone', async () => {
+          const answers = await details([
+            ref('table', NAMES.orders), ref('table', 'mypdcat_vanished'), ref('view', NAMES.view),
+          ]);
+          expect(answers.map(a => a.status)).toEqual(['ok', 'failed', 'ok']);
+          expect(answers[1]).toMatchObject({ code: 'OBJECT_MISSING' });
+        });
+
+        it('takes fifty tables in one call', async () => {
+          const answers = await details(Array.from({ length: 50 }, () => ref('table', NAMES.customers)));
+          expect(answers).toHaveLength(50);
+          expect(answers.every(a => a.status === 'ok')).toBe(true);
+        });
+
+        it('reads keys and columns the same through DatabaseMetaData alone', async () => {
+          const native = (await one('table', NAMES.orders)).details;
+          const generic = (await one('table', NAMES.orders, { as: 'generic' })).details;
+          expect(generic.columns.map(c => [c[0], c[3]])).toEqual(native.columns.map(c => [c[0], c[3]]));
+          expect(generic.keys.map(k => k.slice(1))).toEqual(native.keys.map(k => k.slice(1)));
+        });
+
+        const ROUTINES = {
+          mssql: [
+            [ref('procedure', 'close_month'), [['@p_from', 'date', 'in'], ['@p_total', 'decimal(10,2)', 'inout']], 'none'],
+            [ref('function', 'add_one'), [['@a', 'int', 'in']], 'scalar'],
+            [ref('function', 'rows_of'), [['@n', 'int', 'in']], 'table'],
+          ],
+          mysql: [
+            [ref('procedure', 'close_month'), [['p_from', 'date', 'in'], ['p_total', 'decimal(10,2)', 'inout']], 'none'],
+            [ref('function', 'add_one'), [['a', 'int', 'in']], 'scalar'],
+            // a procedure and a function of one name keep their own parameters
+            [ref('procedure', 'twin'), [['only_in', 'int', 'in']], 'none'],
+            [ref('function', 'twin'), [['f1', 'int', 'in'], ['f2', 'int', 'in']], 'scalar'],
+          ],
+          postgresql: [
+            [ref('function', 'add', { specific: 'a integer, b integer' }), [['a', 'integer', 'in'], ['b', 'integer', 'in']], 'scalar'],
+            [ref('function', 'add', { specific: 'a numeric, b numeric' }), [['a', 'numeric', 'in'], ['b', 'numeric', 'in']], 'scalar'],
+            [ref('function', 'split_total', { specific: 'amount numeric, OUT whole integer, OUT frac numeric' }),
+              [['amount', 'numeric', 'in'], ['whole', 'integer', 'out'], ['frac', 'numeric', 'out']], 'scalar'],
+            [ref('function', 'rows_of', { specific: 'n integer' }), [['n', 'integer', 'in']], 'table'],
+            [ref('procedure', 'close_month', { specific: 'IN p_from date, INOUT p_total numeric' }),
+              [['p_from', 'date', 'in'], ['p_total', 'numeric', 'inout']], 'none'],
+            [ref('function', 'stamp', { specific: '' }), [], 'scalar'],
+          ],
+          oracle: [
+            [ref('procedure', 'MYPDCAT_CLOSE_MONTH'), [['P_FROM', 'DATE', 'in'], ['P_TOTAL', 'NUMBER', 'inout']], 'none'],
+            [ref('function', 'MYPDCAT_ADD_ONE'), [['A', 'NUMBER', 'in']], 'scalar'],
+          ],
+        }[dialect];
+
+        it('reads the parameters and what a routine returns', async () => {
+          const answers = await details(ROUTINES.map(r => r[0]));
+          answers.forEach((a, i) => {
+            expect(a).toMatchObject({ status: 'ok', details: { kind: 'routine' } });
+            expect(a.details.params).toEqual(ROUTINES[i][1]);
+            expect(a.details.returns).toBe(ROUTINES[i][2]);
+          });
+        });
+
+        it('fails a routine that is not there, by schema and name, and on PostgreSQL by its arguments', async () => {
+          const missing = [ref('function', up('mypdcat_nope'))];
+          if (dialect === 'postgresql') {
+            missing.push(ref('function', 'add', { specific: 'x boolean' }));
+          }
+          const answers = await details(missing);
+          expect(answers.map(a => a.code)).toEqual(missing.map(() => 'OBJECT_MISSING'));
+        });
+      });
+
       it('leaves nothing behind: an empty temp directory', () => {
         expect(fs.readdirSync(tmpDir)).toEqual([]);
       });

@@ -20,7 +20,9 @@
 import { readCatalog } from '../../testdata/db';
 import { targetOf } from '../run';
 import { connOfTarget } from './target';
-import { CANCELLED, objectId, schemaKey } from './model';
+import {
+  CANCELLED, failed, objectId, ready, schemaKey,
+} from './model';
 
 /** @typedef {{getDataSource: () => Object, getConfig: () => Object, projectFile: string}} Shell */
 
@@ -163,6 +165,10 @@ export const outlineCall = (shell, target, schemas) => call(shell, target, {
   maxColumns: MAX_COLUMNS,
 }, parseOutline);
 
+const wireRef = ref => ({
+  kind: ref.kind, schema: ref.schema, name: ref.name, parent: ref.parent, specific: ref.specific,
+});
+
 /**
  * @param {Shell} shell
  * @param {import('./target').CatalogTarget} target
@@ -170,10 +176,9 @@ export const outlineCall = (shell, target, schemas) => call(shell, target, {
  * @returns {Call<Array<import('./model').Load<import('./model').Details>>>}
  *   one per ref, in the order of refs, each `ready` or `failed`
  */
-// eslint-disable-next-line no-unused-vars
-export const detailsCall = (shell, target, refs) => {
-  throw new Error('not implemented');
-};
+export const detailsCall = (shell, target, refs) => call(shell, target, {
+  op: 'details', objects: refs.map(wireRef),
+}, body => parseDetails(body, refs.length));
 
 /**
  * @param {Shell} shell
@@ -363,4 +368,88 @@ const columnsByObject = (body, index, heads, groups) => {
     map.set(objectId(ref), parseColumns(row[3]));
   });
   return out;
+};
+
+const strings = list => frozen((Array.isArray(list) ? list : []).filter(v => typeof v === 'string'));
+
+const parseIndex = row => (Array.isArray(row) && usable(row[0])
+  ? frozen({ name: row[0], unique: row[1] === true, columns: strings(row[2]) }) : null);
+
+const parseKey = (row) => {
+  if (!Array.isArray(row) || typeof row[0] !== 'string' || !['primary', 'foreign'].includes(row[1])) {
+    return null;
+  }
+  const refers = row[1] === 'foreign' && usable(row[4]);
+  return frozen({
+    name: row[0],
+    type: row[1],
+    columns: strings(row[2]),
+    references: refers ? frozen({
+      table: frozen({
+        kind: 'table', schema: usable(row[3]) ? row[3] : null, name: row[4], parent: null, specific: null,
+      }),
+      columns: strings(row[5]),
+    }) : null,
+  });
+};
+
+const parseParam = row => (Array.isArray(row) ? frozen({
+  name: usable(row[0]) ? row[0] : null,
+  type: typeof row[1] === 'string' ? row[1] : '',
+  mode: ['out', 'inout'].includes(row[2]) ? row[2] : 'in',
+}) : null);
+
+const listOf = (list, parse) => frozen((Array.isArray(list) ? list : []).map(parse)
+  .filter(v => v !== null));
+
+const parseDetail = (d) => {
+  if (!isObject(d)) {
+    throw bad('details are not an object');
+  }
+  if (d.kind === 'table') {
+    return frozen({
+      kind: 'table',
+      columns: parseColumns(d.columns),
+      indexes: listOf(d.indexes, parseIndex),
+      keys: listOf(d.keys, parseKey),
+    });
+  }
+  if (d.kind === 'view') {
+    return frozen({ kind: 'view', columns: parseColumns(d.columns) });
+  }
+  if (d.kind === 'routine') {
+    return frozen({
+      kind: 'routine',
+      params: listOf(d.params, parseParam),
+      returns: ['scalar', 'table', 'none'].includes(d.returns) ? d.returns : 'none',
+    });
+  }
+  throw bad(`details of a ${d.kind}`);
+};
+
+/**
+ * One answer per ref, in the order asked. An object that cannot be read, or whose answer does
+ * not fit, is a failure of that object alone. An answer that is not a list of `count` throws
+ * BAD_ANSWER.
+ * @param {unknown} body
+ * @param {number} count
+ * @returns {Array<import('./model').Load<import('./model').Details>>}
+ */
+export const parseDetails = (body, count) => {
+  if (!isObject(body) || !Array.isArray(body.objects) || body.objects.length !== count) {
+    throw bad(`not ${count} answers`);
+  }
+  return body.objects.map((item) => {
+    try {
+      if (isObject(item) && item.status === 'ok') {
+        return ready(parseDetail(item.details));
+      }
+      if (isObject(item) && item.status === 'failed') {
+        return failed(failureOf(item));
+      }
+      throw bad('an answer is neither ok nor failed');
+    } catch (error) {
+      return failed(failureOf(error));
+    }
+  });
 };

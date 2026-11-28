@@ -35,17 +35,23 @@ const BINARY = 4;
 const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
 
 // A number as a decimal text, compared digit by digit: a BIGINT or a NUMERIC the driver sent as
-// text has more digits than a double keeps.
-const PLAIN = /^([+-]?)(\d*)\.?(\d*)$/;
-const EXPONENT = /^[+-]?(\d+\.?\d*|\.\d+)[eE][+-]?\d+$/;
+// text has more digits than a double keeps. An exponent moves the point, so the 1e-7 that JS
+// writes for a small double compares exactly beside the long texts of the same column; three
+// digits of exponent cover every double and bound the zeros it can add.
+const DECIMAL = /^([+-]?)(\d*)\.?(\d*)(?:[eE]([+-]?\d{1,3}))?$/;
 
 const parseDecimal = (text) => {
-  const match = PLAIN.exec(text);
+  const match = DECIMAL.exec(text);
   if (!match || (match[2] === '' && match[3] === '')) {
     return null;
   }
-  const int = match[2].replace(/^0+/, '');
-  const frac = match[3].replace(/0+$/, '');
+  const digits = match[2] + match[3];
+  const point = match[2].length + Number(match[4] || 0);
+  const padded = '0'.repeat(Math.max(0, -point)) + digits
+    + '0'.repeat(Math.max(0, point - digits.length));
+  const at = Math.max(0, point);
+  const int = padded.slice(0, at).replace(/^0+/, '');
+  const frac = padded.slice(at).replace(/0+$/, '');
   return { negative: match[1] === '-' && (int !== '' || frac !== ''), int, frac };
 };
 
@@ -68,12 +74,12 @@ const compareDecimals = (a, b) => {
     return a.negative ? -1 : 1;
   }
   const magnitude = compareMagnitude(a, b);
-  return a.negative ? -magnitude : magnitude;
+  return a.negative && magnitude !== 0 ? -magnitude : magnitude;
 };
 
 // What one cell is when it is sorted. Made once per cell and sort key, so the comparator of
 // 10,000 rows draws nothing and allocates nothing.
-//   r: kind; n: the number (or 0 or 1 of a boolean); d: its decimal when it has an exact one;
+//   r: kind; n: 0 or 1 of a boolean; d: the exact decimal of a number;
 //   t: the text (or the lowercase hex of a binary value)
 const sortKey = (cell, column) => {
   if (cell === null || cell === undefined) {
@@ -83,27 +89,24 @@ const sortKey = (cell, column) => {
     return { r: BOOLEAN, n: cell ? 1 : 0 };
   }
   if (typeof cell === 'number') {
-    return Number.isNaN(cell)
-      ? { r: TEXT, t: 'NaN' }
-      : { r: NUMBER, n: cell, d: parseDecimal(`${cell}`) };
+    // NaN and Infinity sort as the text they are written as, as they do when sent as text
+    return Number.isFinite(cell)
+      ? { r: NUMBER, d: parseDecimal(`${cell}`) }
+      : { r: TEXT, t: `${cell}` };
   }
   if (typeof cell === 'string') {
-    if (column && NUMERIC_TYPES.includes(column.jdbcType)) {
-      const d = parseDecimal(cell);
-      if (d) {
-        return { r: NUMBER, n: Number(cell), d };
-      }
-      // 1e5 reads as a number, NaN, Infinity and the like stay text
-      if (EXPONENT.test(cell) && Number.isFinite(Number(cell))) {
-        return { r: NUMBER, n: Number(cell), d: null };
-      }
-    }
-    return { r: TEXT, t: cell };
+    const d = column && NUMERIC_TYPES.includes(column.jdbcType) ? parseDecimal(cell) : null;
+    return d ? { r: NUMBER, d } : { r: TEXT, t: cell };
   }
   return cell.binary ? { r: BINARY, t: cell.clipped.toLowerCase() } : { r: TEXT, t: cell.clipped };
 };
 
-const byValue = (a, b) => (a < b ? -1 : (a > b ? 1 : 0));
+const byValue = (a, b) => {
+  if (a === b) {
+    return 0;
+  }
+  return a < b ? -1 : 1;
+};
 
 const compareKeys = (a, b) => {
   if (a.r !== b.r) {
@@ -114,9 +117,8 @@ const compareKeys = (a, b) => {
       return 0;
     case BOOLEAN:
       return byValue(a.n, b.n);
-    // a double has no digits to compare past what it holds
     case NUMBER:
-      return a.d && b.d ? compareDecimals(a.d, b.d) : byValue(a.n, b.n);
+      return compareDecimals(a.d, b.d);
     case TEXT:
       return COLLATOR.compare(a.t, b.t);
     default:

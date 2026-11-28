@@ -2335,6 +2335,27 @@ export default {
       "fileName": "查詢結果 {no}",
       "exported": "已匯出 {count} 列"
     },
+    "rowSql": {
+      "form": {
+        "insert": "SQL INSERT 語句（含主鍵）",
+        "insertNoAuto": "SQL INSERT 語句（不含自動產生的主鍵）",
+        "insertNoKey": "SQL INSERT 語句（不含任何主鍵）",
+        "delete": "SQL DELETE 語句",
+        "deleteInsert": "SQL DELETE & INSERT 語句",
+        "update": "SQL UPDATE 語句",
+        "select": "SQL SELECT 語句",
+        "where": "WHERE 條件"
+      },
+      "copied": "已複製 {name}（{count} 列）",
+      "noTable": "這個結果不是來自單一資料表（例如 JOIN、子查詢、預存程序，或同一次執行裡混有其他語句），無法產生語句。",
+      "unknown": "讀不到這張資料表的欄位與主鍵（{reason}），語句與 WHERE 都用了結果的全部欄位，可能符合不只一列。",
+      "unknownNoCatalog": "這個結果沒有對應的資料庫樹可以查主鍵，語句與 WHERE 都用了結果的全部欄位，可能符合不只一列。",
+      "loose": "這張資料表沒有主鍵，或結果沒有包含全部的主鍵欄位：WHERE 用了全部欄位，可能符合不只一列。",
+      "cut": "有 {count} 個值太長、沒有完整讀回，已寫成 <欄位 型別>，執行前請自行補上。",
+      "skipped": "{names} 不是這張資料表的欄位（別名或計算結果），沒有寫進語句。",
+      "notFound": "資料庫樹裡沒有這張資料表",
+      "unreadable": "讀取失敗"
+    },
     "danger": {
       "title": "確認執行",
       "lead": "下面的陳述式會刪除或改動資料，執行後無法復原。",

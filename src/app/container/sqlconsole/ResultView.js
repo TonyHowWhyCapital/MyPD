@@ -9,16 +9,22 @@ import { Copy } from '../../../lib/event_tool';
 import { exportMatrix, resultText } from '../../../lib/sqlconsole/cells';
 import { toCsv, toXlsx } from '../../../lib/grid_export';
 import { getPrefix } from '../../../lib/prefixUtil';
+import useRowMenu from './useRowMenu';
 
 const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.result.${id}`, data });
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 /**
- * @param {{item: {no: number, columns: Object[], rows: Array[], cut: string|null}}} props
- *   one `rows` item of lib/sqlconsole/model.js
+ * @param {{item: {no: number, columns: Object[], rows: Array[], cut: string|null}, plan: Object,
+ *   unit: number, at: number, count: number|null, catalogRef: {current: Object}}} props
+ *   item: one `rows` item of lib/sqlconsole/model.js; unit, at, count: the unit it came from and
+ *   where it stands among that unit's result sets (count null: the unit was cut short);
+ *   catalogRef: the tab's catalog target and shell, read when an item is clicked
  */
-const ResultView = ({ item }) => {
+const ResultView = ({
+  item, plan, unit, at, count, catalogRef,
+}) => {
   const base = `${getPrefix()}-sqlconsole-result`;
   const {
     no, columns, rows, cut,
@@ -33,6 +39,9 @@ const ResultView = ({ item }) => {
     }
     Message.success({ title: tr('exported', { count: rows.length }) });
   }, [item]);
+  const { rowMenu, onRowMenu } = useRowMenu({
+    item, plan, unit, at, count, catalogRef,
+  });
   const copyAll = () => Copy(resultText(columns, rows), FormatMessage.string({ id: 'copySuccess' }));
   return <div className={base}>
     <div className={`${base}-bar`}>
@@ -43,7 +52,14 @@ const ResultView = ({ item }) => {
       <Button onClick={copyAll}><Icon type='fa-files-o'/>{tr('copyAll')}</Button>
     </div>
     <div className={`${base}-grid`}>
-      <ResultGrid columns={columns} rows={rows} cut={cut} onExport={onExport}/>
+      <ResultGrid
+        columns={columns}
+        rows={rows}
+        cut={cut}
+        onExport={onExport}
+        rowMenu={rowMenu}
+        onRowMenu={onRowMenu}
+      />
     </div>
   </div>;
 };

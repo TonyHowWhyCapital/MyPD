@@ -34,6 +34,21 @@ export const NOT_OFFERED = Object.freeze(['oracle']);
  */
 
 /**
+ * The style the outline reports for each dialect (Java says it), for a statement written when
+ * no outline could be read. `generic` is the guess of CatalogOutline when the driver tells
+ * nothing.
+ * @type {Readonly<Record<Dialect, NameStyle>>}
+ */
+export const DEFAULT_STYLES = Object.freeze({
+  mssql: Object.freeze({ dialect: 'mssql', fold: 'none', quote: '[' }),
+  mysql: Object.freeze({ dialect: 'mysql', fold: 'none', quote: '`' }),
+  postgresql: Object.freeze({ dialect: 'postgresql', fold: 'lower', quote: '"' }),
+  oracle: Object.freeze({ dialect: 'oracle', fold: 'upper', quote: '"' }),
+  sqlite: Object.freeze({ dialect: 'sqlite', fold: 'none', quote: '"' }),
+  generic: Object.freeze({ dialect: 'generic', fold: 'none', quote: '"' }),
+});
+
+/**
  * The identity of one object inside one target. Parts, never a dotted string: a name may hold
  * a dot. Two refs are the same object exactly when `objectId` gives the same string.
  * @typedef {Object} ObjectRef

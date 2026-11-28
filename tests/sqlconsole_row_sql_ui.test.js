@@ -1,0 +1,268 @@
+/**
+ * @jest-environment jsdom
+ */
+import React from 'react';
+import ReactDOM from 'react-dom';
+import { act, Simulate } from 'react-dom/test-utils';
+import { Message } from 'components';
+import SqlConsole from '../src/app/container/sqlconsole';
+import { Copy } from '../src/lib/event_tool';
+import { schemaKey } from '../src/lib/sqlconsole/catalog/model';
+import { setCalls } from '../src/lib/sqlconsole/catalog/store';
+import {
+  contentsOf, fakeCalls, flush, outlineOf, table,
+} from './sqlconsole_catalog_fixtures';
+import {
+  clickText, dataSource, harness, mount, outcomeOf, press, runs, tab, text,
+} from './sqlconsole_ui_fake';
+
+/* eslint-disable global-require */
+jest.mock('components', () => require('./sqlconsole_components_fake').componentsMock(), { virtual: true });
+jest.mock('../src/lib/middle', () => require('./sqlconsole_components_fake').middleMock());
+jest.mock('../src/lib/sqlconsole/run', () => ({ startRun: jest.fn() }));
+jest.mock('../src/lib/listener', () => ({ addDomResize: jest.fn(), removeDomResize: jest.fn() }));
+jest.mock('../src/lib/event_tool', () => ({ Copy: jest.fn() }));
+jest.mock('../src/components/splitter', () => require('./sqlconsole_components_fake').splitterMock());
+jest.mock('../src/components/splitter/style/index.less', () => ({}));
+jest.mock('react-virtualized-auto-sizer', () => ({ children }) => children({ width: 800, height: 400 }));
+jest.mock('../src/components/resultgrid/style/index.less', () => ({}));
+jest.mock('../src/app/container/sqlconsole/style/index.less', () => ({}));
+jest.mock('../src/app/container/sqlconsole/catalog/style/index.less', () => ({}));
+jest.mock('../src/lib/sqlconsole/catalog/target', () => require('./sqlconsole_catalog_fixtures').targetMock());
+/* eslint-enable global-require */
+
+harness();
+// A JVM answers outside act, as React 16.8 cannot await one; that warning is the only one dropped
+beforeAll(() => {
+  const { error } = console;
+  jest.spyOn(console, 'error').mockImplementation((...args) => {
+    /not wrapped in act/.test(`${args[0]}`) || error(...args);
+  });
+});
+afterAll(() => console.error.mockRestore());
+
+const FORMS = ['insert', 'insertNoAuto', 'insertNoKey', 'delete', 'deleteInsert', 'update', 'select', 'where'];
+const FORM_NAMES = [
+  'SQL INSERT 語句（含主鍵）', 'SQL INSERT 語句（不含自動產生的主鍵）', 'SQL INSERT 語句（不含任何主鍵）',
+  'SQL DELETE 語句', 'SQL DELETE & INSERT 語句', 'SQL UPDATE 語句', 'SQL SELECT 語句', 'WHERE 條件',
+];
+const ORDERS = table(null, 'orders');
+const ITEMS = table(null, 'items');
+const rowsOf = (no, columns, rows) => ({
+  kind: 'rows', no, columns, rows, cut: null,
+});
+const COLUMNS = [
+  {
+    name: 'id', typeName: 'INT', jdbcType: 4, auto: true,
+  },
+  {
+    name: 'note', typeName: 'VARCHAR', jdbcType: 12, auto: false,
+  },
+];
+const column = (name, key) => ({
+  name, type: 'int', nullable: true, key, comment: '',
+});
+const outline = outlineOf({ dialect: 'mysql', schemas: null, database: 'sales' });
+const catalogAnswer = () => ({
+  outline,
+  contents: new Map([[schemaKey(null), contentsOf([['table', [ORDERS, ITEMS]]], {
+    columns: new Map([
+      [ORDERS.id, [column('id', 'primary'), column('note', null)]],
+      [ITEMS.id, [column('sku', 'primary'), column('qty', null)]],
+    ]),
+  })]]),
+});
+
+let fake;
+beforeEach(() => {
+  fake = fakeCalls();
+  setCalls(fake.calls);
+  Copy.mockClear();
+  Object.values(Message).forEach(f => f.mockClear());
+});
+
+const run = (script, items) => {
+  const ace = mount();
+  act(() => ace.type(script));
+  press();
+  act(() => runs[0].finish(outcomeOf(runs[0].plan, items)));
+  return ace;
+};
+const grid = () => tab.container.querySelector('.chiner-resultgrid');
+const openMenu = (element) => {
+  act(() => Simulate.contextMenu(element, { clientX: 10, clientY: 10 }));
+  return Array.from(tab.container.querySelectorAll('.fake-menu li'));
+};
+const numbers = () => Array.from(tab.container.querySelectorAll('.chiner-resultgrid-number'));
+const click = (key) => {
+  act(() => Simulate.click(tab.container.querySelector(`.fake-menu .${key}`)));
+};
+// a call is resolved outside of act, as a JVM does, then React catches up
+const settle = async () => {
+  await flush();
+  act(() => {});
+};
+const answered = async () => {
+  await settle();
+  fake.log.outline[0].resolve(catalogAnswer());
+  await settle();
+};
+const copied = () => Copy.mock.calls.map(call => call[0]);
+
+describe('the items that copy rows as SQL', () => {
+  test('follow the old items, on a row, on a cell and on the corner', () => {
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a'], [2, 'b']])]]);
+    const names = items => items.map(li => li.className);
+    expect(names(openMenu(numbers()[0]))).toEqual(
+      ['copyRow', 'copyAll', 'csv', 'xlsx', ...FORMS]);
+    expect(names(openMenu(tab.container.querySelector('.chiner-resultgrid-cell')))).toEqual(
+      ['copyCell', 'copyRow', 'copyAll', 'csv', 'xlsx', ...FORMS]);
+    const items = openMenu(tab.container.querySelector('.chiner-resultgrid-corner'));
+    expect(names(items)).toEqual(['copyAll', 'csv', 'xlsx', ...FORMS]);
+    expect(items.slice(-8).map(li => li.textContent.split('|')[1])).toEqual(FORM_NAMES);
+    expect(items.slice(-8).every(li => li.style.opacity === '')).toBe(true);
+    expect(items[items.length - 8].style.borderTopStyle).toBe('solid');
+    expect(items[items.length - 7].style.borderTopStyle).toBe('');
+  });
+
+  test('a row is copied as the SQL of its table, with the key the catalog knows', async () => {
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a'], [2, 'it\'s']])]]);
+    openMenu(numbers()[1]);
+    click('deleteInsert');
+    await answered();
+    expect(copied()).toEqual(['DELETE FROM orders WHERE id = 2;\n'
+      + 'INSERT INTO orders (id, note) VALUES (2, \'it\'\'s\');']);
+    expect(Copy.mock.calls[0][1]).toBe('已複製 SQL DELETE & INSERT 語句（1 列）');
+    expect(Message.warring).not.toHaveBeenCalled();
+  });
+
+  test('the corner copies every row, and a cell its row', async () => {
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a'], [2, 'b']])]]);
+    openMenu(tab.container.querySelector('.chiner-resultgrid-corner'));
+    click('where');
+    await answered();
+    expect(copied()).toEqual(['WHERE (id = 1)\n   OR (id = 2)']);
+    expect(Copy.mock.calls[0][1]).toBe('已複製 WHERE 條件（2 列）');
+    openMenu(tab.container.querySelectorAll('.chiner-resultgrid-cell')[3]);
+    click('update');
+    await settle();
+    expect(copied()[1]).toBe('UPDATE orders SET note = \'b\' WHERE id = 2;');
+  });
+
+  test('two plain SELECTs of one SQL Server style batch are told apart', async () => {
+    run('SELECT * FROM orders\n\nSELECT * FROM items', [[
+      rowsOf(1, COLUMNS, [[1, 'a']]),
+      rowsOf(2, [{
+        name: 'sku', typeName: 'INT', jdbcType: 4, auto: false,
+      }, {
+        name: 'qty', typeName: 'INT', jdbcType: 4, auto: false,
+      }], [[9, 3]]),
+    ]]);
+    expect(runs[0].plan.units).toHaveLength(1);
+    clickText('.chiner-sqlconsole-panel-tab', '結果 2');
+    openMenu(numbers()[0]);
+    click('select');
+    await answered();
+    expect(copied()).toEqual(['SELECT * FROM items WHERE sku = 9;']);
+  });
+
+  test('a result that is not one table greys the items, explains, and copies nothing', async () => {
+    run('SELECT * FROM orders o JOIN items i ON i.sku = o.id', [[rowsOf(1, COLUMNS, [[1, 'a']])]]);
+    const items = openMenu(numbers()[0]);
+    expect(items.slice(-8).every(li => li.style.opacity === '0.45')).toBe(true);
+    click('delete');
+    await settle();
+    expect(Copy).not.toHaveBeenCalled();
+    expect(Message.warring).toHaveBeenCalledWith({
+      title: '這個結果不是來自單一資料表（例如 JOIN、子查詢、預存程序，或同一次執行裡混有其他語句），無法產生語句。',
+    });
+  });
+
+  test('a run on another connection than the tab\'s now gets no catalog and says so', async () => {
+    const other = {
+      ...dataSource,
+      profile: { default: { dbConn: 'c2' } },
+      dbConn: [...dataSource.dbConn, {
+        ...dataSource.dbConn[0], defKey: 'c2', defName: 'Other',
+      }],
+    };
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a']])]]);
+    const asked = fake.log.outline.length;
+    act(() => {
+      tab.props = { ...tab.props, dataSource: other, getDataSource: () => other };
+      ReactDOM.render(<SqlConsole {...tab.props}/>, tab.container);
+    });
+    const before = fake.log.outline.length;
+    openMenu(numbers()[0]);
+    click('where');
+    await settle();
+    expect(fake.log.outline.length).toBe(before);
+    expect(before).toBeGreaterThanOrEqual(asked);
+    expect(copied()).toEqual(['WHERE id = 1 AND note = \'a\'']);
+    expect(Message.warring).toHaveBeenCalledWith({
+      title: '這個結果沒有對應的資料庫樹可以查主鍵，語句與 WHERE 都用了結果的全部欄位，可能符合不只一列。',
+    });
+  });
+
+  test('a table the catalog cannot read is said, and the row is written from the result', async () => {
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a']])]]);
+    openMenu(numbers()[0]);
+    click('delete');
+    await settle();
+    fake.log.outline[0].reject({ code: 'CONNECT_FAILED', message: 'refused' });
+    await settle();
+    expect(copied()).toEqual(['DELETE FROM orders WHERE id = 1 AND note = \'a\';']);
+    const titles = Message.warring.mock.calls.map(call => call[0].title);
+    expect(titles).toHaveLength(1);
+    expect(titles[0]).toContain('讀不到這張資料表的欄位與主鍵');
+    expect(titles[0]).toContain('refused');
+  });
+
+  test('a table that is not in the catalog says so, and the notes of the writer follow', async () => {
+    run('SELECT * FROM nowhere', [[rowsOf(1, [...COLUMNS, {
+      name: 'doc', typeName: 'TEXT', jdbcType: 12, auto: false,
+    }], [[1, 'a', { clipped: 'ab', length: 50 }]])]]);
+    openMenu(numbers()[0]);
+    click('insert');
+    await answered();
+    expect(copied()).toEqual(['INSERT INTO nowhere (id, note, doc) VALUES (1, \'a\', <doc TEXT>);']);
+    const titles = Message.warring.mock.calls.map(call => call[0].title);
+    expect(titles[0]).toContain('資料庫樹裡沒有這張資料表');
+    expect(titles[1]).toBe('有 1 個值太長、沒有完整讀回，已寫成 <欄位 型別>，執行前請自行補上。');
+  });
+
+  test('says an alias is left out, and a loose row for a form that has a WHERE', async () => {
+    run('SELECT * FROM orders', [[rowsOf(1, [COLUMNS[1], {
+      name: 'total', typeName: 'INT', jdbcType: 4, auto: false,
+    }], [['a', 5]])]]);
+    openMenu(numbers()[0]);
+    click('delete');
+    await answered();
+    expect(copied()).toEqual(['DELETE FROM orders WHERE note = \'a\';']);
+    const titles = Message.warring.mock.calls.map(call => call[0].title);
+    expect(titles).toEqual([
+      '這張資料表沒有主鍵，或結果沒有包含全部的主鍵欄位：WHERE 用了全部欄位，可能符合不只一列。',
+      'total 不是這張資料表的欄位（別名或計算結果），沒有寫進語句。',
+    ]);
+  });
+
+  test('a second click while the first one waits starts no second copy', async () => {
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a']])]]);
+    openMenu(numbers()[0]);
+    click('delete');
+    openMenu(numbers()[0]);
+    click('select');
+    await answered();
+    expect(copied()).toEqual(['DELETE FROM orders WHERE id = 1;']);
+  });
+
+  test('a result with no rows copies nothing from the corner', async () => {
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [])]]);
+    openMenu(tab.container.querySelector('.chiner-resultgrid-corner'));
+    click('insert');
+    await settle();
+    expect(Copy).not.toHaveBeenCalled();
+    expect(text()).toContain('沒有資料列');
+    expect(grid()).not.toBeNull();
+  });
+});

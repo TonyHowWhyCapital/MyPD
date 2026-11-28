@@ -30,7 +30,7 @@
 //   ord       oracle          0       a wrong letter, but only 2 letters agree
 //   xyz       orders          0
 
-export const TIER = {
+const TIER = {
   starts: 4, contains: 3, inOrder: 2, slip: 1,
 };
 

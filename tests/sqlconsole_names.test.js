@@ -1,5 +1,5 @@
 import {
-  joinNames, modelNames, nameList, rankNames, tableName, EMPTY_NAMES, LIMIT_TABLE,
+  joinNames, modelNames, nameList, rankNames, tableName, LIMIT_TABLE,
 } from '../src/lib/sqlconsole/names';
 
 const model = {
@@ -137,7 +137,7 @@ describe('the lists', () => {
   test('a model with nothing in it gives an empty list', () => {
     expect(modelNames(null).entries).toEqual([]);
     expect(modelNames({}).entries).toEqual([]);
-    expect(rankNames(EMPTY_NAMES, 'a')).toEqual([]);
+    expect(rankNames(modelNames({}), 'a')).toEqual([]);
   });
 
   test('a case clash keeps the first, entities before views', () => {

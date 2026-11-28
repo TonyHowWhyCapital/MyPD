@@ -110,7 +110,6 @@ const BARE = {
   generic: PLAIN,
 };
 
-// the closing quote of each opening one
 export const NAME_CLOSE = { '"': '"', '[': ']', '`': '`' };
 
 // one part in the style of the opener the user typed, folded as the dialect folds a bare name

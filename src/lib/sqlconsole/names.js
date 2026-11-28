@@ -37,10 +37,6 @@ import { tableParts } from '../testdata/sql_dialects';
  * @property {number} score   closeness of the best key; see closeness.js
  */
 
-export const EMPTY_NAMES = /** @type {NameList} */ (Object.freeze({
-  entries: Object.freeze([]),
-}));
-
 /**
  * @param {{name: string, display?: string, kind: NameKind, source: NameSource}} raw
  * @returns {TableName | null}  null for a name that is empty after trimming

@@ -50,6 +50,14 @@ export const resizeEditor = (ace) => {
   ace.resize(true);
 };
 
+/**
+ * The cursor goes to the editor when nothing holds the focus, so the keys of a tab that has just
+ * come to the front reach it. A field or a dialog that holds the focus keeps it.
+ */
+export const focusIfFree = (ace) => {
+  document.activeElement === document.body && ace.focus();
+};
+
 export const clearMarks = (ace) => {
   const { session } = ace;
   (session.$sqlConsoleMarkers || []).forEach(id => session.removeMarker(id));

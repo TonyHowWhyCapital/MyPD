@@ -1,7 +1,10 @@
 /**
  * @jest-environment jsdom
  */
+import React from 'react';
+import ReactDOM from 'react-dom';
 import { act } from 'react-dom/test-utils';
+import SqlConsole from '../src/app/container/sqlconsole';
 import {
   harness, key, mount, outcomeOf, rowsItem, runs, tab,
 } from './sqlconsole_ui_fake';
@@ -95,5 +98,28 @@ describe('the toolbar above the editor', () => {
     expect(main.firstChild).toBe(toolbar);
     expect(toolbar.nextSibling).toBe(find('.chiner-sqlconsole-editor'));
     expect(find('.btn').textContent).toContain('Ctrl+Enter');
+  });
+});
+
+describe('the tab that comes to the front', () => {
+  const toFront = () => act(() => {
+    ReactDOM.render(<SqlConsole {...tab.props} activeKey='tab'/>, tab.container);
+  });
+
+  test('gives the cursor to its editor when nothing holds the focus, so its keys reach it', () => {
+    const ace = mount({ activeKey: 'other' });
+    expect(ace.focus).not.toHaveBeenCalled();
+    toFront();
+    expect(ace.focus).toHaveBeenCalledTimes(1);
+  });
+
+  test('leaves the focus with a field or a dialog that holds it', () => {
+    const ace = mount({ activeKey: 'other' });
+    const field = document.createElement('input');
+    document.body.appendChild(field);
+    field.focus();
+    toFront();
+    field.remove();
+    expect(ace.focus).not.toHaveBeenCalled();
   });
 });

@@ -48,7 +48,7 @@ import {
   catalogNamesOf, useCatalogHold, useCatalogTarget, useStaleAfterRun,
 } from './catalog/useCatalog';
 import {
-  insertNames, insertStatement, readSource, resizeEditor, revealRow, selectSpan,
+  focusIfFree, insertNames, insertStatement, readSource, resizeEditor, revealRow, selectSpan,
   showMarks,
 } from './editor';
 import './style/index.less';
@@ -191,6 +191,7 @@ const SqlConsole = ({
   useEffect(() => {
     if (activeKey === tabKey && aceRef.current) {
       resizeEditor(aceRef.current);
+      focusIfFree(aceRef.current);
     }
   }, [activeKey]);
   const hasConn = connections(dataSource).length > 0;

@@ -26,8 +26,8 @@ describe('parseDetails', () => {
     expect(load.value).toEqual({
       kind: 'table',
       columns: [
-        { name: 'id', type: 'integer', nullable: false, key: 'primary', comment: 'the key' },
-        { name: 'customer_id', type: 'integer', nullable: false, key: 'foreign', comment: '' },
+        { name: 'id', type: 'integer', nullable: false, key: 'primary', comment: 'the key', computed: false },
+        { name: 'customer_id', type: 'integer', nullable: false, key: 'foreign', comment: '', computed: false },
       ],
       indexes: [
         { name: 'orders_pkey', unique: true, columns: ['id'] },
@@ -69,7 +69,7 @@ describe('parseDetails', () => {
       ],
     }, 2);
     expect(loads[0].value).toEqual({
-      kind: 'view', columns: [{ name: 'n', type: 'bigint', nullable: true, key: null, comment: '' }],
+      kind: 'view', columns: [{ name: 'n', type: 'bigint', nullable: true, key: null, comment: '', computed: false }],
     });
     expect(loads[1].value).toEqual({
       kind: 'routine',

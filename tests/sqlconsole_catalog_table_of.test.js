@@ -25,6 +25,12 @@ const answerOutline = (outline, schemas) => fake.log.outline[0].resolve({
   outline,
   contents: new Map(schemas.map(([name, contents]) => [schemaKey(name), contents])),
 });
+const readyDetails = columns => [{ status: 'ready', value: { kind: 'table', columns, indexes: [], keys: [] } }];
+// the details call at `at`, once asked, answered with these columns
+const answerDetails = async (at, columns) => {
+  await flush();
+  fake.log.details[at].resolve(readyDetails(columns));
+};
 const settled = (promise) => {
   const state = { done: false };
   promise.then((value) => {
@@ -57,6 +63,7 @@ describe('tableOf, in a catalog that was read', () => {
     open();
     const first = tableOf(target.key, { parts: ['orders'] }, { shell });
     answerOutline(outline, [['public', publicContents]]);
+    await answerDetails(0, [column('id', 'primary'), column('note')]);
     await first;
   });
 
@@ -65,23 +72,22 @@ describe('tableOf, in a catalog that was read', () => {
     expect(got.ref).toEqual(orders.ref);
     expect(got.columns.map(c => [c.name, c.key])).toEqual([['id', 'primary'], ['note', null]]);
     expect(got.outline.style.quote).toBe('"');
-    expect(fake.log.details).toHaveLength(0);
+    expect(fake.log.details).toHaveLength(1);
   });
 
   test('finds a name that differs only by case when there is one such', async () => {
     const got = await tableOf(target.key, { parts: ['ORDERS'] }, { shell });
     expect(got.ref).toEqual(orders.ref);
     const mix = tableOf(target.key, { parts: ['mixed'] }, { shell });
-    await flush();
-    fake.log.details[0].resolve([{ status: 'ready', value: { kind: 'table', columns: [], indexes: [], keys: [] } }]);
+    await answerDetails(1, []);
     expect((await mix).ref).toEqual(mixed.ref);
   });
 
   test('prefers the exact name, and gives up on two that differ only by case', async () => {
-    const dup = tableOf(target.key, { parts: ['Dup'] }, { shell });
+    const dup = tableOf(target.key, { parts: ['Dup'], quoted: [true] }, { shell });
     await flush();
-    expect(fake.log.details).toHaveLength(1);
-    fake.log.details[0].resolve([{ status: 'ready', value: { kind: 'table', columns: [], indexes: [], keys: [] } }]);
+    expect(fake.log.details).toHaveLength(2);
+    fake.log.details[1].resolve(readyDetails([]));
     expect((await dup).ref.name).toBe('Dup');
     expect((await tableOf(target.key, { parts: ['dUP'] }, { shell })).failure.code).toBe('NOT_FOUND');
   });
@@ -95,7 +101,7 @@ describe('tableOf, in a catalog that was read', () => {
   test('reaches a view', async () => {
     const waiting = tableOf(target.key, { parts: ['public', 'v'] }, { shell });
     await flush();
-    fake.log.details[0].resolve([{ status: 'ready', value: { kind: 'view', columns: [column('x')] } }]);
+    fake.log.details[1].resolve([{ status: 'ready', value: { kind: 'view', columns: [column('x')] } }]);
     expect((await waiting).ref.kind).toBe('view');
   });
 
@@ -112,6 +118,7 @@ describe('tableOf, in a catalog that was read', () => {
       contents: new Map([[schemaKey('sales'), contentsOf([['table', [stored]]],
         { columns: new Map([[stored.id, [column('a')]]]) })]]),
     });
+    await answerDetails(1, [column('a')]);
     const got = await waiting;
     expect(got.ref).toEqual(stored.ref);
     expect(got.columns).toEqual([column('a')]);
@@ -180,6 +187,7 @@ describe('tableOf, where there is no schema level', () => {
     const first = tableOf(target.key, { parts: ['shop', 'orders'] }, { shell });
     answerOutline(mysql, [[null, contentsOf([['table', [stored]]],
       { columns: new Map([[stored.id, [column('id')]]]) })]]);
+    await answerDetails(0, [column('id')]);
     expect((await first).ref).toEqual(stored.ref);
     expect((await tableOf(target.key, { parts: ['other', 'orders'] }, { shell })).failure.code)
       .toBe('NOT_FOUND');
@@ -195,6 +203,7 @@ describe('tableOf, with three parts', () => {
     const first = tableOf(target.key, { parts: ['shop', '', 'orders'] }, { shell });
     answerOutline(mssql, [['dbo', contentsOf([['table', [stored]]],
       { columns: new Map([[stored.id, [column('id')]]]) })]]);
+    await answerDetails(0, [column('id')]);
     expect((await first).ref).toEqual(stored.ref);
     expect((await tableOf(target.key, { parts: ['SHOP', 'dbo', 'orders'] }, { shell })).ref)
       .toEqual(stored.ref);
@@ -214,6 +223,7 @@ describe('tableOf, in a catalog never read', () => {
     expect(state.done).toBe(false);
     answerOutline(outlineOf(), [['public', contentsOf([['table', [stored]]],
       { columns: new Map([[stored.id, [column('id')]]]) })]]);
+    await answerDetails(0, [column('id')]);
     expect((await waiting).ref).toEqual(stored.ref);
   });
 

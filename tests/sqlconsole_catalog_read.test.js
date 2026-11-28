@@ -237,8 +237,8 @@ describe('parseOutline: columns', () => {
       cols: [[0, 'table', 'orders', [['id', 'integer', false, 'primary', 'key'], ['note', 'text', true, null, null]]]],
     }));
     expect(contentsOf(a).columns.get(objectId(tableRef))).toEqual([
-      { name: 'id', type: 'integer', nullable: false, key: 'primary', comment: 'key' },
-      { name: 'note', type: 'text', nullable: true, key: null, comment: '' },
+      { name: 'id', type: 'integer', nullable: false, key: 'primary', comment: 'key', computed: false },
+      { name: 'note', type: 'text', nullable: true, key: null, comment: '', computed: false },
     ]);
   });
 

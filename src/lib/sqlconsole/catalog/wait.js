@@ -58,6 +58,14 @@ export const detailsOf = (key, ref, { shell, columnsOnly = false }) => new Promi
 
 const sameText = (a, b) => a.toLowerCase() === b.toLowerCase();
 
+// a part the statement wrote without quotes, as the database stores it
+const folded = (part, quoted, style) => {
+  if (quoted || style.fold === 'none') {
+    return part;
+  }
+  return style.fold === 'upper' ? part.toUpperCase() : part.toLowerCase();
+};
+
 // the one of `items` that `name` is: the same text, else the only one that differs by case
 const pick = (items, name, textOf) => {
   const exact = items.filter(item => textOf(item) === name);
@@ -68,7 +76,8 @@ const pick = (items, name, textOf) => {
 
 // The schema and the name that `parts` reach, or null when they reach another database or a
 // schema that is not in the outline. `schema` is null where the dialect has no schema level.
-const placeOf = (parts, outline) => {
+const placeOf = (written, quoted, outline) => {
+  const parts = written.map((part, at) => folded(part, !!(quoted && quoted[at]), outline.style));
   const { currentSchema } = outline;
   const hasSchemas = currentSchema !== null;
   if (parts.length < 1 || parts.length > 3) {
@@ -109,9 +118,11 @@ const lookup = (contents, name) => {
 /**
  * The table or view a name reaches in the catalog of `key`, waited for with its columns. The
  * outline is asked for when it was never read (the sidebar is folded), then the schema's
- * contents when they are not loaded, then the columns.
+ * contents when they are not loaded, then the details: only they say which columns the database
+ * computes. A part written without quotes is folded as the database folds it, then matched as
+ * stored, else as the only one that differs by case; a quoted part is matched as written first.
  * @param {string} key
- * @param {{ref: import('./model').ObjectRef} | {parts: string[]}} named
+ * @param {{ref: import('./model').ObjectRef} | {parts: string[], quoted?: boolean[]}} named
  * @param {{shell: Object}} options
  * @returns {Promise<{outline: import('./model').Outline, ref: import('./model').ObjectRef,
  *   columns: ReadonlyArray<import('./model').Column>}
@@ -126,7 +137,7 @@ export const tableOf = (key, named, { shell }) => new Promise((resolve) => {
   };
   const columnsOf = (outline, ref) => {
     stop();
-    detailsOf(key, ref, { shell, columnsOnly: true }).then((details) => {
+    detailsOf(key, ref, { shell }).then((details) => {
       resolve(details.status === 'ready'
         ? { outline, ref, columns: details.value.columns }
         : { outline, failure: details.failure });
@@ -137,7 +148,7 @@ export const tableOf = (key, named, { shell }) => new Promise((resolve) => {
       columnsOf(outline, named.ref);
       return;
     }
-    const place = placeOf(named.parts, outline);
+    const place = placeOf(named.parts, named.quoted, outline);
     if (!place) {
       end({ outline, failure: NOT_FOUND });
       return;

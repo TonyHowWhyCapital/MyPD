@@ -119,6 +119,8 @@ export const DEFAULT_STYLES = Object.freeze({
  * @property {boolean} nullable
  * @property {'primary'|'foreign'|null} key   primary wins over foreign
  * @property {string} comment
+ * @property {boolean} computed   the database computes it and no INSERT or UPDATE may name it;
+ *                                only the details of a table say so, false everywhere else
  */
 /** @typedef {{name: string, unique: boolean, columns: string[]}} Index */
 /**

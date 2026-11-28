@@ -196,8 +196,11 @@ export const sourceCall = (shell, target, ref) => call(shell, target, {
 
 // ------------------------------------------------------------------ parse
 
-/** One column as the wire writes it: [name, type, nullable, 'primary' | 'foreign' | null, comment]. */
-const parseColumn = (c) => {
+/**
+ * One column as the wire writes it: [name, type, nullable, 'primary' | 'foreign' | null, comment].
+ * `computed` comes apart, with the details of a table; the outline does not say it.
+ */
+const parseColumn = (c, computed = []) => {
   if (!Array.isArray(c) || !usable(c[0])) {
     return null;
   }
@@ -207,11 +210,22 @@ const parseColumn = (c) => {
     nullable: c[2] !== false,
     key: c[3] === 'primary' || c[3] === 'foreign' ? c[3] : null,
     comment: cut(c[4], MAX_COMMENT),
+    computed: computed.includes(c[0]),
   });
 };
 
-const parseColumns = list => frozen((Array.isArray(list) ? list : []).map(parseColumn)
-  .filter(c => c !== null));
+const parseColumns = (list, computed) => frozen((Array.isArray(list) ? list : [])
+  .map(c => parseColumn(c, computed)).filter(c => c !== null));
+
+const computedOf = (list) => {
+  if (list === undefined) {
+    return [];
+  }
+  if (!Array.isArray(list) || !list.every(name => typeof name === 'string')) {
+    throw bad('computed columns are not a list of names');
+  }
+  return list;
+};
 
 /** The kinds this renderer knows from the kinds Java listed, in the order of WIRE_KINDS. */
 const kindsOf = list => WIRE_KINDS.filter(k => Array.isArray(list) && list.includes(k));
@@ -405,7 +419,7 @@ const parseDetail = (d) => {
   if (d.kind === 'table') {
     return frozen({
       kind: 'table',
-      columns: parseColumns(d.columns),
+      columns: parseColumns(d.columns, computedOf(d.computed)),
       indexes: listOf(d.indexes, parseIndex),
       keys: listOf(d.keys, parseKey),
     });

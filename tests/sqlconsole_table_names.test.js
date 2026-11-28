@@ -48,12 +48,12 @@ describe('attachTableNames: this editor and no other', () => {
 });
 
 describe('the rows of the popup', () => {
-  test('a table is expected: the closest names, best first, with the fields ace reads', () => {
+  test('a table is expected: the names that start as typed, A to Z, with the fields ace reads', () => {
     const { editor } = attach('select * from ord|');
     const found = rows(editor);
-    expect(found.map(row => row.caption)).toEqual(['orders', 'dbo.OrderLog', 'order_items',
-      'Order Details', 'v_order_summary']);
-    expect(found[0]).toMatchObject({
+    expect(found.map(row => row.caption)).toEqual(['Order Details', 'order_items', 'dbo.OrderLog',
+      'orders', 'v_order_summary']);
+    expect(found[3]).toMatchObject({
       caption: 'orders',
       value: 'orders',
       meta: '訂單 · table',
@@ -102,12 +102,14 @@ describe('the rows of the popup', () => {
     expect(found.every(row => row.exactMatch === 0)).toBe(true);
   });
 
-  test('elsewhere at most 12 rows, where a table is expected at most 50', () => {
-    const many = { entities: Array.from({ length: 80 }, (v, i) => ({ id: `${i}`, defKey: `t_${i}` })) };
+  test('elsewhere at most 12 rows, where a table is expected at most 200, in the order of their numbers', () => {
+    const many = { entities: Array.from({ length: 260 }, (v, i) => ({ id: `${i}`, defKey: `t_${i}` })) };
     tab.context = { names: modelNames(many), dialect: 'mssql', labels: LABELS };
     const table = makeEditor('select * from t|', []);
     attachTableNames(table, read);
-    expect(rows(table)).toHaveLength(50);
+    expect(rows(table)).toHaveLength(200);
+    expect(rows(table).slice(0, 4).map(row => row.caption)).toEqual(['t_0', 't_1', 't_2', 't_3']);
+    expect(rows(table)[11].caption).toBe('t_11');
     const other = makeEditor('select t|', []);
     attachTableNames(other, read);
     expect(rows(other)).toHaveLength(12);
@@ -116,7 +118,7 @@ describe('the rows of the popup', () => {
   test('nothing is typed after FROM: every name, alphabetically; elsewhere nothing', () => {
     const { editor } = attach('select * from |');
     expect(rows(editor).map(row => row.caption).slice(0, 3)).toEqual(['a_very_long_display',
-      'dbo.Customers', 'dbo.OrderLog']);
+      'dbo.Customers', 'Order Details']);
     expect(rows(attach('select |').editor)).toEqual([]);
   });
 
@@ -125,9 +127,10 @@ describe('the rows of the popup', () => {
     const schemaOf = name => (name.includes('.') ? name.split('.')[0] : '');
     const afterDbo = listed('select * from dbo.Or|');
     // a model mostly holds its tables without a schema: `dbo.Or` must find `orders`
-    expect(afterDbo.slice(0, 2)).toEqual(['orders', 'dbo.OrderLog']);
-    // `Or` is in `Customers` in this order, which is a match of the third kind
-    expect(afterDbo).toContain('dbo.Customers');
+    expect(afterDbo).toEqual(['Order Details', 'order_items', 'dbo.OrderLog', 'orders',
+      'v_order_summary']);
+    // `Customers` has an o and an r somewhere: not listed while names start with `Or`
+    expect(afterDbo).not.toContain('dbo.Customers');
     expect(afterDbo.map(schemaOf).every(schema => schema === '' || schema === 'dbo')).toBe(true);
     expect(listed('select * from dbo.Orde|')).not.toContain('dbo.Customers');
     expect(listed('select * from dbo.|')).toEqual(expect.arrayContaining(['dbo.Customers', 'dbo.OrderLog', 'orders']));
@@ -138,7 +141,7 @@ describe('the rows of the popup', () => {
 
   test('elsewhere a qualifier may be an alias: only the names of that schema are listed', () => {
     const listed = text => rows(attach(text).editor).map(row => row.caption);
-    expect(listed('select dbo.Or|')).toEqual(['dbo.OrderLog', 'dbo.Customers']);
+    expect(listed('select dbo.Or|')).toEqual(['dbo.OrderLog']);
     expect(listed('select o.Or|')).toEqual([]);
   });
 
@@ -182,7 +185,7 @@ describe('the rows of the popup', () => {
   });
 
   test('a word of the text that a table row shows is listed once, ours', () => {
-    const { editor } = attach('select * from ord|');
+    const { editor } = attach('select * from t where ord|');
     const local = gather(editor).filter(item => item.meta === 'local');
     expect(local.map(item => item.value)).toEqual(['amount']);
     expect(gather(editor).filter(item => item.caption === 'orders')).toHaveLength(1);
@@ -196,19 +199,30 @@ describe('the rows of the popup', () => {
 });
 
 describe('the order ace gives the rows, with a keyword among them', () => {
-  test('where a table is expected the tables come before the keywords', () => {
+  test('where a table is expected and a name starts as typed, the popup lists tables and nothing else', () => {
     const { editor } = attach('select * from ord|');
-    expect(aceList(editor).slice(0, 5)).toEqual(['orders', 'dbo.OrderLog', 'order_items',
-      'Order Details', 'v_order_summary']);
-    expect(aceList(editor)).toContain('order');
-    expect(aceList(editor).indexOf('order')).toBeGreaterThan(4);
+    // no keyword `order`, no local word `amount`
+    expect(aceList(editor)).toEqual(['Order Details', 'order_items', 'dbo.OrderLog', 'orders',
+      'v_order_summary']);
+    expect(aceList(attach('select * from |').editor)).not.toContain('select');
   });
 
-  test('`sel` at the start of a line still offers `select` first', () => {
+  test('where no name starts as typed, the keywords stay below the tables: the word may be one', () => {
+    // after FROM nothing starts with `sel`; user_selections holds it
+    const { editor } = attach('select * from sel|');
+    expect(aceList(editor)).toEqual(['user_selections', 'select']);
+    // no table at all: the popup is ace's own
+    expect(aceList(attach('drop table grou|').editor)).toEqual(['group']);
+  });
+
+  test('`sel` at the start of a line still offers `select` first, and no table that only holds it', () => {
     const { editor } = attach('sel|');
     const listed = aceList(editor);
     expect(listed[0]).toBe('select');
-    expect(listed).toContain('user_selections');
+    expect(listed).not.toContain('user_selections');
+    // a table that starts with what was typed is offered there, below the keyword
+    expect(aceList(attach('ord|').editor).slice(0, 3)).toEqual(['order', 'Order Details',
+      'order_items']);
   });
 
   test('after a word that is no table position `sel` still offers `select` first', () => {
@@ -218,7 +232,7 @@ describe('the order ace gives the rows, with a keyword among them', () => {
 
   test('the same list as ace would filter, by the word it filters by', () => {
     const { editor } = attach('select * from dbo.Or|');
-    expect(aceList(editor).slice(0, 2)).toEqual(['orders', 'dbo.OrderLog']);
+    expect(aceList(editor).slice(0, 2)).toEqual(['Order Details', 'order_items']);
   });
 });
 

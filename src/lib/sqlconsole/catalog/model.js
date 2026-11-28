@@ -181,3 +181,16 @@ export const reachParts = (ref, currentSchema, { keepSchema = false } = {}) => (
  * @param {ObjectRef} ref
  */
 export const refLabel = ref => (ref.schema === null ? ref.name : `${ref.schema}.${ref.name}`);
+
+// The order names are listed in, in the tree and in the editor's list alike: A to Z without
+// case, numbers by their value (G2 before G10), and two names that differ only by case by the
+// name as stored. One collator, so the order is the same on every machine.
+const AZ = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
+
+/** @param {string} a @param {string} b @returns {number} */
+export const nameOrder = (a, b) => {
+  if (a === b) {
+    return 0;
+  }
+  return AZ.compare(a, b) || (a < b ? -1 : 1);
+};

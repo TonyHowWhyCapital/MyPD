@@ -21,7 +21,7 @@ import { readCatalog } from '../../testdata/db';
 import { targetOf } from '../run';
 import { connOfTarget } from './target';
 import {
-  CANCELLED, NOT_OFFERED, SOURCE_LIMIT, failed, objectId, ready, schemaKey,
+  CANCELLED, NOT_OFFERED, SOURCE_LIMIT, failed, nameOrder, objectId, ready, schemaKey,
 } from './model';
 
 /** @typedef {{getDataSource: () => Object, getConfig: () => Object, projectFile: string}} Shell */
@@ -213,16 +213,6 @@ const parseColumn = (c) => {
 const parseColumns = list => frozen((Array.isArray(list) ? list : []).map(parseColumn)
   .filter(c => c !== null));
 
-const byFoldThenName = (a, b) => {
-  if (a.fold !== b.fold) {
-    return a.fold < b.fold ? -1 : 1;
-  }
-  if (a.ref.name === b.ref.name) {
-    return 0;
-  }
-  return a.ref.name < b.ref.name ? -1 : 1;
-};
-
 /** The kinds this renderer knows from the kinds Java listed, in the order of WIRE_KINDS. */
 const kindsOf = list => WIRE_KINDS.filter(k => Array.isArray(list) && list.includes(k));
 
@@ -253,7 +243,7 @@ const readHeads = (list) => {
  *   - a name that is empty, 512 characters or longer, or holds \u0000 is left out;
  *   - an object whose schemaIndex points at a schema that was not listed is left out;
  *   - comments are cut at 256.
- * Sorts objects by fold, then name. Builds SchemaContents.triggersOf. Freezes everything.
+ * Sorts objects by nameOrder. Builds SchemaContents.triggersOf. Freezes everything.
  * A body that is not an object at all throws BAD_ANSWER.
  * @param {unknown} body
  * @returns {OutlineAnswer}
@@ -329,7 +319,7 @@ export const parseOutline = (body) => {
       if (g.failure) {
         return frozen({ kind, state: frozen({ status: 'failed', failure: g.failure }) });
       }
-      g.objects.sort(byFoldThenName);
+      g.objects.sort((a, b) => nameOrder(a.ref.name, b.ref.name));
       return frozen({
         kind,
         state: frozen({ status: 'ready', objects: frozen(g.objects), truncated: g.truncated }),

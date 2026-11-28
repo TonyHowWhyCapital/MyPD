@@ -206,7 +206,7 @@ describe('database names while typing', () => {
     const ace = await loaded();
     const found = rowsOfPopup(ace, 'select * from ord');
     expect(found.map(r => [r.caption, r.meta])).toEqual([
-      ['orders', 'rows of orders · 資料表 · 資料庫'], ['order_items', '資料表 · 資料庫'],
+      ['order_items', '資料表 · 資料庫'], ['orders', 'rows of orders · 資料表 · 資料庫'],
     ]);
   });
 

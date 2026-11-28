@@ -158,6 +158,7 @@ describe('typingAt: where a table is expected', () => {
   test.each([
     ['select * from |', 'table'],
     ['select * from a join |', 'table'],
+    ['create table t (a int references |', 'table'],
     ['select * from a left outer join |', 'table'],
     ['insert into |', 'table'],
     ['update |', 'table'],

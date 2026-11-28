@@ -9,8 +9,8 @@
 // the popup is open: popupMove says when.
 //
 // State and its owner, all in the closure of attachTableNames: `shown`, the captions of our rows
-// in the last gather, and, in acceptDrops, the drop caret and how many elements of the editor a
-// table drag has entered. Nothing else is kept; the model, the dialect and the labels are read
+// in the last gather, `alone`, whether those rows are all the popup lists, and, in acceptDrops,
+// the drop caret and how many elements of the editor a table drag has entered. Nothing else is kept; the model, the dialect and the labels are read
 // through `read` whenever they are needed.
 
 import { WORD_CHAR } from '../../../lib/ddl_statements';
@@ -213,6 +213,10 @@ export const attachTableNames = (ace, read) => {
   }
   Object.assign(ace, { $tableNames: true });
   let shown = new Set();
+  // A table is expected and a name starts with what was typed: the popup lists tables and
+  // nothing else. Where no name starts with it the keywords stay: after TABLE the word may be
+  // IF, after FROM it may be LATERAL.
+  let alone = false;
 
   // One popup row. skipFilter keeps it as it is, with `$score = score` and the exactMatch we
   // set (filterCompletions, ext-language_tools.js:2312-2316, leaves exactMatch alone on such
@@ -229,8 +233,9 @@ export const attachTableNames = (ace, read) => {
     meta: [clip(entry.display, META_NAME_MAX), labels[entry.kind],
       entry.source === 'database' ? labels.database : ''].filter(Boolean).join(' · '),
     score: TOP - index,
-    // a table is expected: above every keyword and local word. Elsewhere: below every row of
-    // ace that starts with what was typed, so `sel` still offers `select` first
+    // a table is expected: above every keyword and local word (and they are not listed at all
+    // when a name starts with what was typed). Elsewhere: below every row of ace that starts
+    // with what was typed, so `sel` still offers `select` first
     exactMatch: table ? 1 : 0,
     skipFilter: true,
     completerId: COMPLETER_ID,
@@ -244,9 +249,15 @@ export const attachTableNames = (ace, read) => {
       || (!typing.typed && !table)) {
       return [];
     }
-    return rankNames(names, typing.typed, {
-      qualifier: typing.qualifier, limit: table ? LIMIT_TABLE : LIMIT_OTHER, schemaless: table,
-    }).map((match, i) => rowOf(match, i, table, labels));
+    // away from where a table is expected, only a name that starts as typed is worth a row
+    const matches = rankNames(names, typing.typed, {
+      qualifier: typing.qualifier,
+      limit: table ? LIMIT_TABLE : LIMIT_OTHER,
+      schemaless: table,
+      weaker: table,
+    });
+    alone = table && matches.some(match => match.group === 'name' || match.group === 'display');
+    return matches.map((match, i) => rowOf(match, i, table, labels));
   };
 
   const completer = {
@@ -257,11 +268,13 @@ export const attachTableNames = (ace, read) => {
     identifierRegexps: [WORD_CHAR],
     getCompletions(editor, session, pos, prefix, callback) {
       let rows = [];
+      alone = false;
       try {
         rows = rowsFor(editor);
       } catch (e) {
         // a throw here would take the keywords and the local words down with it
         rows = [];
+        alone = false;
       }
       shown = new Set(rows.map(row => row.caption));
       // the completer on each row is what makes ace call our insertMatch, inside one operation
@@ -275,17 +288,18 @@ export const attachTableNames = (ace, read) => {
     },
   };
 
-  // Another completer of the editor, unchanged but for one thing: a local word that one of our
+  // Another completer of the editor, unchanged but for two things. A local word that one of our
   // rows already shows is left out, so a table typed earlier in the text is one row (ours, with
-  // its display name), not two. Keywords are never left out. Object.create keeps the id, the
-  // doc tooltip and everything else of the original. Ours is first and answers synchronously,
-  // so `shown` is this gather's.
+  // its display name), not two. And where our rows stand alone (`alone`) it lists nothing: the
+  // user is typing a table's name there. Object.create keeps the id, the doc tooltip and
+  // everything else of the original. Ours is first and answers synchronously, so `shown` and
+  // `alone` are this gather's.
   const oneRowPerName = other => Object.create(other, {
     getCompletions: {
       value: (editor, session, pos, prefix, callback) => other.getCompletions(
         editor, session, pos, prefix,
-        (err, items) => callback(err, items && items.filter(
-          item => !(item.meta === 'local' && shown.has(item.value))))),
+        (err, items) => callback(err, items && (alone ? [] : items.filter(
+          item => !(item.meta === 'local' && shown.has(item.value)))))),
     },
   });
 

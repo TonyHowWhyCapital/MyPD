@@ -205,6 +205,56 @@ describe('a table the model and the database both have is one entry', () => {
     const one = nameList([]);
     expect(joinNames(one, one).entries).toEqual([]);
   });
+
+  test('a model table of another schema is not the working schema\'s table of that name', () => {
+    // the database has dbo.orders and no sales.orders: the model's sales.orders is not deployed
+    const there = catalogNames(viewOf(outlineOf({ dialect: 'mssql', schemas: ['dbo', 'sales'] }), [
+      ['dbo', contentsOf([['table', [table('dbo', 'orders')]]])],
+      ['sales', contentsOf([['table', []]])],
+    ]));
+    const list = joinNames(there, modelNames({
+      entities: [{ id: '1', defKey: 'sales.orders', defName: '銷售訂單' }],
+    }));
+    expect(list.entries.map(e => [e.name, e.source, e.display]).sort()).toEqual([
+      ['orders', 'database', ''],
+      ['sales.orders', 'model', '銷售訂單'],
+    ]);
+  });
+
+  test('where the database has no schemas, the first part of a model name is a database', () => {
+    const inTest = catalogNames(viewOf(
+      outlineOf({ dialect: 'mysql', schemas: null, database: 'test' }),
+      [[null, contentsOf([['table', [table(null, 'orders')]]])]]));
+    const other = joinNames(inTest, modelNames({
+      entities: [{ id: '1', defKey: 'shop.orders', defName: '商店訂單' }],
+    }));
+    expect(other.entries.map(e => [e.name, e.source]).sort()).toEqual([
+      ['orders', 'database'], ['shop.orders', 'model']]);
+    const same = joinNames(inTest, modelNames({
+      entities: [{ id: '1', defKey: 'Test.orders', defName: '訂單' }],
+    }));
+    expect(same.entries.map(e => [e.name, e.source, e.display])).toEqual([
+      ['orders', 'database', '訂單']]);
+  });
+});
+
+describe('two tables of a database that differ only by case, or by where a dot stands', () => {
+  const outline = outlineOf({ dialect: 'postgresql', schemas: ['public', 'x'] });
+
+  test('are two entries, each written so that it reaches its own', () => {
+    const list = catalogNames(viewOf(outline, [
+      ['public', contentsOf([['table', [table('public', 'Orders'), table('public', 'orders')]]])],
+    ]));
+    expect(list.entries.map(e => writeName(e, 'postgresql')).sort()).toEqual(['"Orders"', 'orders']);
+  });
+
+  test('a table x.y of the working schema and the table y of the schema x are two', () => {
+    const list = catalogNames(viewOf(outline, [
+      ['public', contentsOf([['table', [table('public', 'x.y')]]])],
+      ['x', contentsOf([['table', [table('x', 'y')]]])],
+    ]));
+    expect(list.entries.map(e => writeName(e, 'postgresql')).sort()).toEqual(['"x.y"', 'x.y']);
+  });
 });
 
 describe('what the editor writes for a database name', () => {

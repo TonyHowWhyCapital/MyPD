@@ -30,6 +30,10 @@ import { reachParts, schemaKey } from './catalog/model';
  * @property {NameSource} source
  * @property {string[]} parts    model: tableParts(name), `['dbo', 'Orders']`. database: as read
  * @property {import('./catalog/model').NameStyle|null} style   database entries only, else null
+ * @property {string|null} home  database entries: the schema the table is in, lower case, also
+ *                               when `parts` leaves it out as the working one; the database
+ *                               where there are no schemas; null when neither is known, and for
+ *                               model entries
  * @property {string} key        fold(name), the schema included
  * @property {string} lastKey    fold of the last part, the table without its schema
  * @property {string} displayKey fold(display)
@@ -72,6 +76,7 @@ export const tableName = (raw) => {
     source: raw.source,
     parts,
     style: null,
+    home: null,
     key: fold(name),
     lastKey: fold(parts[parts.length - 1]),
     displayKey: fold(display === name ? '' : display),
@@ -83,11 +88,11 @@ export const tableName = (raw) => {
  * The constructor of database entries: the parts as read, never through tableParts, and the
  * style of the database they are written in.
  * @param {{parts: string[], kind: NameKind, style: import('./catalog/model').NameStyle,
- *   comment?: string}} raw
+ *   comment?: string, home?: string|null}} raw
  * @returns {TableName | null}  null without parts
  */
 export const catalogTableName = ({
-  parts, kind, style, comment = '',
+  parts, kind, style, comment = '', home = null,
 }) => {
   const name = parts.join('.');
   if (!name.trim()) {
@@ -102,6 +107,7 @@ export const catalogTableName = ({
     source: 'database',
     parts: Object.freeze([...parts]),
     style,
+    home: home ? home.toLowerCase() : null,
     key: fold(name),
     lastKey: fold(parts[parts.length - 1]),
     displayKey: fold(shown),
@@ -140,6 +146,13 @@ export const plainName = (ref) => {
 
 const before = (a, b) => (a.key !== b.key ? a.key < b.key : a.name < b.name);
 
+// What makes two entries of a list one. Model names that differ only by case are one table to
+// every database a model is written for. Tables read from a database are two whenever the
+// database holds two: `Orders` beside `orders` on PostgreSQL, and a table `x.y` beside the table
+// `y` of the schema `x`, so they are told apart by their parts as stored.
+const sameAs = entry => (entry.source === 'database'
+  ? `d\u0000${entry.parts.join('\u0000')}` : `m\u0000${entry.name.toLowerCase()}`);
+
 /**
  * Builds a list from entries of one or more sources, the first one winning when two physical
  * names differ only by case (as modelTables does in query_check.js).
@@ -149,7 +162,7 @@ const before = (a, b) => (a.key !== b.key ? a.key < b.key : a.name < b.name);
 export const nameList = (entries) => {
   const first = new Map();
   entries.forEach((entry) => {
-    entry && !first.has(entry.name.toLowerCase()) && first.set(entry.name.toLowerCase(), entry);
+    entry && !first.has(sameAs(entry)) && first.set(sameAs(entry), entry);
   });
   const kept = Array.from(first.values());
   // the rank is the place in alphabetical order, so a tie in the ranking is a comparison of two
@@ -192,9 +205,11 @@ const tableOf = parts => parts[parts.length - 1].toLowerCase();
 
 // One entry for a table the model and the database both have: the database's parts, source and
 // style (only the database knows how the table is spelled, and so how to reach it), the model's
-// display name. Twins are the same last part without case and schemas that agree, or one side
-// that has none (the database leaves its working schema out, and a model often holds no
-// schema). A model name the database lacks stays as it is, written by its own rule.
+// display name. Twins are the same last part without case and a schema that agrees: the one
+// the model names against the one the table is in (`home`, which a database entry knows also
+// where its parts leave the working schema out). A model name without a schema agrees with any,
+// and so does a table whose home is not known. A model name the database lacks stays as it is,
+// written by its own rule: the model's `sales.orders` is not the `orders` of another schema.
 const mergeTwins = (entries) => {
   const held = new Map();
   entries.forEach((entry) => {
@@ -212,10 +227,8 @@ const mergeTwins = (entries) => {
       return true;
     }
     const schema = schemaOf(entry.parts);
-    const twins = (held.get(tableOf(entry.parts)) || []).filter((other) => {
-      const there = schemaOf(other.parts);
-      return schema === null || there === null || schema === there;
-    });
+    const twins = (held.get(tableOf(entry.parts)) || []).filter(
+      other => schema === null || other.home === null || schema === other.home);
     twins.forEach(twin => !lender.has(twin) && lender.set(twin, entry));
     return twins.length === 0;
   });
@@ -281,6 +294,8 @@ export const catalogNames = (view) => {
           kind,
           style: outline.style,
           comment: object.comment,
+          // where there are no schemas, what a model name is qualified with is the database
+          home: object.ref.schema !== null ? object.ref.schema : outline.database,
         })));
       }
     });

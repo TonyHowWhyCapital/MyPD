@@ -14,7 +14,7 @@ const tableOf = (dialect, columns, name = 'orders') => ({
   name, dialect, style: STYLES[dialect], columns,
 });
 const own = (name, key = false) => ({ name, key });
-const col = (name, base, extra) => ({ name, ...base, ...extra });
+const col = (name, base, extra) => ({ name, plain: true, ...base, ...extra });
 
 const ORDERS = [own('id', true), own('note'), own('qty')];
 const orderColumns = [col('id', INT, { auto: true }), col('note', TEXT), col('qty', INT)];

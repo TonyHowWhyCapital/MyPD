@@ -12,15 +12,22 @@
 //   select        SELECT * FROM orders WHERE id = 7;
 //   where         WHERE id = 7
 //
+// A statement is written only from what is known. A result column is written only when the
+// statement listed it as a plain column of the table (or by `*`): an alias over an expression
+// would put the expression's value into the column. A column the database computes, whether the
+// driver says so (`readOnly`: SQL Server's rowversion and computed columns) or the catalog does
+// (`fixed`: generated columns everywhere), is out of every INSERT list, SET and loose WHERE.
+//
+// deleteInsert is refused, and nothing is written, unless the row is found by its whole primary
+// key and holds every column of the table that can be written: its DELETE runs first, and an
+// INSERT of part of a row, or a WHERE that reaches no row or several, loses data.
+//
 // The insert lines of the first and the fifth form are wrapped in SET IDENTITY_INSERT, because
 // SQL Server refuses a value for an identity column otherwise (and in deleteInsert the DELETE
 // would already have run). PostgreSQL takes OVERRIDING SYSTEM VALUE for the same reason: an
 // identity column made GENERATED ALWAYS refuses a value without it, and the clause is accepted
-// on a serial, on an identity BY DEFAULT and on a table with neither (measured on 16).
-//
-// `rv` is not written: the driver calls it read-only, as it does a computed column. Only SQL
-// Server's driver says so. A generated column of MySQL, PostgreSQL or SQLite is written like any
-// other and the database then refuses the statement.
+// on a serial, on an identity BY DEFAULT and on a table with neither (measured on 16). A value so
+// written does not move the column's sequence on.
 //
 // A statement made from half a value must not run: a value that was not read whole is written
 // as a placeholder, and the statement stops with a syntax error until someone fills it in. In
@@ -40,9 +47,9 @@ export const ROW_FORMS = ['insert', 'insertNoAuto', 'insertNoKey', 'delete', 'de
  * @property {string} name      the table as a statement writes it (already quoted where needed)
  * @property {string} dialect   'mssql'|'mysql'|'postgresql'|'oracle'|'sqlite'|'generic'
  * @property {import('./catalog/model').NameStyle} style   how a column name is written
- * @property {ReadonlyArray<{name: string, key: boolean}> | null} columns
- *   the table's own columns, in its order, with the primary key marked; null when they could
- *   not be read
+ * @property {ReadonlyArray<{name: string, key: boolean, fixed?: boolean}> | null} columns
+ *   the table's own columns, in its order, with the primary key marked and the columns the
+ *   database computes `fixed`; null when they could not be read
  */
 
 /**
@@ -51,8 +58,10 @@ export const ROW_FORMS = ['insert', 'insertNoAuto', 'insertNoKey', 'delete', 'de
  * @property {boolean} unknown   the table's columns were not known: the result's own names were used
  * @property {boolean} loose     the WHERE is not the whole primary key
  * @property {number} cut        values that were not read whole and stand as placeholders
- * @property {string[]} skipped  result columns that are no column of the table
+ * @property {string[]} skipped  result columns that are no column of the table, or not plain
  */
+
+/** @typedef {null | {reason: 'noKey'} | {reason: 'partial', missing: string[]}} Refusal */
 
 const KINDS = {};
 [['bool', [-7, 16]], ['int', [-6, 5, 4, -5]], ['decimal', [2, 3, 6, 7, 8]], ['date', [91]],
@@ -77,20 +86,26 @@ const isWhole = cell => typeof cell !== 'object' || cell === null
 const writtenColumns = (table, columns) => {
   const skipped = [];
   const list = [];
+  const plain = columns.map((column, index) => ({ column, index })).filter(({ column }) => {
+    if (column.plain !== true) {
+      skipped.push(column.name);
+    }
+    return column.plain === true;
+  });
   if (table.columns === null) {
     const seen = new Set();
-    columns.forEach((column, index) => {
+    plain.forEach(({ column, index }) => {
       if (!seen.has(column.name)) {
         seen.add(column.name);
         list.push({
-          index, name: column.name, key: false, order: index,
+          index, name: column.name, key: false, fixed: false, order: index,
         });
       }
     });
     return { list, skipped };
   }
   const used = new Set();
-  columns.forEach((column, index) => {
+  plain.forEach(({ column, index }) => {
     const lower = column.name.toLowerCase();
     const same = table.columns.filter(own => own.name.toLowerCase() === lower);
     const found = table.columns.find(own => own.name === column.name)
@@ -100,20 +115,45 @@ const writtenColumns = (table, columns) => {
     } else if (!used.has(found.name)) {
       used.add(found.name);
       list.push({
-        index, name: found.name, key: found.key, order: table.columns.indexOf(found),
+        index,
+        name: found.name,
+        key: found.key,
+        fixed: found.fixed === true,
+        order: table.columns.indexOf(found),
       });
     }
   });
   return { list, skipped };
 };
 
+// The kind a value is written as: its own nature, the declared type only refining a text
+const kindOf = (cell, jdbcType) => {
+  if (typeof cell === 'boolean') {
+    return 'bool';
+  }
+  if (typeof cell === 'number') {
+    return 'decimal';
+  }
+  if (typeof cell === 'object') {
+    return cell.binary === true ? 'binary' : 'string';
+  }
+  const declared = KINDS[jdbcType] || 'string';
+  // a number too big for JavaScript travels as text; a BIT takes a quoted text as bytes
+  if (declared === 'bool' && /^-?[0-9]+$/.test(cell)) {
+    return 'decimal';
+  }
+  return declared === 'binary' ? 'string' : declared;
+};
+
 /**
  * @param {string} form                       one of ROW_FORMS
  * @param {RowTable} table
- * @param {ReadonlyArray<{name: string, typeName: string, jdbcType: number, auto?: boolean}>} columns
- *   the result's columns
+ * @param {ReadonlyArray<{name: string, typeName: string, jdbcType: number, plain: boolean,
+ *   auto?: boolean, readOnly?: boolean}>} columns
+ *   the result's columns; `plain`: the statement listed it as a plain column of the table
  * @param {ReadonlyArray<ReadonlyArray<import('./model').Cell>>} rows   the rows to write, in order
- * @returns {{text: string, notes: RowNotes}}
+ * @returns {{text: string, notes: RowNotes, refused: Refusal}}   refused: only deleteInsert is
+ *   ever refused, and then the text is ''
  */
 export const rowSql = (form, table, columns, rows) => {
   const mssql = table.dialect === 'mssql';
@@ -124,7 +164,7 @@ export const rowSql = (form, table, columns, rows) => {
     type: columns[entry.index].typeName,
     auto: columns[entry.index].auto === true,
     // an identity is read-only too, and whether it is written is the form's own business
-    skip: columns[entry.index].readOnly === true && columns[entry.index].auto !== true,
+    skip: entry.fixed || (columns[entry.index].readOnly === true && columns[entry.index].auto !== true),
   }));
   const keyColumns = full.filter(entry => entry.key).sort((a, b) => a.order - b.order);
   const keyed = table.columns !== null && keyColumns.length > 0
@@ -145,10 +185,7 @@ export const rowSql = (form, table, columns, rows) => {
       cutCells.add(`${r}:${entry.index}`);
       return placeholder(entry.name, entry.type);
     }
-    const declared = KINDS[columns[entry.index].jdbcType] || 'string';
-    // the value's own nature decides between bytes and text: SQLite keeps either in any column
-    const bytes = typeof cell === 'object' && cell.binary === true;
-    const kind = (bytes && 'binary') || (declared === 'binary' ? 'string' : declared);
+    const kind = kindOf(cell, columns[entry.index].jdbcType);
     const value = typeof cell === 'object' ? cell.clipped : cell;
     return sqlLiteral(value, { kind, type: entry.type }, literalDialect);
   };
@@ -200,6 +237,26 @@ export const rowSql = (form, table, columns, rows) => {
       : tests.map(test => `(${test})`).join('\n   OR ');
     return `${head}WHERE ${body}${tail}`;
   };
+  const refusal = () => {
+    if (!keyed) {
+      return { reason: 'noKey' };
+    }
+    const readOnly = new Set(full.filter(entry => entry.skip).map(entry => entry.name));
+    const written = new Set(writable.map(entry => entry.name));
+    const missing = table.columns.filter(own => own.fixed !== true && !readOnly.has(own.name)
+      && !written.has(own.name)).map(own => own.name);
+    return missing.length > 0 ? { reason: 'partial', missing } : null;
+  };
+  const refused = form === 'deleteInsert' ? refusal() : null;
+  const notes = {
+    unknown: table.columns === null,
+    loose: !keyed,
+    cut: 0,
+    skipped,
+  };
+  if (refused) {
+    return { text: '', notes, refused };
+  }
   let text = {
     insert: () => each(r => [insertLine('insert', r)]),
     insertNoAuto: () => each(r => [insertLine('insertNoAuto', r)]),
@@ -215,13 +272,5 @@ export const rowSql = (form, table, columns, rows) => {
   if (mssql && text !== '' && inserts && insertColumns[inserts].some(entry => entry.auto)) {
     text = `SET IDENTITY_INSERT ${table.name} ON;\n${text}\nSET IDENTITY_INSERT ${table.name} OFF;`;
   }
-  return {
-    text,
-    notes: {
-      unknown: table.columns === null,
-      loose: !keyed,
-      cut: cutCells.size,
-      skipped,
-    },
-  };
+  return { text, notes: { ...notes, cut: cutCells.size }, refused: null };
 };

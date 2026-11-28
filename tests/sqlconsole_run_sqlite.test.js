@@ -299,7 +299,8 @@ afterAll(() => {
         style: { dialect: 'sqlite', fold: 'none', quote: '"' },
         columns: [{ name: 'id', key: true }, { name: 'label', key: false }, { name: 'n', key: false }],
       };
-      const { text } = rowSql('deleteInsert', table, before.columns, before.rows);
+      const columns = before.columns.map(column => ({ ...column, plain: true }));
+      const { text } = rowSql('deleteInsert', table, columns, before.rows);
       expect(text).toBe([
         'DELETE FROM seq WHERE id = 1;',
         "INSERT INTO seq (id, label, n) VALUES (1, 'it''s', 5);",

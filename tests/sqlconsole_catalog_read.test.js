@@ -104,8 +104,14 @@ describe('parseOutline: objects', () => {
   ];
   const answer = parseOutline(wire({ objects: rows }));
 
-  it('sorts by the lower-case name and then by the name as stored', () => {
+  it('sorts by the name without case and then by the name as stored', () => {
     expect(namesOf(answer, 'table')).toEqual(['Apple', 'apple', 'Zebra']);
+  });
+
+  it('puts numbered names in the order of their numbers, as the editor\'s list does', () => {
+    const numbered = ['G10', 'G2', 'g1', 'Gz', 'G_a'].map(name => [0, 'table', name, null, '', null]);
+    expect(namesOf(parseOutline(wire({ objects: numbered })), 'table'))
+      .toEqual(['G_a', 'g1', 'G2', 'G10', 'Gz']);
   });
 
   it('gives each object a ref made of parts, its id, its comment and its search key', () => {

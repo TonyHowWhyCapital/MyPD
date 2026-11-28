@@ -17,7 +17,7 @@ import { plainName, writeName } from './names';
  * @property {'code' | 'comment' | 'string' | 'quoted'} where
  *   quoted: inside a quoted name the user opened and has not closed
  * @property {'table' | 'other'} position
- *   table: after FROM, JOIN, INTO, UPDATE, TABLE, or after a comma of a FROM list
+ *   table: after FROM, JOIN, INTO, UPDATE, TABLE, REFERENCES, or after a comma of a FROM list
  * @property {string} typed       the name being typed: the word before the cursor, or in a
  *                                quoted name everything after the opener; without qualifier
  * @property {string[]} qualifier the parts before `.` typed in front of it, unquoted
@@ -40,7 +40,7 @@ export const NAME_QUOTES = {
   sqlite: ['"', '[', '`'],
   generic: ['"', '[', '`'],
 };
-const TABLE_WORDS = ['FROM', 'JOIN', 'INTO', 'UPDATE', 'TABLE'];
+const TABLE_WORDS = ['FROM', 'JOIN', 'INTO', 'UPDATE', 'TABLE', 'REFERENCES'];
 // Walking back from a comma, the first of these at the same depth says whose list it is. JOIN,
 // ON and USING are left out: a comma after `join b on a.x = b.x` starts one more table.
 const CLAUSE_WORDS = ['SELECT', 'FROM', 'WHERE', 'GROUP', 'ORDER', 'HAVING', 'SET', 'VALUES',

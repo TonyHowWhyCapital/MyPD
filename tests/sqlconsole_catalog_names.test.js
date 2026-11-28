@@ -317,8 +317,8 @@ describe('in the editor', () => {
     const { editor } = withDatabase('select * from ord|');
     const found = rows(editor).filter(row => /^order/i.test(row.caption));
     expect(found.map(row => [row.caption, row.meta])).toEqual([
-      ['Orders', '訂單 · table · db'], ['order_items', '訂單明細 · table · db'],
-      ['Order Details', 'table'],
+      ['Order Details', 'table'], ['order_items', '訂單明細 · table · db'],
+      ['Orders', '訂單 · table · db'],
     ]);
   });
 
@@ -330,7 +330,7 @@ describe('in the editor', () => {
   });
 
   test('a name from the model that the database lacks is written by the model\'s rule', () => {
-    const { editor } = withDatabase('select * from Order D|');
+    const { editor } = withDatabase('select * from Order|');
     gather(editor);
     const row = rows(editor).find(r => r.caption === 'Order Details');
     expect(row).toBeDefined();

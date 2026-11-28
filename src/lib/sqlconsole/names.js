@@ -9,10 +9,10 @@
 // (writtenName), a database entry carries its parts as read and the style of its database and is
 // written as stored (catalogName). writeName is the one switch between the two.
 
-import { closeness, fold } from './closeness';
+import { closeness, fold, tierOf } from './closeness';
 import { tableParts, writtenName } from '../testdata/sql_dialects';
 import { catalogName } from './catalog/catalog_name';
-import { reachParts, schemaKey } from './catalog/model';
+import { nameOrder, reachParts, schemaKey } from './catalog/model';
 
 /** @typedef {'table' | 'view'} NameKind */
 /** @typedef {'model' | 'database'} NameSource */
@@ -37,7 +37,8 @@ import { reachParts, schemaKey } from './catalog/model';
  * @property {string} key        fold(name), the schema included
  * @property {string} lastKey    fold of the last part, the table without its schema
  * @property {string} displayKey fold(display)
- * @property {number} rank       place of the name in alphabetical order among its list
+ * @property {number} rank       place of the name among its list, A to Z by the table's own name
+ * @property {number} displayRank  its place A to Z by the display name
  */
 
 /**
@@ -81,6 +82,7 @@ export const tableName = (raw) => {
     lastKey: fold(parts[parts.length - 1]),
     displayKey: fold(display === name ? '' : display),
     rank: 0,
+    displayRank: 0,
   });
 };
 
@@ -112,6 +114,7 @@ export const catalogTableName = ({
     lastKey: fold(parts[parts.length - 1]),
     displayKey: fold(shown),
     rank: 0,
+    displayRank: 0,
   });
 };
 
@@ -144,7 +147,11 @@ export const plainName = (ref) => {
   return ref.source === 'database' ? ref.parts.join('.') : ref.name;
 };
 
-const before = (a, b) => (a.key !== b.key ? a.key < b.key : a.name < b.name);
+// The order of a list, and so of every group of names offered: by the table's own name in the
+// order the database tree lists names in (nameOrder), then by the whole name, so `Orders` stands
+// before `sales.Orders`.
+const ownName = entry => entry.parts[entry.parts.length - 1];
+const inOrder = (a, b) => nameOrder(ownName(a), ownName(b)) || nameOrder(a.name, b.name);
 
 // What makes two entries of a list one. Model names that differ only by case are one table to
 // every database a model is written for. Tables read from a database are two whenever the
@@ -165,12 +172,16 @@ export const nameList = (entries) => {
     entry && !first.has(sameAs(entry)) && first.set(sameAs(entry), entry);
   });
   const kept = Array.from(first.values());
-  // the rank is the place in alphabetical order, so a tie in the ranking is a comparison of two
-  // integers
-  const order = kept.slice().sort((a, b) => (before(a, b) ? -1 : 1));
-  const ranks = new Map(order.map((entry, i) => [entry, i]));
+  // Both orders are made here, once for a list, so that putting a group of names in order at a
+  // keystroke is a comparison of integers.
+  const placeIn = sorted => new Map(sorted.map((entry, i) => [entry, i]));
+  const ranks = placeIn(kept.slice().sort(inOrder));
+  const displayRanks = placeIn(kept.slice().sort(
+    (a, b) => nameOrder(a.display, b.display) || inOrder(a, b)));
   return Object.freeze({
-    entries: Object.freeze(kept.map(entry => Object.freeze({ ...entry, rank: ranks.get(entry) }))),
+    entries: Object.freeze(kept.map(entry => Object.freeze({
+      ...entry, rank: ranks.get(entry), displayRank: displayRanks.get(entry),
+    }))),
   });
 };
 
@@ -305,56 +316,115 @@ export const catalogNames = (view) => {
   return list;
 };
 
-// The popup shows about ten rows; a longer list only costs ace's sort on every keystroke
-export const LIMIT_TABLE = 50;
+// Where a table is expected, every name that starts with a letter should be within reach of the
+// scroll bar: a list cut at 50 looked as if the other tables did not exist. Elsewhere a table is
+// only one of the things the word may be, and a dozen is plenty.
+export const LIMIT_TABLE = 200;
 export const LIMIT_OTHER = 12;
 
 const sameParts = (qualifier, parts) => qualifier.every((q, i) => parts[i].toLowerCase() === q);
 
 /**
- * The names closest to `query`, best first, at most `limit`.
+ * By which rule a name is listed. The groups are listed in this order.
+ *   name     the table's own name starts with what was typed (after a qualifier: the rest of
+ *            the name does)
+ *   display  its display name does: the model's name, or the comment of the database
+ *   inside   what was typed stands inside one of the two
+ *   near     the typed letters appear in this order, or the name is one typing slip away
+ * @typedef {'name' | 'display' | 'inside' | 'near'} Group
+ */
+const GROUPS = ['name', 'display', 'inside', 'near'];
+const [NAME, DISPLAY, INSIDE, NEAR] = [0, 1, 2, 3];
+const STARTS = 4;
+const CONTAINS = 3;
+
+// The group of one name, or -1: closeness says how each of its keys stands to what was typed.
+// `wholeKey` is the name with its schema, or '' where that is not to be matched.
+const groupOf = (typed, ownKey, wholeKey, displayKey) => {
+  const byName = Math.max(tierOf(closeness(typed, ownKey)),
+    wholeKey ? tierOf(closeness(typed, wholeKey)) : 0);
+  if (byName === STARTS) {
+    return NAME;
+  }
+  const byDisplay = tierOf(closeness(typed, displayKey));
+  if (byDisplay === STARTS) {
+    return DISPLAY;
+  }
+  const best = Math.max(byName, byDisplay);
+  if (best === CONTAINS) {
+    return INSIDE;
+  }
+  return best > 0 ? NEAR : -1;
+};
+
+/**
+ * @typedef {Object} Match
+ * @property {TableName} entry
+ * @property {Group} group
+ */
+
+/**
+ * The names for what was typed, at most `limit`: first those that start with it, each group
+ * from A to Z (by the table's own name, numbers by their value: G2 before G10; the group found
+ * by the display name, by the display name).
  *
- * Each name is compared through its keys (the table part, the whole `schema.table`, the display
- * name) and counts with the best of them. A display-name match ranks just under an equal
- * physical-name match: the scores are doubled, and a display match loses one. Ties are
- * alphabetical, by the rank the list gave each name.
+ * What a person types is the start of the name they want, so that is what is listed. The
+ * weaker groups only fill in:
+ *   - `inside` follows when two letters or more were typed, or when nothing starts with what
+ *     was typed. One letter alone is inside half the names of a database.
+ *   - `near` is listed only when nothing else is: it is there for a slip of the fingers.
+ * An empty query lists every name. With `weaker: false` the two weaker groups are left out
+ * altogether: away from where a table is expected the word may be anything, and a table that
+ * merely holds its letters is noise there.
  *
  * With a qualifier (`dbo.` typed before the query) names whose leading parts equal it (any case)
  * take part, and only the parts after it are matched. With `schemaless`, names that have no
  * schema take part as well: where a table is expected the qualifier is a schema, and a model
  * mostly holds its tables without one (`dbo.Ord` must find `Orders`). Elsewhere a qualifier is
- * as likely an alias, and they stay out. An empty query is close to every name, so it gives
- * them in alphabetical order.
+ * as likely an alias, and they stay out.
+ *
+ * Without a qualifier, a name with a schema is also found by the whole of it (`dboord`), but
+ * only once the typing reaches the table: the letters of a schema alone would list every table
+ * of that schema.
  *
  * @param {NameList} list
  * @param {string} query            as typed; folded here
- * @param {{qualifier?: string[], limit?: number, schemaless?: boolean}} [options]
+ * @param {{qualifier?: string[], limit?: number, schemaless?: boolean, weaker?: boolean}} [options]
  * @returns {Match[]}
  */
 export const rankNames = (list, query, {
-  qualifier = [], limit = LIMIT_TABLE, schemaless = false,
+  qualifier = [], limit = LIMIT_TABLE, schemaless = false, weaker = true,
 } = {}) => {
   const typed = fold(query);
   const wanted = qualifier.map(q => q.toLowerCase());
-  const hits = [];
+  const found = GROUPS.map(() => []);
   list.entries.forEach((entry) => {
-    let score = 0;
+    let own = entry.lastKey;
+    let whole = '';
     if (wanted.length) {
       if (entry.parts.length > wanted.length && sameParts(wanted, entry.parts)) {
-        score = 2 * closeness(typed, fold(entry.parts.slice(wanted.length).join('.')));
-      } else if (schemaless && entry.parts.length === 1) {
-        score = 2 * closeness(typed, entry.lastKey);
-      } else {
+        own = fold(entry.parts.slice(wanted.length).join('.'));
+      } else if (!(schemaless && entry.parts.length === 1)) {
         return;
       }
     } else {
-      score = 2 * Math.max(closeness(typed, entry.lastKey), closeness(typed, entry.key));
+      const schemaLetters = entry.key.length - entry.lastKey.length;
+      whole = schemaLetters > 0 && typed.length > schemaLetters ? entry.key : '';
     }
-    score = Math.max(score, 2 * closeness(typed, entry.displayKey) - 1);
-    score > 0 && hits.push({ entry, score });
+    const group = groupOf(typed, own, whole, entry.displayKey);
+    group >= 0 && found[group].push(entry);
   });
-  hits.sort(typed
-    ? (a, b) => b.score - a.score || a.entry.rank - b.entry.rank
-    : (a, b) => a.entry.rank - b.entry.rank);
-  return hits.slice(0, limit);
+  const starting = found[NAME].length + found[DISPLAY].length;
+  const listed = [
+    found[NAME],
+    found[DISPLAY],
+    weaker && (typed.length >= 2 || starting === 0) ? found[INSIDE] : [],
+    weaker && starting + found[INSIDE].length === 0 ? found[NEAR] : [],
+  ];
+  // who typed a display name reads the display names: that group goes by them
+  const place = group => (group === DISPLAY ? 'displayRank' : 'rank');
+  return listed.flatMap((entries, group) => entries
+    .sort((a, b) => a[place(group)] - b[place(group)])
+    .map(entry => ({ entry, group: GROUPS[group] })))
+    .slice(0, limit);
 };

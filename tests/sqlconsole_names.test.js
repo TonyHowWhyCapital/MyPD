@@ -18,18 +18,65 @@ const model = {
 const names = matches => matches.map(m => m.entry.name);
 const rank = (typed, options, source = model) => names(rankNames(modelNames(source), typed, options));
 
-describe('rankNames: the closest names, best first', () => {
+describe('rankNames: the names that start with what was typed, A to Z', () => {
+  const shop = {
+    entities: ['Goods', 'GoodsCategory', 'Gift', 'GroupMember', 'Grade', 'Gz', 'G10', 'G2', 'G1',
+      'Config', 'Logs', 'UserGroup', 'Images', 'Category', 'Orders']
+      .map((defKey, i) => ({ id: `${i}`, defKey })),
+    views: [{ id: 'v', defKey: 'GoodsView' }],
+  };
+
+  test('one letter lists the names that start with it, smallest first, and none that only holds it', () => {
+    expect(rank('G', undefined, shop)).toEqual(['G1', 'G2', 'G10', 'Gift', 'Goods', 'GoodsCategory',
+      'GoodsView', 'Grade', 'GroupMember', 'Gz']);
+    expect(rank('g', undefined, shop)).toEqual(rank('G', undefined, shop));
+  });
+
+  test('more letters narrow the list; a name that holds them inside comes after', () => {
+    // Category holds `go`. GroupMember and UserGroup have a g and an o somewhere: not listed
+    expect(rank('Go', undefined, shop)).toEqual(['Goods', 'GoodsCategory', 'GoodsView', 'Category']);
+    expect(rank('Goods', undefined, shop)).toEqual(['Goods', 'GoodsCategory', 'GoodsView']);
+  });
+
+  test('one letter that no name starts with lists the names that hold it', () => {
+    expect(rank('f', undefined, shop)).toEqual(['Config', 'Gift']);
+  });
+
+  test('letters out of place, or a typing slip, find a name only when nothing else does', () => {
+    expect(rank('gds', undefined, shop)).toEqual(['Goods', 'GoodsCategory', 'GoodsView']);
+    expect(rank('Godos', undefined, shop)).toEqual(['Goods', 'GoodsCategory', 'GoodsView']);
+    // `gro` starts GroupMember, so Grade (g, r ... and no o) and the rest stay out
+    expect(rank('Gro', undefined, shop)).toEqual(['GroupMember', 'UserGroup']);
+  });
+
   test.each([
-    ['ord', ['orders', 'order_items', 'Order Details', 'v_order_summary', 'sys_order_log',
+    ['ord', ['Order Details', 'order_items', 'orders', 'sys_order_log', 'v_order_summary',
       'work_orders']],
-    ['ORDER_I', ['order_items', 'Order Details', 'orders']],
+    ['ORDER_I', ['order_items']],
     ['oredrs', ['orders']],
     ['itm', ['order_items']],
-    ['訂單', ['orders', 'order_items', 'v_order_summary', 'sys_order_log']],
+    // found by the display name: in the order of the display names, the exact one first
+    ['訂單', ['orders', 'v_order_summary', 'order_items', 'sys_order_log']],
     ['cust', ['customers']],
     ['xyz', []],
   ])('%s', (typed, expected) => {
     expect(rank(typed)).toEqual(expected);
+  });
+
+  test('without the weaker groups, only what starts as typed is listed', () => {
+    const strict = typed => rank(typed, { weaker: false }, shop);
+    expect(strict('Go')).toEqual(['Goods', 'GoodsCategory', 'GoodsView']);
+    expect(strict('f')).toEqual([]);
+    expect(strict('gds')).toEqual([]);
+    expect(rank('訂單', { weaker: false })).toEqual(['orders', 'v_order_summary', 'order_items']);
+  });
+
+  test('says by which rule a name is listed', () => {
+    expect(rankNames(modelNames(model), 'ord').map(m => m.group)).toEqual(['name', 'name', 'name',
+      'inside', 'inside', 'inside']);
+    expect(rankNames(modelNames(model), '訂單').map(m => m.group)).toEqual(['display', 'display',
+      'display', 'inside']);
+    expect(rankNames(modelNames(model), 'oredrs').map(m => m.group)).toEqual(['near']);
   });
 
   test('an empty query gives every name in alphabetical order', () => {
@@ -55,7 +102,7 @@ describe('rankNames: the closest names, best first', () => {
     ]);
     const found = rankNames(list, 'orders');
     expect(names(found)).toEqual(['orders', 'x']);
-    expect(found[0].score).toBe(found[1].score + 1);
+    expect(found.map(m => m.group)).toEqual(['name', 'display']);
   });
 
   test('a physical match of a lower tier still loses to a display match of a higher one', () => {
@@ -74,7 +121,7 @@ describe('rankNames: the closest names, best first', () => {
   });
 
   test('at most `limit` matches, the table limit when none is given', () => {
-    const entities = Array.from({ length: 80 }, (v, i) => ({ id: `${i}`, defKey: `t_${i}` }));
+    const entities = Array.from({ length: LIMIT_TABLE + 30 }, (v, i) => ({ id: `${i}`, defKey: `t_${i}` }));
     expect(rank('t', undefined, { entities })).toHaveLength(LIMIT_TABLE);
     expect(rank('t', { limit: 12 }, { entities })).toHaveLength(12);
   });
@@ -91,8 +138,8 @@ describe('rankNames: the closest names, best first', () => {
     };
 
     test('only the names of that schema are ranked, the rest of the name is matched', () => {
-      expect(rank('Ord', { qualifier: ['dbo'] }, schemas)).toEqual(['dbo.OrderLog',
-        'DBO.Order_Item']);
+      expect(rank('Ord', { qualifier: ['dbo'] }, schemas)).toEqual(['DBO.Order_Item',
+        'dbo.OrderLog']);
       expect(rank('Ord', { qualifier: ['sales'] }, schemas)).toEqual(['sales.Orders']);
     });
 
@@ -106,8 +153,8 @@ describe('rankNames: the closest names, best first', () => {
     });
 
     test('where a table is expected, names without a schema take part too', () => {
-      expect(rank('Ord', { qualifier: ['dbo'], schemaless: true }, schemas)).toEqual(['Orders',
-        'dbo.OrderLog', 'DBO.Order_Item']);
+      expect(rank('Ord', { qualifier: ['dbo'], schemaless: true }, schemas)).toEqual([
+        'DBO.Order_Item', 'dbo.OrderLog', 'Orders']);
       // a model that holds no schema at all: `dbo.Ord` still finds its tables
       const bare = { entities: [{ id: '1', defKey: 'Orders' }, { id: '2', defKey: 'Customers' }] };
       expect(rank('Ord', { qualifier: ['dbo'], schemaless: true }, bare)).toEqual(['Orders']);
@@ -120,11 +167,20 @@ describe('rankNames: the closest names, best first', () => {
       expect(rank('Ord', { qualifier: ['nope'] }, schemas)).toEqual([]);
     });
 
-    test('a name with a schema is also found by the whole name', () => {
-      expect(rank('dboord', undefined, schemas)).toEqual(['dbo.OrderLog', 'DBO.Order_Item']);
-      // the table part is what was typed, so `sales.Orders` ranks with `Orders`
-      expect(rank('Ord', undefined, schemas)).toEqual(['Orders', 'sales.Orders', 'dbo.OrderLog',
-        'DBO.Order_Item']);
+    test('a name with a schema is also found by the whole name, once the typing reaches the table', () => {
+      expect(rank('dboord', undefined, schemas)).toEqual(['DBO.Order_Item', 'dbo.OrderLog']);
+      // the table part is what was typed, so `sales.Orders` stands with `Orders`
+      expect(rank('Ord', undefined, schemas)).toEqual(['DBO.Order_Item', 'dbo.OrderLog', 'Orders',
+        'sales.Orders']);
+    });
+
+    test('the letters of a schema alone do not list every table of it', () => {
+      const zeta = { entities: ['zeta.Alpha', 'zeta.Gamma', 'Zoo'].map((defKey, i) => ({ id: `${i}`, defKey })) };
+      expect(rank('z', undefined, zeta)).toEqual(['Zoo']);
+      expect(rank('zeta', undefined, zeta)).toEqual([]);
+      expect(rank('zetaa', undefined, zeta)).toEqual(['zeta.Alpha']);
+      // after the dot the schema is a qualifier, and its tables are listed
+      expect(rank('', { qualifier: ['zeta'] }, zeta)).toEqual(['zeta.Alpha', 'zeta.Gamma']);
     });
   });
 });

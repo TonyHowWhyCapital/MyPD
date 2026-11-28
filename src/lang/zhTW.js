@@ -1458,8 +1458,8 @@ export default {
     "lineProject": "專案的修改（正在寫入，現在無法儲存）",
     "lineDraft": "「{name}」有尚未儲存的內容",
     "lineDraftUnnamed": "{count} 處尚未儲存的內容",
-    "lineRunning": "「{name}」正在執行，關閉後會中斷",
-    "lineRunningUnnamed": "{count} 項工作正在執行，關閉後會中斷",
+    "lineRunning": "「{name}」正在執行，會被中斷",
+    "lineRunningUnnamed": "{count} 項工作正在執行，會被中斷",
     "lineDialog": "「{name}」視窗裡可能有尚未確定的輸入",
     "lineDialogUnnamed": "{count} 個視窗裡可能有尚未確定的輸入",
     "item": {

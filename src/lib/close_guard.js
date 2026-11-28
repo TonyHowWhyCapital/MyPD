@@ -30,7 +30,9 @@ const WRITE_POLL_MS = 100;
 const text = (id, data) => FormatMessage.string({ id: `closeGuard.${id}`, data });
 const later = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-/** @type {Promise<boolean> | null} Owner: askToLeave. */
+const leavingOf = purpose => (purpose === 'closeProject' ? 'project' : 'window');
+
+/** @type {{promise: Promise<boolean>, leaving: import('./unsaved').Leaving} | null} Owner: askToLeave. */
 let inFlight = null;
 
 /** True from the moment a question starts until its save, if any, has settled. */
@@ -146,7 +148,7 @@ const showQuestion = (question, purpose) => new Promise((resolve) => {
  * @returns {Promise<boolean>}
  */
 const decide = async (purpose) => {
-  const leaving = purpose === 'closeProject' ? 'project' : 'window';
+  const leaving = leavingOf(purpose);
   // inputs that commit on blur must reach their owner before anybody looks
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   settleUnsaved();
@@ -161,21 +163,25 @@ const decide = async (purpose) => {
 /**
  * Asks whatever has to be asked before the work in this window goes away. Resolves `true` to
  * go on, or `false` to stay, and `true` at once, with nothing on screen, when nothing would
- * be lost. One question at a time: a call while one is open gets that question's promise,
- * whatever its purpose. Never rejects: an unexpected error resolves `false`, so a bug keeps
- * the user in the app.
+ * be lost. One question at a time. A call while one is open gets that question's promise when
+ * the same thing is going away. Otherwise it gets `false`: the question on screen was asked
+ * about a project being left, lists what that loses and says so on its buttons, so its answer
+ * is not an answer to the window closing. Never rejects: an unexpected error resolves `false`,
+ * so a bug keeps the user in the app.
  * @param {Purpose} purpose
  * @returns {Promise<boolean>}
  */
 export const askToLeave = (purpose) => {
-  if (inFlight) return inFlight;
-  inFlight = decide(purpose)
+  const leaving = leavingOf(purpose);
+  if (inFlight) return inFlight.leaving === leaving ? inFlight.promise : Promise.resolve(false);
+  const promise = decide(purpose)
     .catch(() => false)
     .then((go) => {
       inFlight = null;
       return go;
     });
-  return inFlight;
+  inFlight = { promise, leaving };
+  return promise;
 };
 
 /** @type {WeakSet<Object>} the ipc objects that already have their listeners */

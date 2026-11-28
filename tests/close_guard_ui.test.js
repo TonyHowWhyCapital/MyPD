@@ -227,7 +227,7 @@ describe('askToLeave', () => {
     expect(labels()).toEqual(['取消', '仍要關閉']);
     expect(primary()).toEqual(['取消']);
     expect(body()).toContain('「報表」有尚未儲存的內容');
-    expect(body()).toContain('1 項工作正在執行，關閉後會中斷');
+    expect(body()).toContain('1 項工作正在執行，會被中斷');
     press('仍要關閉');
     await expect(answer).resolves.toBe(true);
   });
@@ -251,17 +251,36 @@ describe('askToLeave', () => {
     expect(seen).toEqual(['project', 'window', 'window']);
   });
 
-  test('a second call while a question is open returns that question and adds no dialog', async () => {
+  test('a quit while the close-window question is open takes that question and adds no dialog', async () => {
     projectSource(jest.fn());
-    const first = askToLeave('closeProject');
+    const first = askToLeave('closeWindow');
     await flush();
     const second = askToLeave('quit');
     await flush();
     expect(second).toBe(first);
     expect(document.querySelectorAll('.chiner-modal')).toHaveLength(1);
-    expect(title()).toBe('離開專案前要儲存嗎？');
     press('取消');
     await expect(second).resolves.toBe(false);
+  });
+
+  test('a quit while the leave-project question is open is refused: that question was not asked about the window', async () => {
+    projectSource(jest.fn());
+    // lost only when the window goes, so the project question does not list it
+    registerUnsaved({ probe: leaving => (leaving === 'window' ? { kind: 'draft', label: 'SQL 查詢' } : null) });
+    const leave = askToLeave('closeProject');
+    await flush();
+    expect(title()).toBe('離開專案前要儲存嗎？');
+    await expect(askToLeave('quit')).resolves.toBe(false);
+    expect(document.querySelectorAll('.chiner-modal')).toHaveLength(1);
+    expect(title()).toBe('離開專案前要儲存嗎？');
+    press('不儲存');
+    await expect(leave).resolves.toBe(true);
+    // asked again once the project question is gone, the quit names what it would lose
+    const quit = askToLeave('quit');
+    await flush();
+    expect(body()).toContain('「SQL 查詢」有尚未儲存的內容');
+    press('取消');
+    await expect(quit).resolves.toBe(false);
   });
 
   test('the focused input is blurred before anybody is asked, so a commit-on-blur field reaches its owner', async () => {

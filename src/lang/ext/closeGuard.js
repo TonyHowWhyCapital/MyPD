@@ -29,8 +29,8 @@ export default {
       lineProject: '项目的修改（正在写入，现在无法保存）',
       lineDraft: '「{name}」有尚未保存的内容',
       lineDraftUnnamed: '{count} 处尚未保存的内容',
-      lineRunning: '「{name}」正在执行，关闭后会中断',
-      lineRunningUnnamed: '{count} 项工作正在执行，关闭后会中断',
+      lineRunning: '「{name}」正在执行，会被中断',
+      lineRunningUnnamed: '{count} 项工作正在执行，会被中断',
       lineDialog: '「{name}」窗口里可能有尚未确定的输入',
       lineDialogUnnamed: '{count} 个窗口里可能有尚未确定的输入',
       item: {

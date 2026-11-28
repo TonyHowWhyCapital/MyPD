@@ -167,6 +167,100 @@ describeLive('the catalog mode on the containers', () => {
         expect(cut.truncated).toEqual(expect.arrayContaining([[home === null ? 0 : indexOfSchema(cut, home), 'table']]));
       });
 
+      describe('the other kinds', () => {
+        const KINDS = {
+          mssql: ['table', 'view', 'procedure', 'function', 'sequence', 'trigger', 'synonym'],
+          mysql: ['table', 'view', 'procedure', 'function', 'trigger'],
+          postgresql: ['table', 'view', 'procedure', 'function', 'sequence', 'trigger'],
+          oracle: ['table', 'view', 'procedure', 'function', 'sequence', 'trigger', 'synonym'],
+        }[dialect];
+        const WANTED = {
+          mssql: {
+            procedure: ['close_month'], function: ['add_one', 'rows_of'], sequence: ['free_seq'],
+            trigger: ['customers_ins'], synonym: ['cust_syn'],
+          },
+          mysql: {
+            procedure: ['close_month', 'twin'], function: ['add_one', 'twin'], trigger: ['customers_ins'],
+          },
+          postgresql: {
+            procedure: ['close_month'],
+            function: ['add', 'add', 'rows_of', 'split_total', 'stamp'],
+            sequence: ['free_seq'],
+            trigger: ['customers_ins'],
+          },
+          oracle: {
+            procedure: ['MYPDCAT_CLOSE_MONTH'], function: ['MYPDCAT_ADD_ONE'], sequence: ['MYPDCAT_FREE_SEQ'],
+            trigger: ['MYPDCAT_CUST_TRG'], synonym: ['MYPDCAT_SYN'],
+          },
+        }[dialect];
+
+        it('says which kinds the dialect has, in the order of the tree', () => {
+          expect(body.kinds).toEqual(KINDS);
+        });
+
+        it('lists the objects of each kind', () => {
+          Object.keys(WANTED).forEach((kind) => {
+            expect([kind, namesOf(body, kind, home, mine)]).toEqual([kind, [...WANTED[kind]].sort()]);
+          });
+          expect(body.failures).toEqual([]);
+        });
+
+        it('puts a trigger under its table', () => {
+          const [trigger] = objectsOf(body, 'trigger', home).filter(o => mine.test(o[2]));
+          expect(trigger[5]).toBe(dialect === 'oracle' ? 'MYPDCAT_CUSTOMERS' : 'customers');
+          expect(objectsOf(body, 'table', home).map(o => o[5])).toEqual(objectsOf(body, 'table', home).map(() => null));
+        });
+
+        it('leaves what a person did not make out of the lists', () => {
+          if (dialect === 'postgresql') {
+            // serial gave Orders a sequence of its own, owned by the column; hstore gave the schema functions
+            expect(namesOf(body, 'sequence', home)).toEqual(['free_seq']);
+            expect(namesOf(body, 'function', home)).not.toContain('akeys');
+            expect(namesOf(body, 'function', home)).toHaveLength(5);
+          }
+          if (dialect === 'oracle') {
+            // identity gave Orders a system sequence; the dropped table is in the recycle bin, whose
+            // objects have BIN$ names (this server does not even show them in ALL_*)
+            expect(namesOf(body, 'sequence', home)).toEqual(['MYPDCAT_FREE_SEQ']);
+            ['table', 'trigger', 'view'].forEach(kind => expect(
+              namesOf(body, kind, home).filter(n => /^BIN\$|MYPDCAT_GONE/.test(n)),
+            ).toEqual([]));
+          }
+        });
+
+        it('gives overloads of PostgreSQL their identity arguments, which tell them apart', () => {
+          if (dialect !== 'postgresql') {
+            return;
+          }
+          const specifics = objectsOf(body, 'function', home).filter(o => o[2] === 'add').map(o => o[3]).sort();
+          expect(specifics).toEqual(['a integer, b integer', 'a numeric, b numeric']);
+          expect(objectsOf(body, 'procedure', home)[0][3]).toBe('IN p_from date, INOUT p_total numeric');
+          expect(objectsOf(body, 'function', home).find(o => o[2] === 'stamp')[3]).toBe('');
+          expect(objectsOf(body, 'view', home)[0][3]).toBeNull();
+        });
+
+        it('reads the comment of a routine and the target of a synonym', () => {
+          if (dialect === 'mysql') {
+            expect(commentOf(body, 'procedure', 'close_month', home)).toBe('closes it');
+          }
+          if (dialect === 'mssql') {
+            expect(commentOf(body, 'synonym', 'cust_syn', home)).toBe('[mypdcat].[customers]');
+          }
+          if (dialect === 'oracle') {
+            expect(commentOf(body, 'synonym', 'MYPDCAT_SYN', home)).toBe('TDTEST.MYPDCAT_CUSTOMERS');
+          }
+        });
+
+        it('finds a routine again by the identity the outline gave it', async () => {
+          const f = objectsOf(body, 'function', home).find(o => /add|ADD_ONE/.test(o[2]));
+          const ref = {
+            kind: 'function', schema: home, name: f[2], parent: null, specific: f[3],
+          };
+          const answers = (await readCatalog({}, {}, connFor(dialect), { op: 'details', objects: [ref] }).promise).objects;
+          expect(answers[0]).toMatchObject({ status: 'ok', details: { kind: 'routine' } });
+        });
+      });
+
       describe('details', () => {
         const NAMES = {
           customers: dialect === 'oracle' ? 'MYPDCAT_CUSTOMERS' : 'customers',
@@ -308,6 +402,77 @@ describeLive('the catalog mode on the containers', () => {
         expect(body.failures.map(f => [f.kind, f.code]).sort())
           .toEqual(body.kinds.map(k => [k, 'NO_DATABASE']).sort());
         expect(body.columns).toEqual([expect.objectContaining({ status: 'left_out', reason: 'FAILED', code: 'NO_DATABASE' })]);
+      });
+    });
+  }
+
+  if (live.includes('postgresql')) {
+    describe('postgresql: a kind the server cannot read', () => {
+      const conn = connOf('postgresql');
+      beforeAll(async () => {
+        await runStatements('postgresql', conn, FIXTURES.postgresql.down);
+        expect(await runStatements('postgresql', conn, FIXTURES.postgresql.up)).toEqual([]);
+      });
+      afterAll(() => runStatements('postgresql', conn, FIXTURES.postgresql.down));
+
+      it('fails alone, in the middle of a transaction, and the kinds after it are still listed', async () => {
+        // with a server of version 9 assumed, the functions are asked for by proisagg, which this
+        // server does not have any more: a real error that aborts the transaction until the rollback
+        const body = await readCatalog({}, {}, conn, { op: 'outline', schemas: ['mypdcat'], major: 9 }).promise;
+        const at = indexOfSchema(body, 'mypdcat');
+        expect(body.failures).toEqual([expect.objectContaining({ schemaIndex: at, kind: 'function', code: expect.any(String) })]);
+        expect(body.failures[0].message).toMatch(/proisagg/);
+        expect(objectsOf(body, 'function', 'mypdcat')).toEqual([]);
+        expect(namesOf(body, 'table', 'mypdcat').length).toBeGreaterThan(0);
+        expect(namesOf(body, 'sequence', 'mypdcat')).toEqual(['free_seq']);
+        expect(namesOf(body, 'trigger', 'mypdcat')).toEqual(['customers_ins']);
+        // before version 11 there are no procedures: the kind is there and empty
+        expect(namesOf(body, 'procedure', 'mypdcat')).toEqual([]);
+        expect(body.columns.find(c => c.schemaIndex === at)).toEqual({ schemaIndex: at, status: 'ok' });
+      });
+    });
+  }
+
+  if (live.includes('mssql')) {
+    describe('mssql: a kind the server is too old for', () => {
+      const conn = connOf('mssql');
+      beforeAll(async () => {
+        await runStatements('mssql', conn, FIXTURES.mssql.down);
+        expect(await runStatements('mssql', conn, FIXTURES.mssql.up)).toEqual([]);
+      });
+      afterAll(() => runStatements('mssql', conn, FIXTURES.mssql.down));
+
+      it('fails sequences alone when the version is older than 2012, and lists the rest', async () => {
+        const body = await readCatalog({}, {}, conn, { op: 'outline', schemas: ['mypdcat'], major: 10 }).promise;
+        const at = indexOfSchema(body, 'mypdcat');
+        expect(body.failures).toEqual([{
+          schemaIndex: at, kind: 'sequence', code: 'NOT_SUPPORTED', message: expect.any(String),
+        }]);
+        expect(namesOf(body, 'function', 'mypdcat')).toEqual(['add_one', 'rows_of']);
+        expect(namesOf(body, 'trigger', 'mypdcat')).toEqual(['customers_ins']);
+      });
+    });
+  }
+
+  if (live.includes('oracle')) {
+    describe('oracle: other schemas on demand', () => {
+      it('lists the schemas of the frame at first and reads the objects of one when asked', async () => {
+        const first = await outline('oracle');
+        const others = first.schemas.filter(s => !s.current);
+        expect(others.length).toBeGreaterThan(0);
+        expect(first.objects.every(o => o[0] === 0)).toBe(true);
+        const asked = await outline('oracle', { schemas: [others[0].name] });
+        expect(asked.schemas.filter(s => s.listed).map(s => s.name)).toEqual([others[0].name]);
+        expect(asked.schemas.map(s => s.name)).toEqual(first.schemas.map(s => s.name));
+        // every kind answers for it, none fails
+        expect(asked.failures).toEqual([]);
+        expect(asked.columns).toEqual([expect.objectContaining({ status: 'ok' })]);
+      });
+
+      it('does not read a schema the frame does not list', async () => {
+        const asked = await outline('oracle', { schemas: ['SYS'] });
+        expect(asked.schemas.filter(s => s.listed)).toEqual([]);
+        expect(asked.objects).toEqual([]);
       });
     });
   }

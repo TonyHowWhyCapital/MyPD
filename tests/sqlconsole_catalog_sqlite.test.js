@@ -24,6 +24,7 @@ CREATE TABLE "100%_done" (id INT);
 CREATE TABLE "1000_done" (zzz INT);
 CREATE TABLE pairs (code TEXT PRIMARY KEY, a INT, b INT, FOREIGN KEY (a, b) REFERENCES "a.b" (x, y));
 CREATE VIEW customer_names AS SELECT id, name FROM customers;
+CREATE TRIGGER customers_ins AFTER INSERT ON customers BEGIN SELECT 1; END;
 `;
 const file = path.join(work, 'catalog.db');
 const conn = sqliteConn(file);
@@ -57,7 +58,7 @@ describeLive('the catalog mode on SQLite', () => {
       failures: [],
       truncated: [],
     });
-    expect(body.kinds).toEqual(expect.arrayContaining(['table', 'view']));
+    expect(body.kinds).toEqual(['table', 'view', 'trigger']);
   });
 
   it('lists tables and views by name as stored, leaving out the tables SQLite keeps for itself', async () => {
@@ -66,6 +67,11 @@ describeLive('the catalog mode on SQLite', () => {
     expect(named('table')).toEqual(['100%_done', '1000_done', 'a.b', 'customers', 'order', 'orders', 'pairs']);
     expect(named('view')).toEqual(['customer_names']);
     expect(body.objects.map(o => o[2])).not.toContain('sqlite_sequence');
+  });
+
+  it('lists the triggers under the table they belong to', async () => {
+    const body = await outline();
+    expect(body.objects.filter(o => o[1] === 'trigger')).toEqual([[0, 'trigger', 'customers_ins', null, null, 'customers']]);
   });
 
   it('reads the columns with the outline: type as declared, the null mark and the primary key', async () => {

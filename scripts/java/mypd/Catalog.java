@@ -41,7 +41,9 @@ import java.util.Map;
  *   op "source"   "object":ref, "maxChars":n               see CatalogSource
  *   ref = {kind, schema, name, parent, specific}
  *   "as":"generic" (any op): read through DatabaseMetaData only, as for a database this tool
- *   does not know. For tests, and for a driver that tells itself apart wrongly.
+ *   does not know. "major":n (any op): the server version the statements are chosen for, where
+ *   the driver reports none or a wrong one. Both are for tests too: with a version older than
+ *   the server's, a statement the server does not know fails for real, inside the transaction.
  *
  * Read-only, in three layers: the connection is set read-only (a driver that refuses is ignored,
  * as TestData.select does), auto-commit is off and everything ends in a rollback; every
@@ -92,11 +94,13 @@ final class Catalog {
       this.conn = db.conn;
       this.meta = db.conn.getMetaData();
       this.dialect = "generic".equals(TestDataJson.str(p, "as")) ? "generic" : db.dialect;
-      int m;
-      try {
-        m = meta.getDatabaseMajorVersion();
-      } catch (Throwable e) {
-        m = 0;
+      int m = (int) TestDataJson.num(p, "major", 0);
+      if (m <= 0) {
+        try {
+          m = meta.getDatabaseMajorVersion();
+        } catch (Throwable e) {
+          m = 0;
+        }
       }
       this.major = m;
     }

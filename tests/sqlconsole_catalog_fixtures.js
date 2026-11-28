@@ -81,9 +81,12 @@ const mysql = {
   down: ['DROP DATABASE IF EXISTS mypdcat_m'],
 };
 
+// hstore puts a few dozen functions into the schema: what an extension owns is not listed. It goes
+// with the schema (an extension depends on the schema it was created in).
 const postgresql = {
   up: [
     'CREATE SCHEMA mypdcat',
+    'CREATE EXTENSION hstore WITH SCHEMA mypdcat',
     'CREATE TABLE mypdcat.customers (id integer PRIMARY KEY, name varchar(40) NOT NULL, note text,'
       + ' price numeric(10,2), code char(12))',
     "COMMENT ON TABLE mypdcat.customers IS 'the customers'",

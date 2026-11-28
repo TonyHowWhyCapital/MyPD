@@ -146,9 +146,13 @@ final class CatalogSql {
       + " WHERE s.name = ? AND o.is_ms_shipped = 0";
 
   /** SQL Server: sql_variant, which the driver cannot read, is cast. */
-  private static Alt mssql(String types) {
-    return alt(0, "S", "SELECT o.name, NULL, CAST(ep.value AS nvarchar(256)), NULL" + MS_FROM
+  private static Alt mssql(int minMajor, String types) {
+    return alt(minMajor, "S", "SELECT o.name, NULL, CAST(ep.value AS nvarchar(256)), NULL" + MS_FROM
         + " AND o.type IN (" + types + ") ORDER BY o.name");
+  }
+
+  private static Alt mssql(String types) {
+    return mssql(0, types);
   }
 
   private static final String PG_REL = "SELECT c.relname, NULL, obj_description(c.oid, 'pg_class'), NULL"
@@ -198,6 +202,80 @@ final class CatalogSql {
 
     put("table", "sqlite", alt(0, "", SQLITE_MASTER + "'table' ORDER BY name"));
     put("view", "sqlite", alt(0, "", SQLITE_MASTER + "'view' ORDER BY name"));
+  }
+
+  // ---------------------------------------------------------------- the other kinds
+
+  private static final String PG_PROC = "SELECT p.proname, pg_get_function_identity_arguments(p.oid),"
+      + " obj_description(p.oid, 'pg_proc'), NULL FROM pg_proc p"
+      + " JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = ?"
+      + " AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_proc'::regclass"
+      + " AND d.objid = p.oid AND d.deptype = 'e')";
+
+  private static final String MYSQL_ROUTINES = "SELECT ROUTINE_NAME, NULL, NULLIF(ROUTINE_COMMENT, ''), NULL"
+      + " FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = DATABASE() AND ROUTINE_TYPE = ";
+
+  private static String oracleObjects(String type) {
+    return "SELECT object_name, NULL, NULL, NULL FROM all_objects WHERE owner = ?"
+        + " AND object_type = '" + type + "' AND object_name NOT LIKE 'BIN$%' ORDER BY object_name";
+  }
+
+  static {
+    put("procedure", "mssql", mssql("'P', 'PC'"));
+    put("function", "mssql", mssql("'FN', 'IF', 'TF', 'FS', 'FT'"));
+    // sequences came with SQL Server 2012: on an older server this kind says so and nothing else fails
+    put("sequence", "mssql", mssql(11, "'SO'"));
+    // a DML trigger lives in the schema of its table
+    put("trigger", "mssql", alt(0, "S", "SELECT t.name, NULL, NULL, p.name FROM sys.triggers t"
+        + " JOIN sys.objects p ON p.object_id = t.parent_id"
+        + " JOIN sys.schemas s ON s.schema_id = p.schema_id"
+        + " WHERE s.name = ? AND t.parent_class = 1 AND t.is_ms_shipped = 0 ORDER BY t.name"));
+    // what a synonym stands for is its description
+    put("synonym", "mssql", alt(0, "S", "SELECT y.name, NULL, y.base_object_name, NULL FROM sys.synonyms y"
+        + " JOIN sys.schemas s ON s.schema_id = y.schema_id"
+        + " WHERE s.name = ? AND y.is_ms_shipped = 0 ORDER BY y.name"));
+
+    put("procedure", "mysql", alt(0, "", MYSQL_ROUTINES + "'PROCEDURE' ORDER BY ROUTINE_NAME"));
+    put("function", "mysql", alt(0, "", MYSQL_ROUTINES + "'FUNCTION' ORDER BY ROUTINE_NAME"));
+    put("trigger", "mysql", alt(0, "", "SELECT TRIGGER_NAME, NULL, NULL, EVENT_OBJECT_TABLE"
+        + " FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE() ORDER BY TRIGGER_NAME"));
+
+    // procedures came with PostgreSQL 11 (prokind): before it the kind lists nothing. Aggregates
+    // stay out, pg_get_functiondef refuses them.
+    put("procedure", "postgresql",
+        alt(11, "S", PG_PROC + " AND p.prokind = 'p' ORDER BY p.proname, 2"),
+        alt(0, "", "SELECT NULL, NULL, NULL, NULL WHERE 1 = 0"));
+    put("function", "postgresql",
+        alt(11, "S", PG_PROC + " AND p.prokind IN ('f', 'w') ORDER BY p.proname, 2"),
+        alt(0, "S", PG_PROC + " AND NOT p.proisagg ORDER BY p.proname, 2"));
+    // a sequence a column owns (serial, identity) is part of the table, not an object of its own
+    put("sequence", "postgresql", alt(0, "S", PG_REL + " AND c.relkind = 'S' AND NOT EXISTS ("
+        + "SELECT 1 FROM pg_depend d WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid"
+        + " AND d.deptype IN ('a', 'i')) ORDER BY c.relname"));
+    // PostgreSQL names a trigger per table
+    put("trigger", "postgresql", alt(0, "S", "SELECT t.tgname, NULL, obj_description(t.oid, 'pg_trigger'),"
+        + " c.relname FROM pg_trigger t JOIN pg_class c ON c.oid = t.tgrelid"
+        + " JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = ? AND NOT t.tgisinternal"
+        + " ORDER BY t.tgname, c.relname"));
+
+    put("procedure", "oracle", alt(0, "S", oracleObjects("PROCEDURE")));
+    put("function", "oracle", alt(0, "S", oracleObjects("FUNCTION")));
+    // ISEQ$$ are the sequences of identity columns
+    put("sequence", "oracle", alt(0, "S", "SELECT sequence_name, NULL, NULL, NULL FROM all_sequences"
+        + " WHERE sequence_owner = ? AND sequence_name NOT LIKE 'ISEQ$$%' ORDER BY sequence_name"));
+    // the recycle bin keeps the triggers of a dropped table under BIN$ names; a trigger on a table of
+    // another schema has no table here
+    put("trigger", "oracle", alt(0, "S", "SELECT trigger_name, NULL, NULL,"
+        + " CASE WHEN table_owner = owner THEN table_name END FROM all_triggers WHERE owner = ?"
+        + " AND trigger_name NOT LIKE 'BIN$%' AND (table_name IS NULL OR table_name NOT LIKE 'BIN$%')"
+        + " ORDER BY trigger_name"));
+    put("synonym", "oracle", alt(0, "S", "SELECT synonym_name, NULL,"
+        + " CASE WHEN table_owner IS NULL THEN table_name ELSE table_owner || '.' || table_name END"
+        + " || CASE WHEN db_link IS NULL THEN '' ELSE '@' || db_link END, NULL FROM all_synonyms"
+        + " WHERE owner = ? ORDER BY synonym_name"));
+
+    put("trigger", "sqlite", alt(0, "", "SELECT name, NULL, NULL, tbl_name FROM sqlite_master"
+        + " WHERE type = 'trigger' ORDER BY name"));
   }
 
   // ---------------------------------------------------------------- columns of tables and views

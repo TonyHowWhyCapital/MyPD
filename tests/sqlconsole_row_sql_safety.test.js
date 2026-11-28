@@ -67,6 +67,15 @@ describe('B2: a value is written by its own nature', () => {
       .toBe('INSERT INTO t (id, v) VALUES (1, 18446744073709551615);');
   });
 
+  // measured on PostgreSQL 16: `00000101` written as a number is refused for a bit(8) column,
+  // after the DELETE of its row has run
+  test('a bit string of PostgreSQL stays a text: only MySQL\'s BIT travels as digits', () => {
+    const table = tableOf('postgresql', [own('id', true), own('v')]);
+    const columns = [col('id', INT), col('v', { typeName: 'bit', jdbcType: -7 })];
+    expect(write('insert', table, columns, [[1, '00000101']]).text)
+      .toBe('INSERT INTO t (id, v) VALUES (1, \'00000101\');');
+  });
+
   test('a boolean is a boolean, and a text keeps the kind of its jdbc type', () => {
     const pg = tableOf('postgresql', [own('id', true), own('v')]);
     expect(write('insert', pg, [col('id', INT), col('v', { typeName: 'bool', jdbcType: 16 })],

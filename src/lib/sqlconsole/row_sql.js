@@ -127,7 +127,7 @@ const writtenColumns = (table, columns) => {
 };
 
 // The kind a value is written as: its own nature, the declared type only refining a text
-const kindOf = (cell, jdbcType) => {
+const kindOf = (cell, jdbcType, dialect) => {
   if (typeof cell === 'boolean') {
     return 'bool';
   }
@@ -138,8 +138,9 @@ const kindOf = (cell, jdbcType) => {
     return cell.binary === true ? 'binary' : 'string';
   }
   const declared = KINDS[jdbcType] || 'string';
-  // a number too big for JavaScript travels as text; a BIT takes a quoted text as bytes
-  if (declared === 'bool' && /^-?[0-9]+$/.test(cell)) {
+  // MySQL: a BIT too big for JavaScript travels as digits, and a quoted text there would be
+  // stored as bytes. PostgreSQL: a bit string travels as text and is refused as a number.
+  if (declared === 'bool' && dialect === 'mysql' && /^[0-9]+$/.test(cell)) {
     return 'decimal';
   }
   return declared === 'binary' ? 'string' : declared;
@@ -186,7 +187,7 @@ export const rowSql = (form, table, columns, rows) => {
       cutCells.add(`${r}:${entry.index}`);
       return placeholder(entry.name, entry.type);
     }
-    const kind = kindOf(cell, columns[entry.index].jdbcType);
+    const kind = kindOf(cell, columns[entry.index].jdbcType, table.dialect);
     const value = typeof cell === 'object' ? cell.clipped : cell;
     return sqlLiteral(value, { kind, type: entry.type }, literalDialect);
   };

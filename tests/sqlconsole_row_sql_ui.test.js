@@ -153,6 +153,26 @@ describe('the items that copy rows as SQL', () => {
     expect(Message.warring).not.toHaveBeenCalled();
   });
 
+  test('after a sort and a moved column a row is still written from the result\'s own columns and its own record', async () => {
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a'], [2, 'b'], [3, 'c']])]]);
+    const marks = tab.container.querySelectorAll('.chiner-gridview-sort');
+    act(() => Simulate.click(marks[0]));
+    act(() => Simulate.click(marks[0]));
+    const heads = () => Array.from(tab.container.querySelectorAll('.chiner-resultgrid-head-cell'));
+    const transfer = { setData: jest.fn() };
+    act(() => Simulate.dragStart(heads()[1], { dataTransfer: transfer }));
+    act(() => Simulate.dragOver(heads()[0], { dataTransfer: transfer }));
+    act(() => Simulate.drop(heads()[0], { dataTransfer: transfer }));
+    expect(heads().map(h => h.querySelector('.chiner-resultgrid-head-name').textContent))
+      .toEqual(['note', 'id']);
+    // the first line is now the record with id 3
+    openMenu(numbers()[0]);
+    click('deleteInsert');
+    await answered();
+    expect(copied()).toEqual(['DELETE FROM orders WHERE id = 3;\n'
+      + 'INSERT INTO orders (id, note) VALUES (3, \'c\');']);
+  });
+
   test('the corner copies every row, and a cell its row', async () => {
     run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a'], [2, 'b']])]]);
     openMenu(tab.container.querySelector('.chiner-resultgrid-corner'));

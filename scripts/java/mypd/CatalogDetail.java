@@ -17,7 +17,8 @@ import java.util.Set;
  *   {"objects":[{"status":"ok","details":D} | {"status":"failed","code":..., "message":...}]}
  *   D table   {kind:"table", columns:[[name, type, nullable, key, comment]],
  *             indexes:[[name, unique, [column]]],
- *             keys:[[name, "primary"|"foreign", [column], refSchema, refTable, [refColumn]]]}
+ *             keys:[[name, "primary"|"foreign", [column], refSchema, refTable, [refColumn]]],
+ *             computed:[column]}
  *     view    {kind:"view", columns}
  *     routine {kind:"routine", params:[[name, type, "in"|"out"|"inout"]], returns:"scalar"|"table"|"none"}
  *   key of a column is "primary", "foreign" (it is in a foreign key and in no primary one) or null.
@@ -27,6 +28,10 @@ import java.util.Set;
  *   come from ALL_INDEXES and need neither that nor a valid-name check of the driver.
  *   A routine is found by schema and name, and on PostgreSQL by its identity arguments too (the
  *   `specific` of the ref); its parameters come from the catalog of each database.
+ *   computed: the columns the database computes, which no INSERT or UPDATE may name: generated
+ *   columns (MySQL, PostgreSQL 12 or later, SQLite's hidden 2 and 3), SQL Server's computed,
+ *   rowversion and (2016 or later) GENERATED ALWAYS columns. Oracle and generic say none. A read
+ *   of them that fails, between its own savepoint, is an empty list and fails nothing else.
  *   Failure codes: OBJECT_MISSING (the object is not there any more), BAD_KIND (details are for
  *   tables, views, procedures and functions) and the usual codes of a database error.
  */
@@ -109,9 +114,49 @@ final class CatalogDetail {
             .append(stringList(k.columns)).append(',').append(Catalog.json(k.refSchema)).append(',')
             .append(Catalog.json(k.refTable)).append(',').append(stringList(k.refColumns)).append(']');
       }
-      out.append(']');
+      out.append("],\"computed\":").append(stringList(computed(s, ref)));
     }
     return out.append('}').toString();
+  }
+
+  private static final String MSSQL_COMPUTED = "SELECT c.name FROM sys.columns c"
+      + " JOIN sys.objects o ON o.object_id = c.object_id JOIN sys.schemas s ON s.schema_id = o.schema_id"
+      + " WHERE s.name = ? AND o.name = ? AND (c.is_computed = 1 OR TYPE_NAME(c.system_type_id) = 'timestamp'%s)";
+
+  /** By dialect: the columns of one table that the database computes, best for the newest server first. */
+  static final Map<String, CatalogSql.Alt[]> COMPUTED = new java.util.HashMap<String, CatalogSql.Alt[]>();
+
+  static {
+    COMPUTED.put("mysql", CatalogSql.of(CatalogSql.alt(0, "N", "SELECT COLUMN_NAME FROM information_schema.COLUMNS"
+        + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND GENERATION_EXPRESSION <> ''")));
+    COMPUTED.put("mssql", CatalogSql.of(
+        CatalogSql.alt(13, "SN", String.format(MSSQL_COMPUTED, " OR c.generated_always_type <> 0")),
+        CatalogSql.alt(0, "SN", String.format(MSSQL_COMPUTED, ""))));
+    COMPUTED.put("postgresql", CatalogSql.of(CatalogSql.alt(12, "SN", "SELECT a.attname FROM pg_attribute a"
+        + " JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace"
+        + " WHERE n.nspname = ? AND c.relname = ? AND a.attnum > 0 AND NOT a.attisdropped"
+        + " AND a.attgenerated <> ''")));
+    COMPUTED.put("sqlite", CatalogSql.of(CatalogSql.alt(0, "N",
+        "SELECT name FROM pragma_table_xinfo(?) WHERE hidden IN (2, 3)")));
+  }
+
+  static List<String> computed(Catalog.Session s, Catalog.Ref ref) {
+    List<String> out = new ArrayList<String>();
+    CatalogSql.Alt[] alts = COMPUTED.get(s.dialect);
+    if (alts == null) {
+      return out;
+    }
+    try {
+      for (String[] r : Catalog.lookup(s, alts, ref, 1, 0).list) {
+        if (Catalog.usable(r[0])) {
+          out.add(r[0]);
+        }
+      }
+    } catch (Exception e) {
+      // an older server, or a catalog this user cannot read: an INSERT that names the column fails
+      out.clear();
+    }
+    return out;
   }
 
   /** (object, column, type, nullable, primary, comment) of one table or view. */

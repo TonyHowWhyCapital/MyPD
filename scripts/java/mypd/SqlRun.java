@@ -282,10 +282,12 @@ final class SqlRun {
       ResultSetMetaData md = rs.getMetaData();
       int width = md.getColumnCount();
       int[] types = new int[width];
+      String[] typeNames = new String[width];
       StringBuilder columns = new StringBuilder("[");
       for (int i = 0; i < width; i++) {
         types[i] = md.getColumnType(i + 1);
         String type = md.getColumnTypeName(i + 1);
+        typeNames[i] = type;
         columns.append(i > 0 ? "," : "").append("{\"name\":")
             .append(Tool.json(String.valueOf(md.getColumnLabel(i + 1))))
             .append(",\"typeName\":").append(Tool.json(type == null ? "" : type))
@@ -306,7 +308,7 @@ final class SqlRun {
           } else {
             StringBuilder row = new StringBuilder("[");
             for (int i = 0; i < width; i++) {
-              row.append(i > 0 ? "," : "").append(SqlRunCells.json(db, rs, i + 1, types[i]));
+              row.append(i > 0 ? "," : "").append(SqlRunCells.json(db, rs, i + 1, types[i], typeNames[i]));
             }
             budget -= row.length();
             file.row(row.append(']'));

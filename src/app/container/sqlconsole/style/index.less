@@ -15,6 +15,20 @@
   box-sizing: border-box;
   color: @font-color;
   background: @background-color;
+  // the database tree on the left, the editor and the results on the right
+  &-body {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+  }
+  &-main {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+  }
   // the tab body of the workspace has its own padding, so the tab fills what is left of it
   &-editor {
     flex: 1 1 0;

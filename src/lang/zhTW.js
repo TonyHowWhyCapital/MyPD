@@ -2293,6 +2293,7 @@ export default {
       "idle": "輸入 SQL，按 {key} 執行。",
       "tabs": "執行結果",
       "scopeSelection": "只執行了選取的部分",
+      "scopeObject": "{name} 的前幾列",
       "summaryHead": "在 {conn} 執行了 {count} 段 SQL，耗時 {time}",
       "summaryHeadRunning": "正在 {conn} 執行，共 {count} 段 SQL",
       "summaryHeadStopped": "在 {conn} 執行，共 {count} 段 SQL，已停止",
@@ -2368,7 +2369,71 @@ export default {
     },
     "names": {
       "table": "資料表",
-      "view": "檢視表"
+      "view": "檢視表",
+      "database": "資料庫"
+    },
+    "catalog": {
+      "title": "資料庫",
+      "search": "篩選物件",
+      "refresh": "重新整理",
+      "refreshing": "正在重新整理…",
+      "fold": "收起資料庫樹",
+      "unfold": "展開資料庫樹",
+      "noTarget": "選好資料庫連線後，這裡會顯示它的結構。",
+      "crashed": "資料庫樹出了問題：{message}",
+      "stale": "剛才的查詢改動了這個資料庫的物件",
+      "kind": {
+        "table": "資料表",
+        "view": "檢視表",
+        "procedure": "預存程序",
+        "function": "函式",
+        "sequence": "序列",
+        "trigger": "觸發程序",
+        "synonym": "同義字"
+      },
+      "folder": {
+        "columns": "欄位",
+        "indexes": "索引",
+        "keys": "索引鍵",
+        "triggers": "觸發程序"
+      },
+      "flag": {
+        "notNull": "不可為空",
+        "unique": "唯一"
+      },
+      "action": {
+        "firstRows": "檢視前幾列",
+        "showSource": "檢視原始碼",
+        "showDefinition": "檢視定義",
+        "insertName": "插入名稱",
+        "statement": {
+          "select": "插入 SELECT 陳述式",
+          "insert": "插入 INSERT 陳述式",
+          "update": "插入 UPDATE 陳述式",
+          "delete": "插入 DELETE 陳述式",
+          "call": "插入呼叫陳述式"
+        },
+        "copyName": "複製名稱",
+        "refreshObject": "重新整理",
+        "refresh": "重新整理"
+      },
+      "busy": "這個分頁正在執行查詢，請先停止它，或等它結束。",
+      "copied": "已複製",
+      "source": {
+        "assembled": "這段定義是根據資料庫的中繼資料拼出來的，不是原始文字。",
+        "truncated": "共 {length} 個字元，只顯示前 {shown} 個。",
+        "copy": "複製"
+      },
+      "note": {
+        "loading": "正在讀取…",
+        "cancel": "取消",
+        "failed": "讀取失敗：{message}",
+        "cancelled": "已取消",
+        "retry": "重試",
+        "empty": "無",
+        "truncated": "只顯示前 {shown} 個，請用篩選縮小範圍",
+        "unsearched": "尚未讀取，展開後才能篩選"
+      }
     }
   },
   "testData": {

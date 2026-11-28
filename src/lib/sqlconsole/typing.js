@@ -6,7 +6,8 @@
 // lexical rules is repeated in this file; only which quote opens a *name* is said here.
 
 import { tokensOf, WORD_CHAR } from '../ddl_statements';
-import { NAME_CLOSE, writtenName } from '../testdata/sql_dialects';
+import { NAME_CLOSE } from '../testdata/sql_dialects';
+import { plainName, writeName } from './names';
 
 /** @typedef {'mssql'|'mysql'|'postgresql'|'oracle'|'sqlite'|'generic'} Dialect */
 /** @typedef {'' | '"' | '[' | '`'} Opener */
@@ -178,21 +179,23 @@ export const typingAt = (before, after, dialect) => {
  */
 
 /**
- * What choosing `name` in the popup does. Replaces what was typed of the name (and the opener,
+ * What choosing `ref` in the popup does. Replaces what was typed of the name (and the opener,
  * and the rest of a quoted name up to the quote that closes it) with the name as a person
- * writes it:
- *   - no opener: writtenName(name, dialect), bare when legal, else quoted
- *   - opener typed: every part quoted in the opener's style, folded as the dialect folds, so
- *     `"Ord` gives one pair of quotes (`"orders"` on PostgreSQL), never two
+ * writes it (writeName):
+ *   - no opener: bare when legal, else quoted. A model name is folded the way the dialect folds
+ *     (writtenName), a name read from the database is written as stored (catalogName)
+ *   - opener typed: every part quoted in the opener's style, so `"Ord` gives one pair of quotes
+ *     (`"orders"` for a model name on PostgreSQL), never two
  *   - a qualifier typed (`dbo.Ord`): only the parts after it are written; the qualifier stays
  * @param {Typing} typing
  * @param {number} cursor     offset of the cursor
- * @param {string} name       a physical name of the list
+ * @param {import('./names').NameRef | string} ref   an entry of the name list; a string is the
+ *                            physical name of a model entry
  * @param {Dialect} dialect
  * @returns {Edit}
  */
-export const completionEdit = (typing, cursor, name, dialect) => {
-  const text = writtenName(name, dialect, { opener: typing.opener, skip: typing.qualifier.length });
+export const completionEdit = (typing, cursor, ref, dialect) => {
+  const text = writeName(ref, dialect, { opener: typing.opener, skip: typing.qualifier.length });
   return {
     from: typing.from,
     to: cursor + typing.closeAhead,
@@ -206,11 +209,12 @@ const CLOSING = /[)\]"'`]/;
 const OPENING = /[(\["'`]/;
 
 /**
- * What dropping names from the tree does at `at`: the names written for the dialect, comma
+ * What dropping names from a tree does at `at`: the names written for the dialect, comma
  * separated in the order given, with a blank added on a side where the neighbour would glue to
  * them. The caret goes after the last name, before an added trailing blank. Inside a comment, a
- * string or a quoted name the names are written as the model has them.
- * @param {string[]} names
+ * string or a quoted name the names are written as plain text (plainName). Also what "insert
+ * name" at the cursor of the database tree uses: the cursor is a drop point.
+ * @param {Array<import('./names').NameRef | string>} refs   a string is a model name
  * @param {number} at
  * @param {string} prev   the character before `at` ('' at a line start)
  * @param {string} next   the character after `at`
@@ -218,8 +222,8 @@ const OPENING = /[(\["'`]/;
  * @param {Typing['where']} [where]
  * @returns {Edit}
  */
-export const dropEdit = (names, at, prev, next, dialect, where = 'code') => {
-  const written = names.map(name => (where === 'code' ? writtenName(name, dialect) : name))
+export const dropEdit = (refs, at, prev, next, dialect, where = 'code') => {
+  const written = refs.map(ref => (where === 'code' ? writeName(ref, dialect) : plainName(ref)))
     .join(', ');
   // a quote next to the drop is a delimiter of the text only in code
   const code = where === 'code';
@@ -227,5 +231,25 @@ export const dropEdit = (names, at, prev, next, dialect, where = 'code') => {
   const trail = next && (WORD_CHAR.test(next) || (code && OPENING.test(next))) ? ' ' : '';
   return {
     from: at, to: at, text: `${lead}${written}${trail}`, caret: at + lead.length + written.length,
+  };
+};
+
+/**
+ * A statement of several lines at the cursor: on a line of its own. A line break goes before it
+ * when the line before the cursor holds anything but blanks, and one after it when the rest of
+ * the line does. The caret ends after the statement, before a break added behind it. A selection
+ * is replaced.
+ * @param {number} from        selection start (offset into the editor text)
+ * @param {number} to          selection end
+ * @param {string} lineBefore  the text of the line before `from`
+ * @param {string} lineAfter   the text of the line after `to`
+ * @param {string} text
+ * @returns {Edit}
+ */
+export const blockEdit = (from, to, lineBefore, lineAfter, text) => {
+  const lead = lineBefore.trim() ? '\n' : '';
+  const trail = lineAfter.trim() ? '\n' : '';
+  return {
+    from, to, text: `${lead}${text}${trail}`, caret: from + lead.length + text.length,
   };
 };

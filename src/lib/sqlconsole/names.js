@@ -1,12 +1,18 @@
 // The table names a query tab can offer, and which of them are closest to what is typed. Pure.
 //
-// A name list is made from one source at a time (the project model now, the connected database
-// later) and lists are joined with the first source winning. Ranking is one pass over the list
-// per keystroke: no index and no cache of earlier queries, because the query changes with every
-// letter and a pass over 5 000 names costs a few milliseconds.
+// A name list is made from one source at a time (the project model, the connected database) and
+// lists are joined so that a table both know is one entry (joinNames). Ranking is one pass over
+// the list per keystroke: no index and no cache of earlier queries, because the query changes
+// with every letter and a pass over 5 000 names costs a few milliseconds.
+//
+// An entry knows how it is written: a model entry is folded the way the project's DDL was
+// (writtenName), a database entry carries its parts as read and the style of its database and is
+// written as stored (catalogName). writeName is the one switch between the two.
 
 import { closeness, fold } from './closeness';
-import { tableParts } from '../testdata/sql_dialects';
+import { tableParts, writtenName } from '../testdata/sql_dialects';
+import { catalogName } from './catalog/catalog_name';
+import { reachParts, schemaKey } from './catalog/model';
 
 /** @typedef {'table' | 'view'} NameKind */
 /** @typedef {'model' | 'database'} NameSource */
@@ -15,15 +21,26 @@ import { tableParts } from '../testdata/sql_dialects';
  * One name that can be inserted. Made only by `tableName`, so the keys always agree with
  * `name` and `display`; `nameList` adds `rank`.
  * @typedef {Object} TableName
- * @property {string} name       the physical name, as written in the model (`dbo.Orders`)
- * @property {string} display    the display name (`defName`), '' when there is none
+ * @property {string} name       the physical name, as written in the model (`dbo.Orders`). A
+ *                               database entry: its parts joined by '.', for the popup's caption
+ *                               and the keys only, never split again
+ * @property {string} display    the display name (`defName`), the database comment when the model
+ *                               has no such table; '' when there is none
  * @property {NameKind} kind
  * @property {NameSource} source
- * @property {string[]} parts    tableParts(name): `['dbo', 'Orders']`
+ * @property {string[]} parts    model: tableParts(name), `['dbo', 'Orders']`. database: as read
+ * @property {import('./catalog/model').NameStyle|null} style   database entries only, else null
  * @property {string} key        fold(name), the schema included
  * @property {string} lastKey    fold of the last part, the table without its schema
  * @property {string} displayKey fold(display)
  * @property {number} rank       place of the name in alphabetical order among its list
+ */
+
+/**
+ * What can be written into the editor as a name: an entry of a list (TableName is one), or a name
+ * of a drag.
+ * @typedef {{source: 'model', name: string}
+ *   | {source: 'database', parts: string[], style: import('./catalog/model').NameStyle}} NameRef
  */
 
 /**
@@ -54,11 +71,71 @@ export const tableName = (raw) => {
     kind: raw.kind,
     source: raw.source,
     parts,
+    style: null,
     key: fold(name),
     lastKey: fold(parts[parts.length - 1]),
     displayKey: fold(display === name ? '' : display),
     rank: 0,
   });
+};
+
+/**
+ * The constructor of database entries: the parts as read, never through tableParts, and the
+ * style of the database they are written in.
+ * @param {{parts: string[], kind: NameKind, style: import('./catalog/model').NameStyle,
+ *   comment?: string}} raw
+ * @returns {TableName | null}  null without parts
+ */
+export const catalogTableName = ({
+  parts, kind, style, comment = '',
+}) => {
+  const name = parts.join('.');
+  if (!name.trim()) {
+    return null;
+  }
+  const display = `${comment}`.trim();
+  const shown = display === name ? '' : display;
+  return Object.freeze({
+    name,
+    display: shown,
+    kind,
+    source: 'database',
+    parts: Object.freeze([...parts]),
+    style,
+    key: fold(name),
+    lastKey: fold(parts[parts.length - 1]),
+    displayKey: fold(shown),
+    rank: 0,
+  });
+};
+
+/**
+ * The text of a name in the editor: the one switch between the two rules. A plain string is a
+ * model name.
+ * @param {NameRef | string} ref
+ * @param {string} dialect           the tab's dialect, which only model names are written for
+ * @param {{opener?: string, skip?: number}} [options]
+ * @returns {string}
+ */
+export const writeName = (ref, dialect, options) => {
+  if (typeof ref === 'string') {
+    return writtenName(ref, dialect, options);
+  }
+  return ref.source === 'database'
+    ? catalogName(ref.parts, ref.style, options) : writtenName(ref.name, dialect, options);
+};
+
+/**
+ * A name as plain text, for a comment or a string: the model's own spelling, or the parts of a
+ * database name joined by '.', unquoted.
+ * @param {NameRef | string} ref
+ * @returns {string}
+ */
+export const plainName = (ref) => {
+  if (typeof ref === 'string') {
+    return ref;
+  }
+  return ref.source === 'database' ? ref.parts.join('.') : ref.name;
 };
 
 const before = (a, b) => (a.key !== b.key ? a.key < b.key : a.name < b.name);
@@ -84,6 +161,8 @@ export const nameList = (entries) => {
   });
 };
 
+const EMPTY_LIST = nameList([]);
+
 let modelMemo = null;
 
 /**
@@ -108,12 +187,52 @@ export const modelNames = (dataSource) => {
   return list;
 };
 
+const schemaOf = parts => (parts.length > 1 ? parts[parts.length - 2].toLowerCase() : null);
+const tableOf = parts => parts[parts.length - 1].toLowerCase();
+
+// One entry for a table the model and the database both have: the database's parts, source and
+// style (only the database knows how the table is spelled, and so how to reach it), the model's
+// display name. Twins are the same last part without case and schemas that agree, or one side
+// that has none (the database leaves its working schema out, and a model often holds no
+// schema). A model name the database lacks stays as it is, written by its own rule.
+const mergeTwins = (entries) => {
+  const held = new Map();
+  entries.forEach((entry) => {
+    if (entry.source === 'database') {
+      const key = tableOf(entry.parts);
+      held.set(key, (held.get(key) || []).concat(entry));
+    }
+  });
+  if (held.size === 0) {
+    return entries;
+  }
+  const lender = new Map();
+  const kept = entries.filter((entry) => {
+    if (entry.source !== 'model') {
+      return true;
+    }
+    const schema = schemaOf(entry.parts);
+    const twins = (held.get(tableOf(entry.parts)) || []).filter((other) => {
+      const there = schemaOf(other.parts);
+      return schema === null || there === null || schema === there;
+    });
+    twins.forEach(twin => !lender.has(twin) && lender.set(twin, entry));
+    return twins.length === 0;
+  });
+  return kept.map((entry) => {
+    const model = lender.get(entry);
+    return model && model.display
+      ? { ...entry, display: model.display, displayKey: model.displayKey } : entry;
+  });
+};
+
 let joinMemo = null;
 
 /**
- * One list of several sources: a name of an earlier list hides the same name (any case) of a
- * later one, so the model's display name wins over a bare name read from the database.
- * Remembers the last answer by the identity of its arguments.
+ * One list of several sources. Two entries of one source that differ only by case keep the
+ * first. A table that the model and the database both have is one entry (mergeTwins), so the
+ * popup lists it once and what is written reaches it. Remembers the last answer by the identity
+ * of its arguments.
  * @param {...NameList} lists
  * @returns {NameList}
  */
@@ -125,8 +244,49 @@ export const joinNames = (...lists) => {
     && joinMemo.lists.every((list, i) => list === lists[i])) {
     return joinMemo.list;
   }
-  const list = nameList(lists.flatMap(one => one.entries));
+  const list = nameList(mergeTwins(lists.flatMap(one => one.entries)));
   joinMemo = { lists, list };
+  return list;
+};
+
+let catalogMemo = null;
+
+/**
+ * The tables and views of a loaded catalog as a name list, source 'database'. Remembers the last
+ * answer by the identity of the view's outline and schemas, so a keystroke, and a load of
+ * something else (details, a definition), cost nothing. A schema not loaded gives nothing. The
+ * schema the connection works in gives one-part names, any other two-part names, as a person
+ * types them (reachParts).
+ * @param {{outline: Object, schemas: ReadonlyMap<string, Object>} | null} view   a CatalogView
+ * @returns {NameList}
+ */
+export const catalogNames = (view) => {
+  if (!view || view.outline.status !== 'ready') {
+    return EMPTY_LIST;
+  }
+  if (catalogMemo && catalogMemo.outline === view.outline && catalogMemo.schemas === view.schemas) {
+    return catalogMemo.list;
+  }
+  const { value: outline } = view.outline;
+  const entries = [];
+  outline.schemas.forEach((head) => {
+    const loaded = view.schemas.get(schemaKey(head.name));
+    if (!loaded || loaded.status !== 'ready') {
+      return;
+    }
+    loaded.value.groups.forEach(({ kind, state }) => {
+      if ((kind === 'table' || kind === 'view') && state.status === 'ready') {
+        state.objects.forEach(object => entries.push(catalogTableName({
+          parts: reachParts(object.ref, outline.currentSchema),
+          kind,
+          style: outline.style,
+          comment: object.comment,
+        })));
+      }
+    });
+  });
+  const list = nameList(entries);
+  catalogMemo = { outline: view.outline, schemas: view.schemas, list };
   return list;
 };
 

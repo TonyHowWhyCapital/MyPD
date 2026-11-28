@@ -14,10 +14,17 @@
 //
 // The insert lines of the first and the fifth form are wrapped in SET IDENTITY_INSERT, because
 // SQL Server refuses a value for an identity column otherwise (and in deleteInsert the DELETE
-// would already have run).
+// would already have run). PostgreSQL takes OVERRIDING SYSTEM VALUE for the same reason: an
+// identity column made GENERATED ALWAYS refuses a value without it, and the clause is accepted
+// on a serial, on an identity BY DEFAULT and on a table with neither (measured on 16).
+//
+// `rv` is not written: the driver calls it read-only, as it does a computed column. Only SQL
+// Server's driver says so. A generated column of MySQL, PostgreSQL or SQLite is written like any
+// other and the database then refuses the statement.
 //
 // A statement made from half a value must not run: a value that was not read whole is written
-// as a placeholder, and the statement stops with a syntax error until someone fills it in.
+// as a placeholder, and the statement stops with a syntax error until someone fills it in. In
+// deleteInsert the DELETE of such a row is held back the same way, or it would run alone.
 
 import { sqlLiteral } from '../testdata/sql_dialects';
 import { catalogName } from './catalog/catalog_name';
@@ -53,8 +60,6 @@ const KINDS = {};
 ].forEach(([kind, types]) => types.forEach((type) => {
   KINDS[type] = kind;
 }));
-
-const ROWVERSION = /^(timestamp|rowversion)$/i;
 
 // What `=` cannot compare, by dialect. Every other column of a row without a key is tested: a
 // WHERE that leaves a column out matches more rows than the one that was copied, while a test the
@@ -118,7 +123,8 @@ export const rowSql = (form, table, columns, rows) => {
     ...entry,
     type: columns[entry.index].typeName,
     auto: columns[entry.index].auto === true,
-    skip: mssql && ROWVERSION.test(columns[entry.index].typeName),
+    // an identity is read-only too, and whether it is written is the form's own business
+    skip: columns[entry.index].readOnly === true && columns[entry.index].auto !== true,
   }));
   const keyColumns = full.filter(entry => entry.key).sort((a, b) => a.order - b.order);
   const keyed = table.columns !== null && keyColumns.length > 0
@@ -151,6 +157,9 @@ export const rowSql = (form, table, columns, rows) => {
     const value = valueOf(entry, r);
     return value === 'NULL' ? `${name(entry)} IS NULL` : `${name(entry)} = ${value}`;
   }).join(' AND '));
+  // tests that no database accepts, for a statement that must wait for another to be completed
+  const heldTests = () => (tested.length === 0 ? '<condition>' : tested.map(
+    entry => `${name(entry)} = ${placeholder(entry.name, entry.type)}`).join(' AND '));
 
   const insertColumns = {
     insert: writable,
@@ -159,12 +168,16 @@ export const rowSql = (form, table, columns, rows) => {
   };
   const insertLine = (kind, r) => {
     const own = insertColumns[kind];
+    const override = table.dialect === 'postgresql' && own.some(entry => entry.auto)
+      ? ' OVERRIDING SYSTEM VALUE' : '';
     return own.length === 0
       ? `INSERT INTO ${table.name} (<columns>) VALUES (<values>);`
-      : `INSERT INTO ${table.name} (${own.map(name).join(', ')}) VALUES (${
+      : `INSERT INTO ${table.name} (${own.map(name).join(', ')})${override} VALUES (${
         own.map(entry => valueOf(entry, r)).join(', ')});`;
   };
-  const deleteLine = r => `DELETE FROM ${table.name} WHERE ${testsOf(r)};`;
+  const deleteLine = (r, held = false) => `DELETE FROM ${table.name} WHERE ${
+    held ? heldTests() : testsOf(r)};`;
+  const insertWaits = r => insertColumns.insert.some(entry => !isWhole(rows[r][entry.index]));
   const updateLine = (r) => {
     const free = writable.filter(entry => !entry.auto && !(keyed && tested.includes(entry)));
     const set = free.length > 0 ? free : writable;
@@ -192,7 +205,7 @@ export const rowSql = (form, table, columns, rows) => {
     insertNoAuto: () => each(r => [insertLine('insertNoAuto', r)]),
     insertNoKey: () => each(r => [insertLine('insertNoKey', r)]),
     delete: () => each(r => [deleteLine(r)]),
-    deleteInsert: () => each(r => [deleteLine(r), insertLine('insert', r)]),
+    deleteInsert: () => each(r => [deleteLine(r, insertWaits(r)), insertLine('insert', r)]),
     update: () => each(r => [updateLine(r)]),
     select: () => matching(`SELECT * FROM ${table.name}${rows.length > 1 ? '\n' : ' '}`, ';'),
     where: () => matching('', ''),

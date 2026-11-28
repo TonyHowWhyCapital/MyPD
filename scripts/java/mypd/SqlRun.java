@@ -254,6 +254,19 @@ final class SqlRun {
   }
 
   /**
+   * The driver's word that no value can be written to the column. SQL Server says so for an
+   * identity, a computed column, a rowversion and an expression; MySQL for an expression;
+   * PostgreSQL and SQLite never do (measured on the drivers in the jar).
+   */
+  private static boolean readOnly(ResultSetMetaData md, int column) {
+    try {
+      return md.isReadOnly(column);
+    } catch (SQLException | RuntimeException e) {
+      return false;
+    }
+  }
+
+  /**
    * Where the driver does not limit the rows, a result past the limit is closed, and the driver
    * then reads the rest from the wire for as long as the server sends it. A unit that is one
    * SELECT has nothing after its result that would be lost, so its statement is cancelled
@@ -277,7 +290,8 @@ final class SqlRun {
             .append(Tool.json(String.valueOf(md.getColumnLabel(i + 1))))
             .append(",\"typeName\":").append(Tool.json(type == null ? "" : type))
             .append(",\"jdbcType\":").append(types[i])
-            .append(",\"auto\":").append(autoIncrement(md, i + 1)).append('}');
+            .append(",\"auto\":").append(autoIncrement(md, i + 1))
+            .append(",\"readOnly\":").append(readOnly(md, i + 1)).append('}');
       }
       results++;
       file.beginRows(results, columns.append(']').toString());

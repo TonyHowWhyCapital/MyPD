@@ -121,10 +121,10 @@ afterAll(() => {
       no: 1,
       columns: [
         {
-          name: 'id', typeName: 'INTEGER', jdbcType: 4, auto: false,
+          name: 'id', typeName: 'INTEGER', jdbcType: 4, auto: false, readOnly: false,
         },
         {
-          name: 'name', typeName: 'TEXT', jdbcType: 12, auto: false,
+          name: 'name', typeName: 'TEXT', jdbcType: 12, auto: false, readOnly: false,
         },
       ],
       rows: [[1, 'p1'], [2, 'p2!'], [3, 'p3!']],

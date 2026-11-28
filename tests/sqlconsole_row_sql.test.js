@@ -154,29 +154,35 @@ describe('R1: which result columns are written', () => {
 });
 
 describe('R2: columns no statement can write', () => {
-  const table = tableOf('mssql', [own('id', true), own('note'), own('rv')]);
-  const columns = [col('id', INT), col('note', TEXT), col('rv', { typeName: 'timestamp', jdbcType: -2 })];
-  const given = [[1, 'a', { clipped: '0000000000000001', length: 8, binary: true }]];
+  // as the SQL Server driver marks them: an identity, a computed column and a rowversion are all
+  // read-only; the identity is also auto and is the forms' own business
+  const table = tableOf('mssql', [own('id', true), own('note'), own('calc'), own('rv')]);
+  const columns = [col('id', INT, { auto: true, readOnly: true }), col('note', TEXT),
+    col('calc', INT, { readOnly: true }),
+    col('rv', { typeName: 'timestamp', jdbcType: -2 }, { readOnly: true })];
+  const given = [[1, 'a', 2, { clipped: '0000000000000001', length: 8, binary: true }]];
 
-  test('a rowversion is out of every insert list and every set', () => {
-    expect(text('insert', table, columns, given)).toBe('INSERT INTO orders (id, note) VALUES (1, N\'a\');');
+  test('a read-only column that is not auto is out of every insert list and every set', () => {
+    expect(text('insertNoAuto', table, columns, given)).toBe('INSERT INTO orders (note) VALUES (N\'a\');');
+    expect(text('insert', table, columns, given)).toContain('INSERT INTO orders (id, note) VALUES (1, N\'a\');');
     expect(text('update', table, columns, given)).toBe('UPDATE orders SET note = N\'a\' WHERE id = 1;');
   });
 
-  test('a rowversion is out of a loose where', () => {
-    const none = tableOf('mssql', [own('id'), own('note'), own('rv')]);
+  test('it is out of a loose where', () => {
+    const none = tableOf('mssql', [own('id'), own('note'), own('calc'), own('rv')]);
     expect(text('where', none, columns, given)).toBe('WHERE id = 1 AND note = N\'a\'');
   });
 
-  test('is left only on SQL Server', () => {
-    const pg = tableOf('postgresql', [own('id', true), own('note'), own('rv')]);
-    expect(text('insert', pg, columns, given)).toMatch(/\(id, note, rv\)/);
+  test('a key that is read-only is still what a keyed where tests', () => {
+    const keyed = tableOf('mssql', [own('calc', true), own('note')]);
+    expect(text('delete', keyed, [columns[1], columns[2]], [['a', 2]])).toBe('DELETE FROM orders WHERE calc = 2;');
   });
 
-  test('type names rowversion in any case are left out too', () => {
-    const rv = [col('id', INT), col('rv', { typeName: 'ROWVERSION', jdbcType: -2 })];
-    const t = tableOf('mssql', [own('id', true), own('rv')]);
-    expect(text('insert', t, rv, [[1, null]])).toBe('INSERT INTO orders (id) VALUES (1);');
+  test('a type name says nothing: only the driver\'s word counts', () => {
+    const plain = [col('id', INT), col('rv', { typeName: 'timestamp', jdbcType: 93 })];
+    const pg = tableOf('postgresql', [own('id', true), own('rv')]);
+    expect(text('insert', pg, plain, [[1, '2024-01-02 03:04:05']]))
+      .toBe('INSERT INTO orders (id, rv) VALUES (1, \'2024-01-02 03:04:05\');');
   });
 });
 
@@ -344,6 +350,47 @@ describe('R7: no column left, update fallback', () => {
     const table = tableOf('sqlite', [own('a'), own('b')]);
     expect(text('update', table, [col('a', INT), col('b', INT)], [[1, 2]]))
       .toBe('UPDATE orders SET a = 1, b = 2 WHERE a = 1 AND b = 2;');
+  });
+});
+
+describe('R10: PostgreSQL identity', () => {
+  const pg = tableOf('postgresql', ORDERS);
+
+  test('an insert that names an auto column overrides the system value', () => {
+    expect(text('insert', pg, orderColumns, [row]))
+      .toBe('INSERT INTO orders (id, note, qty) OVERRIDING SYSTEM VALUE VALUES (7, \'it\'\'s\', 3);');
+    expect(text('deleteInsert', pg, orderColumns, [row]).split('\n')[1])
+      .toBe('INSERT INTO orders (id, note, qty) OVERRIDING SYSTEM VALUE VALUES (7, \'it\'\'s\', 3);');
+  });
+
+  test('not when no auto column is named, and not on other dialects', () => {
+    expect(text('insertNoAuto', pg, orderColumns, [row])).toBe('INSERT INTO orders (note, qty) VALUES (\'it\'\'s\', 3);');
+    expect(text('insert', tableOf('mysql', ORDERS), orderColumns, [row])).not.toMatch(/OVERRIDING/);
+    expect(text('insert', tableOf('sqlite', ORDERS), orderColumns, [row])).not.toMatch(/OVERRIDING/);
+  });
+});
+
+describe('R11: a row of deleteInsert whose insert cannot run', () => {
+  // elsewhere than SQL Server each line is a statement of its own: the DELETE would run and the
+  // INSERT after it would stop at its placeholder, and the row would be gone
+  test('its delete cannot run either: what it tests stands as placeholders', () => {
+    const table = tableOf('sqlite', [own('id', true), own('doc')]);
+    const columns = [col('id', INT), col('doc', TEXT)];
+    const out = sql('deleteInsert', table, columns, [[1, { clipped: 'ab', length: 50000 }], [2, 'whole']]);
+    expect(out.text).toBe([
+      'DELETE FROM orders WHERE id = <id int>;',
+      'INSERT INTO orders (id, doc) VALUES (1, <doc varchar>);',
+      'DELETE FROM orders WHERE id = 2;',
+      'INSERT INTO orders (id, doc) VALUES (2, \'whole\');',
+    ].join('\n'));
+    expect(out.notes.cut).toBe(1);
+  });
+
+  test('a plain delete of the same row runs: it loses nothing that an insert would put back', () => {
+    const table = tableOf('sqlite', [own('id', true), own('doc')]);
+    const columns = [col('id', INT), col('doc', TEXT)];
+    expect(text('delete', table, columns, [[1, { clipped: 'ab', length: 50000 }]]))
+      .toBe('DELETE FROM orders WHERE id = 1;');
   });
 });
 

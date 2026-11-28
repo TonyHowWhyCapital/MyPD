@@ -1,10 +1,11 @@
 /**
  * @jest-environment jsdom
  */
+import { act, Simulate } from 'react-dom/test-utils';
 import { mouseDownOn } from './resultgrid_fake';
 import {
-  cell, cleanUp, click, corner, enter, lit, mark, mount, names, number, picked, release,
-  ringed, setPlatform, shade, showNewResult, sortById, moveIdLast,
+  cell, cleanUp, click, corner, dataTransfer, enter, headOf, holder, lit, mark, mount, names,
+  number, picked, release, ringed, setPlatform, shade, showNewResult, sortById, moveIdLast,
 } from './resultgrid_select_fake';
 
 /* eslint-disable global-require */
@@ -311,5 +312,72 @@ describe('a drag', () => {
     mouseDownOn(number(1));
     enter(number(3), 0);
     expect(lit()).toEqual(['2']);
+  });
+});
+
+describe('D1: a column lands where the bar was shown', () => {
+  const start = (from) => {
+    const transfer = dataTransfer();
+    act(() => Simulate.dragStart(headOf(from), { dataTransfer: transfer }));
+    return transfer;
+  };
+  const header = () => holder().querySelector('.chiner-resultgrid-head');
+
+  test('a drop on the header itself lands by the heading marked last', () => {
+    mount();
+    const transfer = start('id');
+    act(() => Simulate.dragOver(headOf('name'), { dataTransfer: transfer }));
+    act(() => Simulate.drop(header(), { dataTransfer: transfer }));
+    expect(names()).toEqual(['name', 'id', 'kind']);
+  });
+
+  test('a drop on a heading the scroll brought under the pointer, with no dragover yet, lands by the marked one', () => {
+    mount();
+    const transfer = start('id');
+    act(() => Simulate.dragOver(headOf('name'), { dataTransfer: transfer }));
+    expect(headOf('name').className).toContain('drop-after');
+    act(() => Simulate.drop(headOf('kind'), { dataTransfer: transfer }));
+    expect(names()).toEqual(['name', 'id', 'kind']);
+  });
+
+  test('the bar stays on the marked heading while the pointer moves inside the header', () => {
+    mount();
+    const transfer = start('id');
+    act(() => Simulate.dragOver(headOf('name'), { dataTransfer: transfer }));
+    act(() => Simulate.dragLeave(headOf('name'), { relatedTarget: headOf('kind') }));
+    expect(headOf('name').className).toContain('drop-after');
+    act(() => Simulate.dragOver(headOf('kind'), { dataTransfer: transfer }));
+    expect(headOf('name').className).not.toMatch(/drop-/);
+    expect(headOf('kind').className).toContain('drop-after');
+  });
+
+  test('with no heading marked a drop lands by the heading under the pointer', () => {
+    mount();
+    const transfer = start('id');
+    act(() => Simulate.drop(headOf('kind'), { dataTransfer: transfer }));
+    expect(names()).toEqual(['name', 'kind', 'id']);
+  });
+
+  test('over its own heading the bar goes and a drop moves nothing', () => {
+    const seen = jest.fn();
+    mount({ seen });
+    const transfer = start('id');
+    act(() => Simulate.dragOver(headOf('name'), { dataTransfer: transfer }));
+    act(() => Simulate.dragOver(headOf('id'), { dataTransfer: transfer }));
+    expect(headOf('name').className).not.toMatch(/drop-/);
+    act(() => Simulate.drop(headOf('id'), { dataTransfer: transfer }));
+    expect(names()).toEqual(['id', 'name', 'kind']);
+    expect(seen).not.toHaveBeenCalled();
+  });
+
+  test('the header takes the drag in: a dragenter of a column is canceled, of anything else not', () => {
+    mount();
+    const outside = jest.fn();
+    act(() => Simulate.dragEnter(headOf('kind'), { preventDefault: outside }));
+    expect(outside).not.toHaveBeenCalled();
+    const transfer = start('id');
+    const inside = jest.fn();
+    act(() => Simulate.dragEnter(headOf('kind'), { dataTransfer: transfer, preventDefault: inside }));
+    expect(inside).toHaveBeenCalled();
   });
 });

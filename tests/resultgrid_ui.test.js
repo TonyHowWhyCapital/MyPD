@@ -194,3 +194,19 @@ describe('C4, C5: what is drawn again', () => {
     expect(drawn).not.toHaveBeenCalled();
   });
 });
+
+describe('C3: a column resized while the grid goes', () => {
+  test('leaves no listener: moving on sets no state of the grid that is gone', () => {
+    const errors = jest.spyOn(console, 'error').mockImplementation(() => {});
+    mount();
+    const resizer = container.querySelector('.chiner-resultgrid-head-cell .chiner-resultgrid-resizer');
+    act(() => Simulate.mouseDown(resizer, { clientX: 100 }));
+    act(() => {
+      ReactDOM.unmountComponentAtNode(container);
+    });
+    document.dispatchEvent(new MouseEvent('mousemove', { clientX: 190, bubbles: true }));
+    document.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
+    expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
+  });
+});

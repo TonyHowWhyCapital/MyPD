@@ -219,6 +219,15 @@ describe('the keys of the tree', () => {
 });
 
 describe('when it cannot be read', () => {
+  test('a failure the tool has words for is said in them, the database\'s own message after', async () => {
+    mount();
+    await settle();
+    fake.log.outline[0].reject(failure('LOGIN_FAILED', 'FATAL: password authentication failed'));
+    await settle();
+    expect(labels()).toEqual([
+      'Main', '讀取失敗：登入失敗，請檢查帳號與密碼（FATAL: password authentication failed）重試']);
+  });
+
   test('the tree says why, Retry reads again, and the editor works', async () => {
     const ace = mount();
     await settle();

@@ -33,7 +33,7 @@ import { detailsOf } from '../../../../lib/sqlconsole/catalog/wait';
 import {
   asksOf, initialExpanded, nodeId, visibleRows,
 } from '../../../../lib/sqlconsole/catalog/rows';
-import { useCatalogView } from './useCatalog';
+import { failureText, useCatalogView } from './useCatalog';
 import CatalogTree from './CatalogTree';
 import { openSourceDialog } from './SourceDialog';
 import './style/index.less';
@@ -72,7 +72,7 @@ const PERFORM = {
     const now = storeView(key);
     if (details.status !== 'ready' || !now || now.outline.status !== 'ready') {
       Message.error({
-        title: tr('note.failed', { message: details.failure ? details.failure.message : '' }),
+        title: tr('note.failed', { message: details.failure ? failureText(details.failure) : '' }),
       });
       return;
     }
@@ -284,6 +284,7 @@ const CatalogSidebar = ({
       : <React.Fragment>
         <div className={`${base}-head`}>
           <Icon type='fa-database'/>
+          <span className={`${base}-title`}/>
           <Icon type='fa-angle-double-left' className={`${base}-action`} title={tr('fold')} onClick={() => onFold(true)}/>
         </div>
         <div className={`${base}-empty`}>{tr(absent)}</div>

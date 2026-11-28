@@ -7,7 +7,10 @@
 /* eslint-disable global-require */
 const R = require('react');
 
-const lookup = (id, data) => `${require('lodash').get(require('../src/lang').default.zhTW, id, `MISSING:${id}`)}`
+// as FormatMessage.string: a text that is missing is the defaultMessage it was asked with (some
+// callers ask with '' to learn whether a text exists). Asked without one, the id shows as MISSING
+const lookup = (id, data, fallback = `MISSING:${id}`) => `${
+  require('lodash').get(require('../src/lang').default.zhTW, id, fallback)}`
   .replace(/\{(\w+)\}/g, (all, k) => (data && data[k] !== undefined ? data[k] : all));
 
 // a stand-in for ace: text, a selection of offsets, and what the tab does to it
@@ -110,7 +113,7 @@ export const componentsMock = () => {
     return R.createElement('div', { className: 'fake-ace' });
   };
   return {
-    FormatMessage: { string: ({ id, data }) => lookup(id, data) },
+    FormatMessage: { string: ({ id, data, defaultMessage }) => lookup(id, data, defaultMessage) },
     Button: ({ children, onClick, disable }) => R.createElement('button', {
       className: 'btn', disabled: !!disable, onClick: e => !disable && onClick && onClick(e),
     }, children),

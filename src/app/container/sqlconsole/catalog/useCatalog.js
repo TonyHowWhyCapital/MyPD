@@ -6,6 +6,7 @@
 //   useCatalogView(key)                                hear its changes, and read its view
 //   useStaleAfterRun(runState, getDataSource, projectFile)
 //   catalogNamesOf(key)                                the database names the completer joins
+//   failureText(failure)                               what a failed call says
 //
 // React 16.8 has no useSyncExternalStore: the view is read from the store on render and a
 // subscription forces a render when the entry changes.
@@ -15,6 +16,8 @@ import {
 } from 'react';
 import { pickConn } from '../../tools/testdata/generate/connInfo';
 import { databaseOf } from '../target';
+import { errorCodeText, isCheckCode } from '../../tools/testdata/rules/queryText';
+import { say } from '../../tools/testdata/rules/i18n';
 import { NOT_OFFERED } from '../../../../lib/sqlconsole/catalog/model';
 import { catalogKeyOfPlan, catalogTarget } from '../../../../lib/sqlconsole/catalog/target';
 import {
@@ -106,3 +109,18 @@ export const useStaleAfterRun = (runState, getDataSource, projectFile) => {
  * @param {string|null} key
  */
 export const catalogNamesOf = key => catalogNames(key ? view(key) : null);
+
+/**
+ * What a failed call says: the code in the user's words where the tool has words for it (the
+ * same ones the result panel uses for a run that failed), then the message itself, which stays
+ * visible because it is the database's own. A code without words says only the message.
+ * @param {import('../../../../lib/sqlconsole/catalog/model').Failure} failure
+ * @returns {string}
+ */
+export const failureText = ({ code, message }) => {
+  const known = isCheckCode(say, code) ? errorCodeText(say, code) : '';
+  if (!known) {
+    return message;
+  }
+  return message && message !== code ? `${known}（${message}）` : known;
+};

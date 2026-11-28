@@ -26,6 +26,7 @@ import { addDomResize, removeDomResize } from '../../../../lib/listener';
 import { FOLDERS, KIND, NODE_ICONS } from '../../../../lib/sqlconsole/catalog/kinds';
 import { CANCELLED } from '../../../../lib/sqlconsole/catalog/model';
 import { keyMove } from '../../../../lib/sqlconsole/catalog/rows';
+import { failureText } from './useCatalog';
 
 export const ROW_HEIGHT = 22;
 const INDENT = 14;
@@ -71,8 +72,8 @@ const Note = ({ row, base, on }) => {
     const cancelled = note.failure.code === CANCELLED;
     return <React.Fragment>
       <Icon type={NODE_ICONS.failed} className={`${base}-failed`}/>
-      <span className={`${base}-note-text`} title={note.failure.message}>
-        {cancelled ? tr('note.cancelled') : tr('note.failed', { message: note.failure.message })}
+      <span className={`${base}-note-text`} title={failureText(note.failure)}>
+        {cancelled ? tr('note.cancelled') : tr('note.failed', { message: failureText(note.failure) })}
       </span>
       {link('retry', () => on.ask(note.retry))}
     </React.Fragment>;

@@ -18,7 +18,7 @@ import { Copy } from '../../../../lib/event_tool';
 import { CANCELLED, objectId, refLabel } from '../../../../lib/sqlconsole/catalog/model';
 import { NODE_ICONS } from '../../../../lib/sqlconsole/catalog/kinds';
 import { ask } from '../../../../lib/sqlconsole/catalog/store';
-import { useCatalogView } from './useCatalog';
+import { failureText, useCatalogView } from './useCatalog';
 
 const tr = (id, data) => FormatMessage.string({ id: `sqlConsole.catalog.${id}`, data });
 
@@ -56,7 +56,7 @@ export const SourceBody = ({ targetKey, object, shell }) => {
     return <div className={`${base} ${base}-wait`}>
       <Icon type={NODE_ICONS.failed}/>
       <span className={`${base}-message`}>
-        {cancelled ? tr('note.cancelled') : tr('note.failed', { message: load.failure.message })}
+        {cancelled ? tr('note.cancelled') : tr('note.failed', { message: failureText(load.failure) })}
       </span>
       {link('retry', () => ask(targetKey, { type: 'retry', request }, shell))}
     </div>;

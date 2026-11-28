@@ -145,8 +145,6 @@ const SqlConsole = ({
     return 'started';
   };
   const requestRun = () => aceRef.current && requestPlan(readSource(aceRef.current));
-  const runRef = useRef(requestRun);
-  runRef.current = requestRun;
 
   // What the editor's table names read, at the moment they read it: the latest model (a closure
   // from onLoad would keep the first one), the names of the database the tab points at, and the
@@ -230,7 +228,7 @@ const SqlConsole = ({
     setLayout(next);
     setUiState(LAYOUT_KEY, next);
   };
-  useRunKey(rootRef, hasConn, () => runRef.current());
+  useRunKey(rootRef, hasConn, requestRun);
   const button = runButton(run.state);
   if (!hasConn) {
     return <div className={base}>

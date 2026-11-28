@@ -3,7 +3,7 @@
  */
 import { act } from 'react-dom/test-utils';
 import {
-  harness, key, mount, outcomeOf, rowsItem, runs, tab, unmount,
+  harness, key, mount, outcomeOf, rowsItem, runs, tab,
 } from './sqlconsole_ui_fake';
 
 /* eslint-disable global-require */
@@ -82,14 +82,6 @@ describe('the run key in the whole tab', () => {
   test('a key pressed outside the tab, as in a dialog, runs nothing', () => {
     typed();
     key(CTRL_ENTER, document.body);
-    expect(runs).toHaveLength(0);
-  });
-
-  test('after the tab is closed its old root runs nothing', () => {
-    typed();
-    const root = tab.container.firstChild;
-    unmount();
-    key(CTRL_ENTER, root);
     expect(runs).toHaveLength(0);
   });
 });

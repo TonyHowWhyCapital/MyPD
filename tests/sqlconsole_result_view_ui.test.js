@@ -289,3 +289,30 @@ describe('the results of one run in the panel', () => {
     expect(drawnFirstColumn()).toEqual(['3', '1', '2', 'NULL', '10']);
   });
 });
+
+describe('D3: the bar links leave the focus on the grid', () => {
+  const cellOf = text => Array.from(container.querySelectorAll('.chiner-resultgrid-cell'))
+    .find(c => c.textContent === text);
+  // a real mousedown, whose default the browser would act on by moving the focus
+  const mouseDown = (el) => {
+    const e = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+    act(() => {
+      el.dispatchEvent(e);
+    });
+    return e;
+  };
+
+  test.each(['最適欄寬', '清除排序', '還原欄位'])('%s takes no focus, and Ctrl+C then copies the selection', (text) => {
+    mount();
+    arrange();
+    const grid = container.querySelector('.chiner-resultgrid');
+    grid.focus();
+    act(() => Simulate.mouseDown(cellOf('bb'), { button: 0 }));
+    expect(mouseDown(barItem(text)).defaultPrevented).toBe(true);
+    click(barItem(text));
+    expect(document.activeElement).toBe(grid);
+    act(() => Simulate.keyDown(document.activeElement, { key: 'c', ctrlKey: true }));
+    expect(Copy).toHaveBeenCalledTimes(1);
+    expect(Copy.mock.calls[0][0]).toBe('bb');
+  });
+});

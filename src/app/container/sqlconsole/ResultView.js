@@ -25,6 +25,10 @@ const gridTr = id => FormatMessage.string({ id: `gridView.${id}` });
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
+// a link of the bar acts on the grid and leaves the focus there, so Cmd+C still copies the
+// selection after it
+const keepFocus = e => e.preventDefault();
+
 /**
  * @param {{item: {no: number, columns: Object[], rows: Array[], cut: string|null}, plan: Object,
  *   unit: number, at: number, count: number|null, catalogRef: {current: Object},
@@ -71,17 +75,23 @@ const ResultView = ({
   return <div className={base}>
     <div className={`${base}-bar`}>
       <span className={`${base}-count`}>{tr('rowCount', { count: rows.length })}</span>
-      <a className={`${base}-link`} onClick={() => actions.current && actions.current.fitAll()}>
+      <a
+        className={`${base}-link`}
+        onMouseDown={keepFocus}
+        onClick={() => actions.current && actions.current.fitAll()}
+      >
         {gridTr('fitAll')}
       </a>
       {view.sorts.length > 0 && <a
         className={`${base}-link`}
+        onMouseDown={keepFocus}
         onClick={() => setView({ ...view, sorts: [] })}
       >
         {gridTr('clearSort')}
       </a>}
       {isMoved(view) && <a
         className={`${base}-link`}
+        onMouseDown={keepFocus}
         onClick={() => setView({ ...view, order: plainView(columns.length).order })}
       >
         {gridTr('reset')}

@@ -8,6 +8,9 @@ if (platform === 'json') {
   win = require('@electron/remote').getCurrentWindow();
 }
 
+// The renderer's end of the close gate (src/close_gate.js); null on the web build.
+export const closeGateIpc = () => (platform === 'json' ? require('electron').ipcRenderer : null);
+
 // 1.最小化
 export const minimize = () => {
   if (process.platform === 'darwin') {

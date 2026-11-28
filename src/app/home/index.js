@@ -6,6 +6,8 @@ import { fail, pageType, READING} from '../../lib/variable';
 import Main from '../main';
 import Home from './Home';
 import {getPrefix} from '../../lib/prefixUtil';
+import { closeGateIpc } from '../../lib/electron-window-opt';
+import { connectCloseGate } from '../../lib/close_guard';
 
 export default React.memo(({prefix, open, create, rename, updateHistory, openTemplate,
                              ...restProps}) => {
@@ -38,6 +40,13 @@ export default React.memo(({prefix, open, create, rename, updateHistory, openTem
       _open(decodeURI(childPath), READING);
     }
   }, []);
+  // The read-only child window is never gated; the hello also carries the texts of the
+  // "not responding" box, so it is sent again when the language changes.
+  useEffect(() => {
+    if (!childPath) {
+      connectCloseGate(closeGateIpc());
+    }
+  }, [lang]);
   return <Loading visible={restProps?.common.loading} title={restProps?.common.title}>
     <ToolBar
       mode={restProps?.mode}

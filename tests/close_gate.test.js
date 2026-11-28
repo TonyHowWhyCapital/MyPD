@@ -439,6 +439,13 @@ describe('the file itself', () => {
     expect(text).not.toMatch(/require\(['"]electron['"]\)/);
   });
 
+  test('uses the same channel names as the page, which cannot require this file in a packaged build', () => {
+    const page = fs.readFileSync(path.join(__dirname, '../src/lib/close_guard.js'), 'utf8');
+    const block = page.slice(page.indexOf('const CH = {'), page.indexOf('};', page.indexOf('const CH = {')));
+    const pageChannels = [...block.matchAll(/(\w+): '([^']+)'/g)].reduce((all, [, key, name]) => ({ ...all, [key]: name }), {});
+    expect(pageChannels).toEqual(CHANNELS);
+  });
+
   test('is copied beside main.js by the production build', () => {
     const config = fs.readFileSync(path.join(__dirname, '../config/webpack.pro.config.js'), 'utf8');
     expect(config).toMatch(/src\/close_gate\.js/);

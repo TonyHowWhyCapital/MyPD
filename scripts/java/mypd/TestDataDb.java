@@ -103,12 +103,7 @@ final class TestDataDb implements AutoCloseable {
         // one multi-row INSERT per batch instead of one round trip per row (about 10 times faster)
         props.setProperty("rewriteBatchedStatements", "true");
       }
-      if (secretUrl.toLowerCase(Locale.ROOT).startsWith("jdbc:sqlite:")
-          && "catalog".equals(TestDataJson.str(p, "mode"))) {
-        // SQLITE_OPEN_READONLY: read only from the open on, and a path that is not there is a
-        // failure, where the default makes an empty database file of it
-        props.setProperty("open_mode", "1");
-      }
+      Catalog.openToRead(p, secretUrl, props);
       conn = DriverManager.getConnection(secretUrl, props);
     } catch (SQLException e) {
       String code = classify(e);

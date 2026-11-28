@@ -172,6 +172,19 @@ final class Catalog {
     }
   }
 
+  /**
+   * What the catalog mode adds to the properties a connection is opened with. SQLite gets
+   * SQLITE_OPEN_READONLY: read only from the open on, and a path that is not there is a failure,
+   * where the default makes an empty database file of it. setReadOnly comes too late for that
+   * driver.
+   */
+  static void openToRead(Map<String, Object> p, String url, java.util.Properties props) {
+    if ("catalog".equals(TestDataJson.str(p, "mode"))
+        && url.toLowerCase(Locale.ROOT).startsWith("jdbc:sqlite:")) {
+      props.setProperty("open_mode", "1");
+    }
+  }
+
   /** Daemon thread: reads standard input to its end, then halts the JVM. */
   static void watchInput() {
     Thread listener = new Thread(() -> {

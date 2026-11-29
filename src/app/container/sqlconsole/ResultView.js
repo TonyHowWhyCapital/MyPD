@@ -32,7 +32,8 @@ const keepFocus = e => e.preventDefault();
 /**
  * @param {{item: {no: number, columns: Object[], rows: Array[], cut: string|null}, plan: Object,
  *   unit: number, at: number, count: number|null, catalogRef: {current: Object},
- *   kept: {view: Object, widths: number[]}|undefined,
+ *   kept: {view: Object, widths: number[], selection: Object|null,
+ *     scroll: {left: number, top: number}}|undefined,
  *   onKeep: (no: number, patch: Object) => void}} props
  *   item: one `rows` item of lib/sqlconsole/model.js; unit, at, count: the unit it came from and
  *   where it stands among that unit's result sets (count null: the unit was cut short);
@@ -52,6 +53,8 @@ const ResultView = ({
     onKeep && onKeep(no, { view });
   }, [view]);
   const onWidths = useCallback(widths => onKeep && onKeep(no, { widths }), [onKeep, no]);
+  const onSelection = useCallback(selection => onKeep && onKeep(no, { selection }), [onKeep, no]);
+  const onScrollAt = useCallback(scroll => onKeep && onKeep(no, { scroll }), [onKeep, no]);
   // sorting is done once per sort, not per render
   const order = useMemo(() => rowOrder(view.sorts, columns, rows), [view.sorts, columns, rows]);
   const actions = useRef(null);
@@ -112,6 +115,10 @@ const ResultView = ({
         actions={actions}
         initialWidths={kept && kept.widths}
         onWidths={onWidths}
+        initialSelection={kept && kept.selection}
+        onSelection={onSelection}
+        initialScroll={kept && kept.scroll}
+        onScrollAt={onScrollAt}
         cut={cut}
         onExport={onExport}
         rowMenu={rowMenu}

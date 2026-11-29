@@ -15,7 +15,7 @@
 // (Shift, a drag) looks at the drawn order, once, when it is made. A selection is never changed:
 // every operation gives a new one, so a Set or a Map may be shared by two of them. The records of
 // a range share one set of columns, so 10,000 rows by 50 columns is 10,000 entries, not 500,000.
-import { cellText, resultText, rowText } from './cells';
+import { copyText, resultText, rowText } from './cells';
 import {
   drawnOrder, shownColumns, shownRow, shownRows,
 } from './grid_view';
@@ -188,6 +188,47 @@ export const holds = (selection, row, col) => {
 export const holdsRow = (selection, row) => !!selection
   && (selection.kind === 'all' || (selection.kind === 'rows' && selection.rows.has(row)));
 
+/**
+ * Every cell of one column: a selection of cells of every record, sharing one set, the anchor on
+ * the first line drawn.
+ * @param {Object} shape
+ * @param {number} col
+ * @returns {Object|null}  null: there are no rows
+ */
+export const columnCells = (shape, col) => {
+  const drawn = drawnOrder(shape.rows, shape.rowCount);
+  if (drawn.length === 0) {
+    return null;
+  }
+  const shared = new Set([col]);
+  return {
+    kind: 'cells',
+    cells: new Map(drawn.map(row => [row, shared])),
+    anchor: { row: drawn[0], col },
+  };
+};
+
+/** @returns {boolean} the record holds a selected cell; rows and all hold none */
+export const holdsCellIn = (selection, row) => !!selection && selection.kind === 'cells'
+  && selection.cells.has(row);
+
+const NO_COLUMNS = new Set();
+
+/**
+ * The columns that hold a selected cell. The records of a range share one set, so each distinct
+ * set is read once: 10,000 records of a range cost one set's columns.
+ * @param {Object|null} selection
+ * @returns {ReadonlySet<number>}  empty for rows, all and nothing
+ */
+export const cellColumns = (selection) => {
+  if (!selection || selection.kind !== 'cells') {
+    return NO_COLUMNS;
+  }
+  const found = new Set();
+  new Set(selection.cells.values()).forEach(columns => columns.forEach(col => found.add(col)));
+  return found;
+};
+
 /** @returns {boolean} a right click on the target is inside the selection */
 export const covers = (selection, target) => {
   if (!selection) {
@@ -246,6 +287,7 @@ export const rowsText = (selection, view, order, rows) => (
  *   rows   those records, each as one line, no header
  *   cells  each record's selected cells in the shown column order, a record to a line; one cell
  *          alone is its value as it is, several are quoted as rowText quotes them
+ * NULL is written NULL everywhere (copyText of cells.js).
  * @param {Object|null} selection
  * @param {{order: number[]}} view
  * @param {number[]|null} order  rowOrder of the same rows
@@ -267,6 +309,6 @@ export const selectionText = (selection, view, order, columns, rows) => {
     view.order.filter(col => selection.cells.get(row).has(col)).map(col => rows[row][col])
   ));
   return lines.length === 1 && lines[0].length === 1
-    ? cellText(lines[0][0])
+    ? copyText(lines[0][0])
     : lines.map(rowText).join('\n');
 };

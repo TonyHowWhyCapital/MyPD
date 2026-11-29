@@ -24,21 +24,27 @@ const isClipped = cell => cell !== null && typeof cell === 'object';
 const isPartial = cell => isClipped(cell)
   && (cell.binary ? cell.clipped.length < 2 * cell.length : cell.clipped.length < cell.length);
 
-/**
- * The plain text of a cell, as copy and export give it: NULL is empty, a clipped value is what
- * there is of it, binary is its hex after `0x`, booleans are true and false.
- * @param {Cell} cell
- * @returns {string}
- */
-export const cellText = (cell) => {
-  if (cell === null || cell === undefined) {
-    return '';
-  }
+const isNull = cell => cell === null || cell === undefined;
+
+// What the grid draws for NULL, and what a copy writes for it, as SQL Server Management Studio
+// copies it: pasted, a NULL is then told from an empty text. A file keeps NULL an empty field.
+export const NULL_TEXT = 'NULL';
+
+// the text of a value that is not NULL: a clipped value is what there is of it, binary is its hex
+// after `0x`, booleans are true and false
+const valueText = (cell) => {
   if (isClipped(cell)) {
     return cell.binary ? `0x${cell.clipped}` : cell.clipped;
   }
   return `${cell}`;
 };
+
+/**
+ * The plain text of a cell as a copy writes it: NULL is NULL, an empty text is empty.
+ * @param {Cell} cell
+ * @returns {string}
+ */
+export const copyText = cell => (isNull(cell) ? NULL_TEXT : valueText(cell));
 
 /**
  * What the grid draws.
@@ -52,12 +58,12 @@ export const cellText = (cell) => {
  *   0 for a value that was not clipped
  */
 export const displayCell = (cell, column) => {
-  if (cell === null || cell === undefined) {
+  if (isNull(cell)) {
     return {
-      text: 'NULL', kind: 'null', align: 'left', full: '', partial: false, length: 0,
+      text: NULL_TEXT, kind: 'null', align: 'left', full: '', partial: false, length: 0,
     };
   }
-  const full = cellText(cell);
+  const full = valueText(cell);
   if (isClipped(cell)) {
     const partial = isPartial(cell);
     return {
@@ -71,9 +77,10 @@ export const displayCell = (cell, column) => {
   }
   const numeric = typeof cell === 'number'
     || (typeof cell === 'string' && !!column && NUMERIC_TYPES.includes(column.jdbcType));
+  const kind = numeric ? 'number' : 'text';
   return {
     text: full,
-    kind: typeof cell === 'boolean' ? 'boolean' : (numeric ? 'number' : 'text'),
+    kind: typeof cell === 'boolean' ? 'boolean' : kind,
     align: numeric ? 'right' : 'left',
     full,
     partial: false,
@@ -86,14 +93,14 @@ export const displayCell = (cell, column) => {
 const field = text => (/[\t\r\n"]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text);
 
 /**
- * One row as tab separated text, without a header.
+ * One row as tab separated text for a copy, without a header.
  * @param {Cell[]} row
  * @returns {string}
  */
-export const rowText = row => row.map(cell => field(cellText(cell))).join('\t');
+export const rowText = row => row.map(cell => field(copyText(cell))).join('\t');
 
 /**
- * The whole result as tab separated text: the header line, then every row.
+ * The whole result as tab separated text for a copy: the header line, then every row.
  * @param {Column[]} columns
  * @param {Cell[][]} rows
  * @returns {string}
@@ -103,8 +110,9 @@ export const resultText = (columns, rows) => [
   ...rows.map(rowText),
 ].join('\n');
 
-// A file is read without the grid beside it: a value that is not all there says so
-const exportText = cell => `${cellText(cell)}${isPartial(cell) ? '…' : ''}`;
+// A file is read without the grid beside it: a value that is not all there says so. NULL is an
+// empty field, as CSV and a spreadsheet's empty cell hold it.
+const exportText = cell => (isNull(cell) ? '' : `${valueText(cell)}${isPartial(cell) ? '…' : ''}`);
 
 /**
  * The matrix `toCsv` and `toXlsx` of lib/grid_export.js take: the column names, then the rows.

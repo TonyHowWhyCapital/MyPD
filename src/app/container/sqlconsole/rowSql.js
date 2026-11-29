@@ -4,7 +4,7 @@ import { tokensOf } from '../../../lib/ddl_statements';
 import { plainColumns, statementOfResult, tableOfQuery } from '../../../lib/sqlconsole/result_table';
 import { rowSql } from '../../../lib/sqlconsole/row_sql';
 import { DEFAULT_STYLES } from '../../../lib/sqlconsole/catalog/model';
-import { tableOf } from '../../../lib/sqlconsole/catalog/wait';
+import { tableAfterRefresh, tableOf } from '../../../lib/sqlconsole/catalog/wait';
 
 /**
  * Where the rows of a result set came from, as far as the run tells: the statement's table,
@@ -64,7 +64,7 @@ export const catalogKeyFor = (plan, target) => (target && plan.conn.key === targ
 
 /**
  * The SQL of `form` for `rows`, with the table's columns and key read from the catalog when
- * there is one.
+ * there is one. A name the catalog does not hold is looked up again after one refresh of it.
  * @param {string} form
  * @param {{origin: Object, dialect: string, columns: Object[], rows: Array[]}} of
  * @param {{key: string|null, shell: Object}} catalog   key null: no catalog for this run
@@ -79,8 +79,12 @@ export const writeRows = async (form, of, catalog) => {
   } = of;
   let found = null;
   if (catalog.key) {
-    found = await tableOf(catalog.key, origin.ref ? { ref: origin.ref }
-      : { parts: origin.parts, quoted: origin.quoted }, { shell: catalog.shell });
+    const named = origin.ref ? { ref: origin.ref } : { parts: origin.parts, quoted: origin.quoted };
+    found = await tableOf(catalog.key, named, { shell: catalog.shell });
+    // a table made after the tree was read: the catalog is read again once, as its refresh does
+    if (!origin.ref && found.failure && found.failure.code === 'NOT_FOUND') {
+      found = await tableAfterRefresh(catalog.key, named, { shell: catalog.shell }, found);
+    }
   }
   const outline = found && found.outline;
   const table = {

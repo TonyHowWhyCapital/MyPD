@@ -25,11 +25,13 @@ import sharedSettings from './ext/sharedSettings';
 import ddlImport from './ext/ddlImport';
 import sqlConsole from './ext/sqlConsole';
 import closeGuard from './ext/closeGuard';
+import resultGrid from './ext/resultGrid';
 
 // 每个扩展功能的语言包独占一个顶层命名空间
 const ext = [impact, modelCompare, dbObject, report, entityTemplate, pdm, dbConnImport, modelEdit,
   gridView, dbDatabase, groupNew, guard, testDataRule, testDataRuleEn, testData, testDataEn,
-  testDataQuery, testDataQueryEn, glossary, projectExplorer, sharedSettings, ddlImport, sqlConsole, closeGuard];
+  testDataQuery, testDataQueryEn, glossary, projectExplorer, sharedSettings, ddlImport, sqlConsole,
+  closeGuard, resultGrid];
 const merge = (base, lang) => ext.reduce((p, n) => ({...p, ...n[lang]}), base);
 
 export default {

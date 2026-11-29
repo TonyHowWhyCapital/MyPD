@@ -2251,6 +2251,20 @@ export default {
       "list.sectionNotTable": "清單報告的章節必須輸出單張表格"
     }
   },
+  "resultGrid": {
+    "head": {
+      "sortAsc": "遞增排序",
+      "sortDesc": "遞減排序",
+      "unsort": "取消這欄的排序",
+      "clearSorts": "清除全部排序",
+      "selectColumn": "選取整欄",
+      "copyName": "複製欄名",
+      "fitColumn": "最適欄寬（這一欄）",
+      "fitAll": "全部欄位最適欄寬",
+      "reset": "還原欄位"
+    },
+    "copyAsSql": "複製成 SQL"
+  },
   "sharedSettings": {
     "note": "這些設定由這台電腦上的所有專案共用",
     "diffTitle": "這個專案的設定與共用設定不同",
@@ -2338,13 +2352,13 @@ export default {
     },
     "rowSql": {
       "form": {
-        "insert": "SQL INSERT 語句（含主鍵）",
-        "insertNoAuto": "SQL INSERT 語句（不含自動產生的主鍵）",
-        "insertNoKey": "SQL INSERT 語句（不含任何主鍵）",
-        "delete": "SQL DELETE 語句",
-        "deleteInsert": "SQL DELETE & INSERT 語句",
-        "update": "SQL UPDATE 語句",
-        "select": "SQL SELECT 語句",
+        "insert": "INSERT 語句（含主鍵）",
+        "insertNoAuto": "INSERT 語句（不含自動產生的主鍵）",
+        "insertNoKey": "INSERT 語句（不含任何主鍵）",
+        "delete": "DELETE 語句",
+        "deleteInsert": "DELETE & INSERT 語句",
+        "update": "UPDATE 語句",
+        "select": "SELECT 語句",
         "where": "WHERE 條件"
       },
       "copied": "已複製 {name}（{count} 列）",
@@ -2352,9 +2366,9 @@ export default {
       "unknown": "讀不到這張資料表的欄位與主鍵（{reason}），語句與 WHERE 都用了結果的全部欄位，可能符合不只一列，也可能一列都不符合。",
       "unknownNoCatalog": "這個結果沒有對應的資料庫樹可以查主鍵，語句與 WHERE 都用了結果的全部欄位，可能符合不只一列，也可能一列都不符合。",
       "loose": "這張資料表沒有主鍵，或結果沒有包含全部的主鍵欄位：WHERE 用了全部欄位，可能符合不只一列，也可能一列都不符合（例如浮點數）。",
-      "refusedNoKey": "「SQL DELETE & INSERT 語句」需要用完整的主鍵找到那一列：這張資料表沒有主鍵、結果沒有包含全部的主鍵欄位，或讀不到主鍵。沒有主鍵時 DELETE 可能刪到別的列或一列都刪不到，所以不產生。請改用個別的 DELETE 與 INSERT。",
+      "refusedNoKey": "「DELETE & INSERT 語句」需要用完整的主鍵找到那一列：這張資料表沒有主鍵、結果沒有包含全部的主鍵欄位，或讀不到主鍵。沒有主鍵時 DELETE 可能刪到別的列或一列都刪不到，所以不產生。請改用個別的 DELETE 與 INSERT。",
       "refusedNoColumns": "這個結果沒有任何一欄對應到資料表的欄位（例如全部取了別名或是運算式），無法寫成 SQL。",
-      "refusedPartial": "「SQL DELETE & INSERT 語句」需要完整的資料列：這個結果少了資料表的欄位 {names}，刪除後再新增會遺失這些欄位的內容，所以不產生。請用 SELECT * 重新查詢。",
+      "refusedPartial": "「DELETE & INSERT 語句」需要完整的資料列：這個結果少了資料表的欄位 {names}，刪除後再新增會遺失這些欄位的內容，所以不產生。請用 SELECT * 重新查詢。",
       "cut": "有 {count} 個值太長、沒有完整讀回，已寫成 <欄位 型別>，執行前請自行補上。",
       "skipped": "{names} 不是這張資料表的欄位（別名或計算結果），沒有寫進語句。",
       "notFound": "資料庫樹裡沒有這張資料表",

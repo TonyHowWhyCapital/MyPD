@@ -1,5 +1,6 @@
 import {
-  pick, span, merge, holds, holdsRow, covers, rowsOf, rowsText, selectionText,
+  pick, span, merge, holds, holdsRow, covers, rowsOf, rowsText, selectionText, holdsCellIn,
+  cellColumns, columnCells,
 } from '../src/lib/sqlconsole/grid_select';
 import { plainView } from '../src/lib/sqlconsole/grid_view';
 
@@ -289,7 +290,7 @@ describe('what a copy writes', () => {
 
   test('one cell is its value as it is, unquoted', () => {
     expect(text(plainPress(cell(1, 1)))).toBe('say "hi"');
-    expect(text(plainPress(cell(2, 2)))).toBe('');
+    expect(text(plainPress(cell(2, 2)))).toBe('NULL');
   });
 
   test('several cells are quoted as a row is, a record to a line, in the drawn order', () => {
@@ -304,8 +305,8 @@ describe('what a copy writes', () => {
   });
 
   test('two cells of one record are quoted, two of different records are two lines', () => {
-    expect(text(press(plainPress(cell(2, 2)), cell(2, 0), { add: true }))).toBe('\t2a');
-    expect(text(press(plainPress(cell(2, 2)), cell(4, 2), { add: true }))).toBe('\n4c');
+    expect(text(press(plainPress(cell(2, 2)), cell(2, 0), { add: true }))).toBe('NULL\t2a');
+    expect(text(press(plainPress(cell(2, 2)), cell(4, 2), { add: true }))).toBe('NULL\n4c');
   });
 
   test('rows are those records\' lines, the cells in the shown column order, no header', () => {
@@ -319,7 +320,7 @@ describe('what a copy writes', () => {
       'c\ta\tb',
       '3c\t3a\t3b',
       '1c\t1a\t"say ""hi"""',
-      '\t2a\t2b',
+      'NULL\t2a\t2b',
       '0c\t0a\t0b',
       '4c\t4a\t4b',
     ]);
@@ -331,6 +332,71 @@ describe('what a copy writes', () => {
     const block = press(plainPress(cell(3, 1)), cell(1, 1), { extend: true });
     expect(rowsText(block, view, order, data)).toBe(['3c\t3a\t3b', '1c\t1a\t"say ""hi"""'].join('\n'));
     expect(rowsText(plainPress(cell(0, 2)), view, null, data)).toBe('0c\t0a\t0b');
+  });
+});
+
+describe('U2: the rows and the columns that hold a selected cell', () => {
+  const cols = selection => Array.from(cellColumns(selection)).sort();
+
+  test('a row holds a selected cell only in a selection of cells', () => {
+    const cells = press(plainPress(cell(2, 1)), cell(4, 0), { add: true });
+    expect([0, 1, 2, 3, 4].filter(at => holdsCellIn(cells, at))).toEqual([2, 4]);
+    expect(holdsCellIn(plainPress(row(2)), 2)).toBe(false);
+    expect(holdsCellIn(ALL, 2)).toBe(false);
+    expect(holdsCellIn(null, 2)).toBe(false);
+  });
+
+  test('the columns are those of every record, each once', () => {
+    const ragged = press(press(plainPress(cell(0, 1)), cell(3, 2), { add: true }), cell(4, 1),
+      { add: true });
+    expect(cols(ragged)).toEqual([1, 2]);
+    expect(cols(span(cell(3, 2), cell(1, 0), shape))).toEqual([0, 2]);
+  });
+
+  test('rows, all and nothing touch no column of their own', () => {
+    expect(cols(plainPress(row(1)))).toEqual([]);
+    expect(cols(ALL)).toEqual([]);
+    expect(cols(null)).toEqual([]);
+  });
+});
+
+describe('U5: every cell of one column', () => {
+  test('a selection of cells of every record by the column, the anchor on the first drawn line', () => {
+    const column = columnCells(shape, 0);
+    expect(held(column)).toEqual(['0:0', '1:0', '2:0', '3:0', '4:0']);
+    expect(column.anchor).toEqual({ row: 3, col: 0 });
+    expect(new Set(column.cells.values()).size).toBe(1);
+    expect(columnCells(asResult, 2).anchor).toEqual({ row: 0, col: 2 });
+  });
+
+  test('no rows: nothing', () => {
+    expect(columnCells({ columns: [0], rows: null, rowCount: 0 }, 0)).toBeNull();
+  });
+});
+
+describe('U12: a copy writes NULL as the grid draws it, an empty text stays empty', () => {
+  const columns = ['a', 'b', 'c'].map(name => ({ name, typeName: '', jdbcType: 12 }));
+  const data = [
+    ['x', null, ''],
+    [null, '', 'y'],
+  ];
+  const view = plainView(3);
+  const text = selection => selectionText(selection, view, null, columns, data);
+
+  test('one NULL cell copies NULL, one empty text nothing', () => {
+    expect(text(plainPress(cell(0, 1)))).toBe('NULL');
+    expect(text(plainPress(cell(0, 2)))).toBe('');
+  });
+
+  test('several cells: NULL unquoted beside an empty field', () => {
+    const block = pick(plainPress(cell(0, 0)), cell(1, 2), { extend: true }, asResult);
+    expect(text(block)).toBe(['x\tNULL\t', 'NULL\t\ty'].join('\n'));
+  });
+
+  test('the whole rows (複製整列) and all with its header (複製全部) write NULL too', () => {
+    expect(rowsText(plainPress(cell(1, 2)), view, null, data)).toBe('NULL\t\ty');
+    expect(text(plainPress(row(0)))).toBe('x\tNULL\t');
+    expect(text(ALL)).toBe(['a\tb\tc', 'x\tNULL\t', 'NULL\t\ty'].join('\n'));
   });
 });
 
@@ -359,6 +425,16 @@ describe('a range of 10,000 rows by 50 columns', () => {
     expect(new Set(range.cells.values()).size).toBe(1);
     // generous: it takes a few milliseconds
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  test('U2: its columns are found once per shared set, not once per record', () => {
+    const range = span(cell(ROWS - 1, COLS - 1), cell(0, 0), big);
+    const started = Date.now();
+    const columns = cellColumns(range);
+    expect(columns.size).toBe(COLS);
+    expect(holdsCellIn(range, ROWS - 1)).toBe(true);
+    // generous: it takes well under a millisecond
+    expect(Date.now() - started).toBeLessThan(200);
   });
 
   test('a cell taken out of it costs one record\'s columns, not the range\'s', () => {

@@ -86,6 +86,11 @@ export const picked = () => shade()
   .filter(line => line.length);
 export const lit = () => Array.from(container.querySelectorAll('.chiner-resultgrid-number-on'))
   .map(el => el.textContent);
+// the numbers and the headings marked as holding a selected cell
+export const near = () => Array.from(container.querySelectorAll('.chiner-resultgrid-number-near'))
+  .map(el => el.textContent);
+export const nearHeads = () => Array.from(container.querySelectorAll('.chiner-resultgrid-head-cell-near'))
+  .map(el => el.querySelector('.chiner-resultgrid-head-name').textContent);
 export const ringed = () => Array.from(container.querySelectorAll('.chiner-resultgrid-cell-focus'))
   .map(el => el.textContent);
 
@@ -95,7 +100,10 @@ export const release = () => act(() => {
   document.body.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
 });
 export const rightClick = el => act(() => Simulate.contextMenu(el, { clientX: 5, clientY: 5 }));
-export const items = () => Array.from(container.querySelectorAll('.fake-menu li')).map(li => li.className);
+// the items of the menu itself, and the children of one of them
+export const items = () => Array.from(container.querySelectorAll('.fake-menu > li')).map(li => li.className);
+export const childrenOf = key => Array.from(container.querySelectorAll(`.fake-menu .${key} > ul > li`))
+  .map(li => li.className);
 export const choose = key => act(() => Simulate.click(container.querySelector(`.fake-menu .${key}`)));
 export const key = (root, letter, modes = { ctrlKey: true }) => act(() => {
   Simulate.keyDown(root, { key: letter, ...modes });

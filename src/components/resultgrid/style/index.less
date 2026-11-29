@@ -4,6 +4,10 @@
 // the shade of what is selected: seen at once on white (1.5:1), the text on it still 5.9:1, and
 // the anchor, white inside its ring, apart from it
 @selected-color: #C4D2FD;
+// where a selection of cells is: the numbers of its records and the headings of its columns,
+// halfway between their own ground and the full shade of a selected row
+@near-number-color: mix(@fourth-primary-color, @selected-color, 50%);
+@near-head-color: mix(@table-header-bg, @selected-color, 50%);
 @sort-mark-color: #6F7C91;
 
 .@{prefix}-resultgrid {
@@ -65,6 +69,10 @@
           color: @sort-mark-color;
         }
       }
+      &-near {
+        background: @near-head-color;
+        box-shadow: inset 0 -2px 0 fade(@primary-color, 45%);
+      }
       // the column a dragged heading would land on, and the side it lands
       &.drop-before {
         box-shadow: inset 3px 0 0 @primary-color;
@@ -111,6 +119,10 @@
     &-on {
       color: @primary-color;
       background: @selected-color;
+    }
+    &-near {
+      color: @font-color;
+      background: @near-number-color;
     }
   }
   &-cell {

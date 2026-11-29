@@ -125,11 +125,22 @@ export const componentsMock = () => {
     Select,
     CodeEditor,
     CodeHighlight: ({ data }) => R.createElement('pre', { className: 'fake-code' }, data),
-    // the menu is there while it has a position and items, as the real one is shown
-    ContextMenu: ({ menus, position, menuClick }) => (position && (position.left || position.top)
-      ? R.createElement('ul', { className: 'fake-menu' }, menus.map(m => R.createElement('li', {
-        key: m.key, className: m.key, style: m.style, onClick: e => menuClick(e, m),
-      }, `${m.icon}|${m.name}`))) : null),
+    // the menu is there while it has a position and items, as the real one is shown; an item's
+    // children are in a list inside it, always shown, and only they act
+    ContextMenu: ({ menus, position, menuClick }) => {
+      const item = m => R.createElement('li', {
+        key: m.key,
+        className: m.key,
+        style: m.style,
+        onClick: (e) => {
+          e.stopPropagation();
+          !m.children && menuClick(e, m);
+        },
+      }, `${m.icon}|${m.name}`,
+      m.children ? R.createElement('ul', { className: 'fake-sub' }, m.children.map(item)) : null);
+      return position && (position.left || position.top)
+        ? R.createElement('ul', { className: 'fake-menu' }, menus.map(item)) : null;
+    },
     openModal: jest.fn(() => ({ close: jest.fn() })),
     Download: jest.fn(),
     Message: { success: jest.fn(), warring: jest.fn(), error: jest.fn() },

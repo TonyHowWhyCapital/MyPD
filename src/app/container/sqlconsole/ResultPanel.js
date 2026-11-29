@@ -5,8 +5,9 @@
 // new run opens on the summary.
 //
 // Only the chosen tab is mounted, so what the user did to a result (its sort, the order and the
-// widths of its columns) is held here while another tab is shown, and handed back when the
-// result is shown again. A new run starts with nothing held.
+// widths of its columns, the selection and where it was scrolled to) is held here while another
+// tab is shown, and handed back when the result is shown again. It is held in a ref: a scroll
+// writes it and draws nothing. A new run starts with nothing held.
 import React, { useCallback, useRef, useState } from 'react';
 import { FormatMessage } from 'components';
 import { getPrefix } from '../../../lib/prefixUtil';

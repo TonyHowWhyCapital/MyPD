@@ -137,6 +137,13 @@ body[theme='themeNigh'] {
     color: @n-accent !important;
     background-color: @n-hover !important;
   }
+  // the children of a menu item are not lit with the item they are under, only one by one
+  .@{prefix}-contextmenu-sub,
+  .@{prefix}-contextmenu-sub li:not(:hover),
+  .@{prefix}-contextmenu-sub li:not(:hover) * {
+    color: @n-text !important;
+    background-color: @n-raised !important;
+  }
 
   // The round mark in the heading of a question keeps its colour
   .@{prefix}-modal-content-small-warring i {

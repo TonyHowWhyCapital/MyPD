@@ -278,7 +278,7 @@ describe('what is copied and handed on follows the view, by the record', () => {
     act(() => Simulate.click(container.querySelector('.fake-menu .copyAll')));
     expect(Copy.mock.calls[0][0].split('\n')).toEqual([
       line('name', 'kind', 'id'),
-      line('dd', 'y', ''),
+      line('dd', 'y', 'NULL'),
       line('bb', 'y', '1'),
       line('aa', 'x', '2'),
       line('cc', 'x', '3'),
@@ -309,7 +309,7 @@ describe('what is copied and handed on follows the view, by the record', () => {
     expect(Copy.mock.calls[0][0].split('\n')).toEqual([
       line('name', 'kind', 'id'),
       line('ee', 'x', '10'),
-      line('dd', 'y', ''),
+      line('dd', 'y', 'NULL'),
       line('cc', 'x', '3'),
       line('bb', 'y', '1'),
       line('aa', 'x', '2'),

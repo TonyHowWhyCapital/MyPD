@@ -23,6 +23,10 @@ body[theme='themeNigh'] {
     color: @n-dim !important;
   }
   .@{prefix}-resultgrid-head-cell {
+    &-near {
+      background-color: mix(@n-raised, @n-selected, 50%) !important;
+      box-shadow: inset 0 -2px 0 fade(@n-accent, 55%);
+    }
     &.drop-before {
       box-shadow: inset 3px 0 0 @n-accent;
     }
@@ -40,6 +44,11 @@ body[theme='themeNigh'] {
   }
   .@{prefix}-resultgrid-number {
     color: @n-dim !important;
+  }
+  // two classes: the gutter's own rule above makes everything in it transparent
+  .@{prefix}-resultgrid-numbers .@{prefix}-resultgrid-number-near {
+    color: @n-text !important;
+    background-color: mix(@n-chrome, @n-selected, 50%) !important;
   }
   .@{prefix}-resultgrid-cell {
     background-color: @n-row !important;

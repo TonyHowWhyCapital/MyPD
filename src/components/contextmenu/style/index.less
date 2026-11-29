@@ -31,4 +31,35 @@
       background: @third-primary-color;
     }
   }
+  // an item with children: its arrow at the end, its children beside it
+  &-parent {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  &-arrow {
+    margin-left: auto;
+    padding: 0 4px 0 12px;
+  }
+  // beside the menu, over its edge by the item's margin; not lit with the item it is under
+  &-sub {
+    position: absolute;
+    top: -5px;
+    left: calc(100% + 4px);
+    min-width: 200px;
+    padding: 4px 0;
+    color: @font-color;
+    background: @background-color;
+    border: 1px solid @primary-border-color;
+    border-radius: @radius-popup;
+    box-shadow: @shadow-popup;
+    // a long child's name widens the list rather than breaking onto two lines
+    li {
+      white-space: nowrap;
+    }
+    &-left {
+      left: auto;
+      right: calc(100% + 4px);
+    }
+  }
 }

@@ -2,6 +2,7 @@ import {
   compareCells, rowOrder, shownColumns, shownRow, shownRows, plainView, isMoved,
   fitTexts,
 } from '../src/lib/sqlconsole/grid_view';
+import { setSort } from '../src/lib/grid_util';
 
 const col = (name, jdbcType = 12) => ({ name, typeName: '', jdbcType });
 const NUM = col('n', -5);
@@ -282,5 +283,69 @@ describe('fitTexts', () => {
     expect(texts[1]).toBe('value 4321 widest of all');
     // the aim is well under 50 ms; the bound leaves room for a loaded machine
     expect(took).toBeLessThan(500);
+  });
+});
+
+describe('U13: text sorts digits and Latin before CJK, whatever the process locale', () => {
+  const words = ['王小明', 'apple', 'Banana', '短', "O'Brien", '10', '9'];
+  const ASCENDING = ['9', '10', 'apple', 'Banana', "O'Brien", '王小明', '短'];
+  const sortedWith = (module, dir) => {
+    const rows = words.map(w => [w]);
+    return module.rowOrder([{ key: 0, dir }], [col('t', 12)], rows).map(at => words[at]);
+  };
+
+  test('a zh-TW collator puts Han first, so the order below is not what the locale gives', () => {
+    const zh = new Intl.Collator('zh-TW', { numeric: true, sensitivity: 'base' });
+    expect(words.slice().sort(zh.compare)).not.toEqual(ASCENDING);
+    expect(zh.compare('王小明', 'apple')).toBeLessThan(0);
+  });
+
+  test('ascending: the numbers by value, the Latin words by letter whatever the case, then CJK', () => {
+    expect(sortedWith({ rowOrder }, 'asc')).toEqual(ASCENDING);
+    expect(sortedWith({ rowOrder }, 'desc')).toEqual(ASCENDING.slice().reverse());
+  });
+
+  test('the same order when the default locale is zh-TW as the module is loaded', () => {
+    const Real = Intl.Collator;
+    const zhDefault = (locales, options) => new Real(locales === undefined ? 'zh-TW' : locales,
+      options);
+    let loaded;
+    try {
+      Intl.Collator = zhDefault;
+      jest.isolateModules(() => {
+        // eslint-disable-next-line global-require
+        loaded = require('../src/lib/sqlconsole/grid_view');
+      });
+    } finally {
+      Intl.Collator = Real;
+    }
+    expect(sortedWith(loaded, 'asc')).toEqual(ASCENDING);
+    expect(sortedWith(loaded, 'desc')).toEqual(ASCENDING.slice().reverse());
+  });
+});
+
+describe('U5: setSort gives one column a direction, or none', () => {
+  const two = [{ key: 3, dir: 'asc' }, { key: 1, dir: 'asc' }];
+
+  test('a column already second in a two-column sort keeps its place', () => {
+    expect(setSort(two, 1, 'desc')).toEqual([{ key: 3, dir: 'asc' }, { key: 1, dir: 'desc' }]);
+    expect(setSort(two, 3, 'desc')).toEqual([{ key: 3, dir: 'desc' }, { key: 1, dir: 'asc' }]);
+  });
+
+  test('a column not in the sort is added last, as a click on its mark adds it', () => {
+    expect(setSort(two, 0, 'desc')).toEqual([...two, { key: 0, dir: 'desc' }]);
+    expect(setSort([], 0, 'asc')).toEqual([{ key: 0, dir: 'asc' }]);
+  });
+
+  test('null takes the column out and leaves the others in their order', () => {
+    expect(setSort(two, 3, null)).toEqual([{ key: 1, dir: 'asc' }]);
+    expect(setSort(two, 7, null)).toEqual(two);
+  });
+
+  test('the sorts given are not changed', () => {
+    const before = JSON.stringify(two);
+    setSort(two, 1, 'desc');
+    setSort(two, 3, null);
+    expect(JSON.stringify(two)).toBe(before);
   });
 });

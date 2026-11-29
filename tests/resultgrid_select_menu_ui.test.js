@@ -72,7 +72,7 @@ describe('what the menu does with a selection', () => {
     expect(items()).toEqual(['copyRow', 'copyAll', 'sql']);
     choose('copyRow');
     // the lines 1, 3 and 5 are the records with id NULL, 2 and 10
-    expect(copied()).toEqual([[line('dd', 'y', ''), line('aa', 'x', '2'), line('ee', 'x', '10')].join('\n')]);
+    expect(copied()).toEqual([[line('dd', 'y', 'NULL'), line('aa', 'x', '2'), line('ee', 'x', '10')].join('\n')]);
     rightClick(cell(2, 0));
     choose('sql');
     expect(onRowMenu.mock.calls).toEqual([['sql', [3, 2, 4]]]);
@@ -143,7 +143,7 @@ describe('what the menu does with a selection', () => {
     choose('copyAll');
     expect(copied()[0].split('\n')).toEqual([
       line('id', 'name', 'kind'),
-      line('', 'dd', 'y'),
+      line('NULL', 'dd', 'y'),
       line('1', 'bb', 'y'),
       line('2', 'aa', 'x'),
       line('3', 'cc', 'x'),

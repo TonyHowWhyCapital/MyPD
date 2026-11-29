@@ -137,7 +137,7 @@ describe('a result with its sort and its moved columns', () => {
     arrange();
     click(barItem('複製全部'));
     expect(Copy.mock.calls[0][0].split('\n')).toEqual([
-      'name\tkind\tid', 'dd\ty\t', 'bb\ty\t1', 'aa\tx\t2', 'cc\tx\t3', 'ee\tx\t10',
+      'name\tkind\tid', 'dd\ty\tNULL', 'bb\ty\t1', 'aa\tx\t2', 'cc\tx\t3', 'ee\tx\t10',
     ]);
   });
 

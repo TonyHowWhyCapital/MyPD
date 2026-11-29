@@ -15,7 +15,7 @@
 // (Shift, a drag) looks at the drawn order, once, when it is made. A selection is never changed:
 // every operation gives a new one, so a Set or a Map may be shared by two of them. The records of
 // a range share one set of columns, so 10,000 rows by 50 columns is 10,000 entries, not 500,000.
-import { cellText, resultText, rowText } from './cells';
+import { copyText, resultText, rowText } from './cells';
 import {
   drawnOrder, shownColumns, shownRow, shownRows,
 } from './grid_view';
@@ -246,6 +246,7 @@ export const rowsText = (selection, view, order, rows) => (
  *   rows   those records, each as one line, no header
  *   cells  each record's selected cells in the shown column order, a record to a line; one cell
  *          alone is its value as it is, several are quoted as rowText quotes them
+ * NULL is written NULL everywhere (copyText of cells.js).
  * @param {Object|null} selection
  * @param {{order: number[]}} view
  * @param {number[]|null} order  rowOrder of the same rows
@@ -267,6 +268,6 @@ export const selectionText = (selection, view, order, columns, rows) => {
     view.order.filter(col => selection.cells.get(row).has(col)).map(col => rows[row][col])
   ));
   return lines.length === 1 && lines[0].length === 1
-    ? cellText(lines[0][0])
+    ? copyText(lines[0][0])
     : lines.map(rowText).join('\n');
 };

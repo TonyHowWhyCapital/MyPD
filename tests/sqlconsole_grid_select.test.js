@@ -289,7 +289,7 @@ describe('what a copy writes', () => {
 
   test('one cell is its value as it is, unquoted', () => {
     expect(text(plainPress(cell(1, 1)))).toBe('say "hi"');
-    expect(text(plainPress(cell(2, 2)))).toBe('');
+    expect(text(plainPress(cell(2, 2)))).toBe('NULL');
   });
 
   test('several cells are quoted as a row is, a record to a line, in the drawn order', () => {
@@ -304,8 +304,8 @@ describe('what a copy writes', () => {
   });
 
   test('two cells of one record are quoted, two of different records are two lines', () => {
-    expect(text(press(plainPress(cell(2, 2)), cell(2, 0), { add: true }))).toBe('\t2a');
-    expect(text(press(plainPress(cell(2, 2)), cell(4, 2), { add: true }))).toBe('\n4c');
+    expect(text(press(plainPress(cell(2, 2)), cell(2, 0), { add: true }))).toBe('NULL\t2a');
+    expect(text(press(plainPress(cell(2, 2)), cell(4, 2), { add: true }))).toBe('NULL\n4c');
   });
 
   test('rows are those records\' lines, the cells in the shown column order, no header', () => {
@@ -319,7 +319,7 @@ describe('what a copy writes', () => {
       'c\ta\tb',
       '3c\t3a\t3b',
       '1c\t1a\t"say ""hi"""',
-      '\t2a\t2b',
+      'NULL\t2a\t2b',
       '0c\t0a\t0b',
       '4c\t4a\t4b',
     ]);
@@ -331,6 +331,32 @@ describe('what a copy writes', () => {
     const block = press(plainPress(cell(3, 1)), cell(1, 1), { extend: true });
     expect(rowsText(block, view, order, data)).toBe(['3c\t3a\t3b', '1c\t1a\t"say ""hi"""'].join('\n'));
     expect(rowsText(plainPress(cell(0, 2)), view, null, data)).toBe('0c\t0a\t0b');
+  });
+});
+
+describe('U12: a copy writes NULL as the grid draws it, an empty text stays empty', () => {
+  const columns = ['a', 'b', 'c'].map(name => ({ name, typeName: '', jdbcType: 12 }));
+  const data = [
+    ['x', null, ''],
+    [null, '', 'y'],
+  ];
+  const view = plainView(3);
+  const text = selection => selectionText(selection, view, null, columns, data);
+
+  test('one NULL cell copies NULL, one empty text nothing', () => {
+    expect(text(plainPress(cell(0, 1)))).toBe('NULL');
+    expect(text(plainPress(cell(0, 2)))).toBe('');
+  });
+
+  test('several cells: NULL unquoted beside an empty field', () => {
+    const block = pick(plainPress(cell(0, 0)), cell(1, 2), { extend: true }, asResult);
+    expect(text(block)).toBe(['x\tNULL\t', 'NULL\t\ty'].join('\n'));
+  });
+
+  test('the whole rows (複製整列) and all with its header (複製全部) write NULL too', () => {
+    expect(rowsText(plainPress(cell(1, 2)), view, null, data)).toBe('NULL\t\ty');
+    expect(text(plainPress(row(0)))).toBe('x\tNULL\t');
+    expect(text(ALL)).toBe(['a\tb\tc', 'x\tNULL\t', 'NULL\t\ty'].join('\n'));
   });
 });
 

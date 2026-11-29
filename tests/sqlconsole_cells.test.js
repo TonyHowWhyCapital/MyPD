@@ -1,5 +1,5 @@
 import {
-  cellText, displayCell, rowText, resultText, exportMatrix, measureColumns,
+  copyText, displayCell, rowText, resultText, exportMatrix, measureColumns,
 } from '../src/lib/sqlconsole/cells';
 import { toCsv } from '../src/lib/grid_export';
 
@@ -7,9 +7,11 @@ const col = (name, jdbcType = 12) => ({ name, typeName: '', jdbcType });
 const hex = (n, bytes) => ({ clipped: 'ab'.repeat(bytes).slice(0, 2 * n), length: bytes, binary: true });
 
 describe('the text of a cell', () => {
-  test('NULL is dim text in the grid and empty in a copy', () => {
+  test('U12: NULL is dim NULL in the grid and NULL in a copy, an empty text is empty in both', () => {
     expect(displayCell(null)).toMatchObject({ text: 'NULL', kind: 'null', align: 'left' });
-    expect(cellText(null)).toBe('');
+    expect(copyText(null)).toBe('NULL');
+    expect(copyText(undefined)).toBe('NULL');
+    expect(copyText('')).toBe('');
   });
 
   test('numbers are right-aligned, and so is a big integer the driver sent as text', () => {
@@ -22,7 +24,7 @@ describe('the text of a cell', () => {
 
   test('booleans read true and false', () => {
     expect(displayCell(true)).toMatchObject({ text: 'true', kind: 'boolean' });
-    expect(cellText(false)).toBe('false');
+    expect(copyText(false)).toBe('false');
   });
 
   test('a clipped text shows its head and an ellipsis, and says how long the whole is', () => {
@@ -30,7 +32,7 @@ describe('the text of a cell', () => {
     expect(displayCell(cell)).toMatchObject({
       text: 'abc…', full: 'abc', partial: true, length: 40000,
     });
-    expect(cellText(cell)).toBe('abc');
+    expect(copyText(cell)).toBe('abc');
   });
 
   test('binary is hex after 0x, with an ellipsis only when bytes are missing', () => {
@@ -47,9 +49,10 @@ describe('tab separated text', () => {
   const columns = [col('id', 4), col('note')];
   const rows = [[1, 'plain'], [2, null], [3, 'a\tb'], [4, 'line\nbreak'], [5, 'say "hi"']];
 
-  test('a row is its cells joined by tabs, NULL empty', () => {
+  test('U12: a row is its cells joined by tabs, NULL written NULL and never quoted', () => {
     expect(rowText(rows[0])).toBe('1\tplain');
-    expect(rowText(rows[1])).toBe('2\t');
+    expect(rowText(rows[1])).toBe('2\tNULL');
+    expect(rowText([null, '', null])).toBe('NULL\t\tNULL');
   });
 
   test('a cell holding a tab, a newline or a quote is quoted so it pastes as one cell', () => {
@@ -59,13 +62,17 @@ describe('tab separated text', () => {
   });
 
   test('the whole result has a header line first', () => {
-    expect(resultText(columns, rows.slice(0, 2))).toBe('id\tnote\n1\tplain\n2\t');
+    expect(resultText(columns, rows.slice(0, 2))).toBe('id\tnote\n1\tplain\n2\tNULL');
     expect(resultText([col('a\tb')], [])).toBe('"a\tb"');
   });
 
 });
 
 describe('the export matrix', () => {
+  test('U12: a NULL is still an empty field in a file, unlike a copy', () => {
+    expect(exportMatrix([col('a'), col('b')], [[null, '']])).toEqual([['a', 'b'], ['', '']]);
+  });
+
   test('headers first, numbers stay numbers, the rest is text', () => {
     const matrix = exportMatrix([col('id', 4), col('b'), col('c')],
       [[1, null, { clipped: 'xy', length: 9, binary: false }], [2, true, hex(1, 1)]]);

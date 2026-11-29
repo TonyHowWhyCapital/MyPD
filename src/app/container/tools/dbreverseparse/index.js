@@ -2,14 +2,14 @@ import React, {useState, useMemo, useRef} from 'react';
 import {StepBar, Button, FormatMessage, openModal, Message} from 'components';
 import {pickNewGroups} from '../../../../components/listgroupselect/newGroup';
 
-import DbSelect, {connProperties} from './DbSelect';
+import DbSelect from './DbSelect';
 import ParseDb from './ParseDb';
 import DealData from './DealData';
 import DealProgress from './DealProgress';
 import './style/index.less';
 import {getPrefix} from '../../../../lib/prefixUtil';
-import {listColumnDomains} from '../../../../lib/middle';
-import {canCarryDomains, applyColumnDomains} from '../../../../lib/column_domain';
+import {connProperties} from '../../../../lib/db_database';
+import {carryDomains} from '../../../../lib/reverse_tables';
 
 export default React.memo(({prefix, dataSource, dataChange, config, onClose, onOk}) => {
   const dealDataRef = useRef(null);
@@ -63,18 +63,8 @@ export default React.memo(({prefix, dataSource, dataChange, config, onClose, onO
         .reduce((a, b) => a.concat(b.fields.map(f => ({...f, group: b.id}))), []);
     const properties = connProperties(currentConn, dbData.database);
     // 数据库中记录的字段数据域只读取一次，读取失败不影响逆向
-    let domainRows;
-    const withDomains = (data) => {
-      if (!canCarryDomains(properties.url)) {
-        return Promise.resolve(data);
-      }
-      domainRows = domainRows
-        || listColumnDomains(dataSource, config, properties).catch(() => {
-        Message.warring({title: FormatMessage.string({id: 'pdm.domainReadFail'})});
-        return [];
-      });
-      return domainRows.then(rows => applyColumnDomains(data, rows));
-    };
+    const withDomains = carryDomains(dataSource, config, properties,
+      () => Message.warring({title: FormatMessage.string({id: 'pdm.domainReadFail'})}));
     modal = openModal(<DealProgress
       dbData={dbData}
       currentDb={{...currentConn, properties}}

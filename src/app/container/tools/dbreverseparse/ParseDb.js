@@ -3,7 +3,7 @@ import React, {useEffect, forwardRef, useImperativeHandle, useRef} from 'react';
 import {Icon, Modal, FormatMessage, Terminal} from 'components';
 import {connectDB, getLogPath, showItemInFolder} from '../../../../lib/middle';
 import {getPrefix} from '../../../../lib/prefixUtil';
-import {connProperties} from './DbSelect';
+import {connProperties} from '../../../../lib/db_database';
 
 export default React.memo(forwardRef(({prefix, dataSource, getDbData, config,
                                         parseFinish, parseError}, ref) => {

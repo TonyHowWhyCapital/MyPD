@@ -42,6 +42,12 @@ export const withDatabase = (url, database) => {
   return url.replace(pathUrl, (all, head, path, rest) => `${head}/${encodeURIComponent(database)}${rest}`);
 };
 
+// The connection's properties pointing at the database chosen for this run.
+export const connProperties = (conn, database) => {
+  const properties = (conn && conn.properties) || {};
+  return database ? { ...properties, url: withDatabase(properties.url, database) } : properties;
+};
+
 // Hides the server's own system databases, but keeps the one the url already uses.
 export const userDatabases = (url, names) => {
   const system = kinds[kindOf(url)] || [];

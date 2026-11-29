@@ -301,6 +301,10 @@ describe('the items that copy rows as SQL', () => {
     openMenu(numbers()[0]);
     click('insert');
     await answered();
+    // U8: not in the catalog, so the catalog is read again once before the note
+    expect(fake.log.outline).toHaveLength(2);
+    fake.log.outline[1].resolve(catalogAnswer());
+    await settle();
     expect(copied()).toEqual(['INSERT INTO nowhere (id, note, doc) VALUES (1, \'a\', <doc TEXT>);']);
     const titles = Message.warring.mock.calls.map(call => call[0].title);
     expect(titles[0]).toContain('資料庫樹裡沒有這張資料表');

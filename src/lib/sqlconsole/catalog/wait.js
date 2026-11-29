@@ -1,6 +1,7 @@
 // Waiting for what a statement is written from. The store answers a request with a view that
 // changes later; a person who chose "insert INSERT" waits for the columns of the table, and for
-// nothing else. Pure over the store's own calls.
+// nothing else. Pure over the store's own calls, but for the names a refresh did not find, which
+// tableAfterRefresh keeps so as not to read the database again for them.
 
 import {
   failed, objectId, ready, schemaKey,
@@ -189,3 +190,64 @@ export const tableOf = (key, named, { shell }) => new Promise((resolve) => {
   stop = subscribe(key, check);
   check();
 });
+
+/**
+ * The whole catalog of `key` read again, as the tree's refresh button reads it, and waited for:
+ * the view once the refresh is over and the outline ready or failed, or null when the entry went.
+ * @param {string} key
+ * @param {Object} shell
+ * @returns {Promise<import('./store').CatalogView | null>}
+ */
+export const refreshed = (key, shell) => new Promise((resolve) => {
+  let stop = () => {};
+  const check = () => {
+    const now = view(key);
+    if (now && (now.refreshing || !['ready', 'failed'].includes(now.outline.status))) {
+      return;
+    }
+    stop();
+    resolve(now);
+  };
+  stop = subscribe(key, check);
+  ask(key, { type: 'refresh' }, shell);
+  check();
+});
+
+// The names not found right after a refresh, by catalog key: {outline, names}. While the catalog
+// holds that same outline, asking again would read the whole database on every click for a name
+// that is not there (a temporary table); a new outline, from any refresh, says nothing of them.
+const missedAfterRefresh = new Map();
+
+const nameOf = named => JSON.stringify([named.parts, named.quoted || []]);
+
+const outlineValue = (key) => {
+  const now = view(key);
+  return now && now.outline.status === 'ready' ? now.outline.value : null;
+};
+
+/**
+ * tableOf again, after a refresh of the catalog, for a name tableOf did not find: a table made
+ * after the tree was read is not in it. A name not found right after a refresh is not refreshed
+ * for again while the catalog holds the outline it was missing from; `missed` is then the answer.
+ * @param {string} key
+ * @param {{parts: string[], quoted?: boolean[]}} named
+ * @param {{shell: Object}} options
+ * @param {Object} missed  what tableOf answered: a failure NOT_FOUND
+ * @returns {Promise<Object>}  as tableOf
+ */
+export const tableAfterRefresh = async (key, named, { shell }, missed) => {
+  const name = nameOf(named);
+  const known = missedAfterRefresh.get(key);
+  if (known && known.outline === outlineValue(key) && known.names.has(name)) {
+    return missed;
+  }
+  await refreshed(key, shell);
+  const again = await tableOf(key, named, { shell });
+  const outline = outlineValue(key);
+  if (again.failure && again.failure.code === 'NOT_FOUND' && outline) {
+    const held = missedAfterRefresh.get(key);
+    const names = held && held.outline === outline ? held.names : new Set();
+    missedAfterRefresh.set(key, { outline, names: names.add(name) });
+  }
+  return again;
+};

@@ -188,6 +188,26 @@ export const holds = (selection, row, col) => {
 export const holdsRow = (selection, row) => !!selection
   && (selection.kind === 'all' || (selection.kind === 'rows' && selection.rows.has(row)));
 
+/**
+ * Every cell of one column: a selection of cells of every record, sharing one set, the anchor on
+ * the first line drawn.
+ * @param {Object} shape
+ * @param {number} col
+ * @returns {Object|null}  null: there are no rows
+ */
+export const columnCells = (shape, col) => {
+  const drawn = drawnOrder(shape.rows, shape.rowCount);
+  if (drawn.length === 0) {
+    return null;
+  }
+  const shared = new Set([col]);
+  return {
+    kind: 'cells',
+    cells: new Map(drawn.map(row => [row, shared])),
+    anchor: { row: drawn[0], col },
+  };
+};
+
 /** @returns {boolean} the record holds a selected cell; rows and all hold none */
 export const holdsCellIn = (selection, row) => !!selection && selection.kind === 'cells'
   && selection.cells.has(row);

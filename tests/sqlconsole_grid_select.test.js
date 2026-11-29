@@ -1,6 +1,6 @@
 import {
   pick, span, merge, holds, holdsRow, covers, rowsOf, rowsText, selectionText, holdsCellIn,
-  cellColumns,
+  cellColumns, columnCells,
 } from '../src/lib/sqlconsole/grid_select';
 import { plainView } from '../src/lib/sqlconsole/grid_view';
 
@@ -357,6 +357,20 @@ describe('U2: the rows and the columns that hold a selected cell', () => {
     expect(cols(plainPress(row(1)))).toEqual([]);
     expect(cols(ALL)).toEqual([]);
     expect(cols(null)).toEqual([]);
+  });
+});
+
+describe('U5: every cell of one column', () => {
+  test('a selection of cells of every record by the column, the anchor on the first drawn line', () => {
+    const column = columnCells(shape, 0);
+    expect(held(column)).toEqual(['0:0', '1:0', '2:0', '3:0', '4:0']);
+    expect(column.anchor).toEqual({ row: 3, col: 0 });
+    expect(new Set(column.cells.values()).size).toBe(1);
+    expect(columnCells(asResult, 2).anchor).toEqual({ row: 0, col: 2 });
+  });
+
+  test('no rows: nothing', () => {
+    expect(columnCells({ columns: [0], rows: null, rowCount: 0 }, 0)).toBeNull();
   });
 });
 

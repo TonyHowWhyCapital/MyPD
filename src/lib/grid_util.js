@@ -14,6 +14,17 @@ export const toggleSort = (sorts, key) => {
     : sorts.filter(s => s.key !== key);
 };
 
+// One column given a direction (null: none) from a menu: a column already in the sort keeps its
+// place among the sorts, one that is not is added last, as toggleSort adds it.
+export const setSort = (sorts, key, dir) => {
+  if (!dir) {
+    return sorts.filter(s => s.key !== key);
+  }
+  return sorts.some(s => s.key === key)
+    ? sorts.map(s => (s.key === key ? { key, dir } : s))
+    : sorts.concat({ key, dir });
+};
+
 const isBlank = v => v === '' || v === undefined || v === null;
 const compareValues = (a, b) => {
   if (isBlank(a) || isBlank(b)) {

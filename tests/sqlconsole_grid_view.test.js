@@ -2,6 +2,7 @@ import {
   compareCells, rowOrder, shownColumns, shownRow, shownRows, plainView, isMoved,
   fitTexts,
 } from '../src/lib/sqlconsole/grid_view';
+import { setSort } from '../src/lib/grid_util';
 
 const col = (name, jdbcType = 12) => ({ name, typeName: '', jdbcType });
 const NUM = col('n', -5);
@@ -320,5 +321,31 @@ describe('U13: text sorts digits and Latin before CJK, whatever the process loca
     }
     expect(sortedWith(loaded, 'asc')).toEqual(ASCENDING);
     expect(sortedWith(loaded, 'desc')).toEqual(ASCENDING.slice().reverse());
+  });
+});
+
+describe('U5: setSort gives one column a direction, or none', () => {
+  const two = [{ key: 3, dir: 'asc' }, { key: 1, dir: 'asc' }];
+
+  test('a column already second in a two-column sort keeps its place', () => {
+    expect(setSort(two, 1, 'desc')).toEqual([{ key: 3, dir: 'asc' }, { key: 1, dir: 'desc' }]);
+    expect(setSort(two, 3, 'desc')).toEqual([{ key: 3, dir: 'desc' }, { key: 1, dir: 'asc' }]);
+  });
+
+  test('a column not in the sort is added last, as a click on its mark adds it', () => {
+    expect(setSort(two, 0, 'desc')).toEqual([...two, { key: 0, dir: 'desc' }]);
+    expect(setSort([], 0, 'asc')).toEqual([{ key: 0, dir: 'asc' }]);
+  });
+
+  test('null takes the column out and leaves the others in their order', () => {
+    expect(setSort(two, 3, null)).toEqual([{ key: 1, dir: 'asc' }]);
+    expect(setSort(two, 7, null)).toEqual(two);
+  });
+
+  test('the sorts given are not changed', () => {
+    const before = JSON.stringify(two);
+    setSort(two, 1, 'desc');
+    setSort(two, 3, null);
+    expect(JSON.stringify(two)).toBe(before);
   });
 });

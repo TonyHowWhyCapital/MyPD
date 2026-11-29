@@ -23,16 +23,17 @@ const classes = (...names) => names.filter(n => n).join(' ');
  * @param {{base: string, columns: Object[], view: Object, onView: Function, widths: number[],
  *   height: number, numberWidth: number, width: number, total: number, headRef: {current: Element},
  *   selected: boolean, near: ReadonlySet<number>, press: Function, openMenu: Function,
- *   resize: Function, fit: Function, scrollBy: (dx: number) => void}} props
+ *   openHeadMenu: Function, resize: Function, fit: Function, scrollBy: (dx: number) => void}} props
  *   width: of the header beside the corner; total: of all the columns; selected: the corner is
  *   the selection; near: the columns that hold a selected cell, whose headings are marked;
- *   press(event, target): the corner was pressed; resize(place, px): sets the
- *   width of the column; fit(places): sets the best width of those columns; scrollBy: scrolls
- *   the grid, and the header with it
+ *   press(event, target): the corner was pressed; openHeadMenu(event, place): the menu of the
+ *   column at that place of the result; resize(place, px): sets the width of the column;
+ *   fit(places): sets the best width of those columns; scrollBy: scrolls the grid, and the header
+ *   with it
  */
 const Head = ({
   base, columns, view, onView, widths, height, numberWidth, width, total, headRef, selected,
-  near, press, openMenu, resize, fit, scrollBy,
+  near, press, openMenu, openHeadMenu, resize, fit, scrollBy,
 }) => {
   const dragging = useRef(null);
   // the heading that shows the bar, {el, at}: a drop anywhere on the header lands by it. The
@@ -167,6 +168,7 @@ const Head = ({
             className={classes(`${base}-head-cell`, near.has(at) && `${base}-head-cell-near`)}
             style={{ width: widths[at] }}
             title={`${c.typeName ? `${c.name} (${c.typeName})` : c.name}\n${tip('dragTip')}`}
+            onContextMenu={e => openHeadMenu(e, at)}
             {...dragProps(at)}
           >
             <span className={`${base}-head-name`}>{c.name}</span>

@@ -21,9 +21,8 @@
 //            touches, or every row when all is selected, in the order drawn
 //
 // The selection is one or several rows or cells, or all (lib/sqlconsole/grid_select.js). The mouse
-// makes it: a press, Cmd (Ctrl elsewhere) to add, Shift for a range, a drag for a span. A right
-// click inside the selection keeps it, and the menu then acts on all of it; outside, it selects
-// the row or cell it is on.
+// makes it: a press, Cmd (Ctrl elsewhere) to add, Shift for a range, a drag for a span. The context
+// menu (menu.js) acts on the selection, or on a column from its heading.
 
 // The parent gives the grid a `key` of the result it shows. A new result is a new grid, so the
 // selection, the widths and the scroll position start again and the columns and rows never change
@@ -38,19 +37,15 @@ import { Copy } from '../../lib/event_tool';
 import { getPrefix } from '../../lib/prefixUtil';
 import { displayCell, measureColumns, MIN_WIDTH } from '../../lib/sqlconsole/cells';
 import {
-  cellColumns, covers, holds, holdsCellIn, holdsRow, pick, rowsOf, rowsText, selectionText, shapeOf,
+  cellColumns, holds, holdsCellIn, holdsRow, selectionText, shapeOf,
 } from '../../lib/sqlconsole/grid_select';
 import Head from './head';
 import usePointer from './pointer';
+import useGridMenu from './menu';
 import { bestWidthIn } from './fit';
 import './style/index.less';
 
 const ROW_HEIGHT = 24;
-// a menu item that cannot act now is greyed; ContextMenu has no disabled items, only a style
-const GREYED = { opacity: 0.45 };
-const DIVIDER = {
-  borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: 'rgba(128,128,128,0.3)',
-};
 // room at the end of the header and of the gutter for the scrollbars of the grid
 const SPACE = 24;
 
@@ -121,7 +116,7 @@ const RowNumber = React.memo(({ index, style, data }) => {
 
 const Body = ({
   width, height, base, columns, rows, view, order, onView, widths, selection, press, enter,
-  openMenu, resize, fit,
+  openMenu, openHeadMenu, resize, fit,
 }) => {
   const gridRef = useRef(null);
   const numbersRef = useRef(null);
@@ -166,6 +161,7 @@ const Body = ({
       near={near}
       press={press}
       openMenu={openMenu}
+      openHeadMenu={openHeadMenu}
       resize={resize}
       fit={fit}
       scrollBy={scrollBy}
@@ -213,7 +209,6 @@ const ResultGrid = ({
     onWidths && onWidths(widths);
   }, [widths]);
   const [selection, setSelection] = useState(null);
-  const [menu, setMenu] = useState(null);
   const rootRef = useRef(null);
   // the drawn order, which a range is taken in
   const shape = useMemo(() => shapeOf(view, order, rows), [view.order, order, rows]);
@@ -239,12 +234,24 @@ const ResultGrid = ({
     };
     /* eslint-enable no-param-reassign */
   }, [actions, fit, columns]);
-  const openMenu = useCallback((e, target) => {
-    e.preventDefault();
-    const next = covers(selection, target) ? selection : pick(null, target, {}, shape);
-    setSelection(next);
-    setMenu({ selection: next, position: { left: e.clientX, top: e.clientY } });
-  }, [selection, shape]);
+  const {
+    menu, menus, openMenu, openHeadMenu, menuClick,
+  } = useGridMenu({
+    columns,
+    rows,
+    view,
+    order,
+    onView,
+    shape,
+    selection,
+    setSelection,
+    fit,
+    copy,
+    focus: () => rootRef.current.focus(),
+    onExport,
+    rowMenu,
+    onRowMenu,
+  });
   const onKeyDown = (e) => {
     if (!(e.metaKey || e.ctrlKey) || e.altKey) {
       return;
@@ -262,43 +269,6 @@ const ResultGrid = ({
         copy(text);
       }
     }
-  };
-  const menus = useMemo(() => {
-    const kind = menu && menu.selection ? menu.selection.kind : null;
-    const items = [];
-    if (kind === 'cells') {
-      items.push({ key: 'copyCell', name: tr('copyCell'), icon: 'fa-files-o' });
-    }
-    if (kind === 'cells' || kind === 'rows') {
-      items.push({ key: 'copyRow', name: tr('copyRow'), icon: 'fa-list' });
-    }
-    items.push({ key: 'copyAll', name: tr('copyAll'), icon: 'fa-table' });
-    if (onExport) {
-      items.push({ key: 'csv', name: tr('exportCsv'), icon: 'fa-file-text-o' });
-      items.push({ key: 'xlsx', name: tr('exportXlsx'), icon: 'fa-file-excel-o' });
-    }
-    (rowMenu || []).forEach((item, i) => items.push({
-      key: item.key,
-      name: item.name,
-      icon: item.icon,
-      style: { ...(i === 0 ? DIVIDER : {}), ...(item.disabled ? GREYED : {}) },
-    }));
-    return items;
-  }, [menu, onExport, rowMenu]);
-  const menuClick = (e, item) => {
-    const picked = menu.selection;
-    if (item.key === 'copyCell') {
-      copy(selectionText(picked, view, order, columns, rows));
-    } else if (item.key === 'copyRow') {
-      copy(rowsText(picked, view, order, rows));
-    } else if (item.key === 'copyAll') {
-      copy(selectionText({ kind: 'all' }, view, order, columns, rows));
-    } else if ((rowMenu || []).some(own => own.key === item.key)) {
-      onRowMenu(item.key, rowsOf(picked, shape));
-    } else {
-      onExport(item.key);
-    }
-    rootRef.current.focus();
   };
   return <div
     ref={rootRef}
@@ -322,6 +292,7 @@ const ResultGrid = ({
           press={press}
           enter={enter}
           openMenu={openMenu}
+          openHeadMenu={openHeadMenu}
           resize={resize}
           fit={fit}
         />}

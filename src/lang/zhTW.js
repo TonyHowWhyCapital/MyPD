@@ -2251,6 +2251,20 @@ export default {
       "list.sectionNotTable": "清單報告的章節必須輸出單張表格"
     }
   },
+  "resultGrid": {
+    "head": {
+      "sortAsc": "遞增排序",
+      "sortDesc": "遞減排序",
+      "unsort": "取消這欄的排序",
+      "clearSorts": "清除全部排序",
+      "selectColumn": "選取整欄",
+      "copyName": "複製欄名",
+      "fitColumn": "最適欄寬（這一欄）",
+      "fitAll": "全部欄位最適欄寬",
+      "reset": "還原欄位"
+    },
+    "copyAsSql": "複製成 SQL"
+  },
   "sharedSettings": {
     "note": "這些設定由這台電腦上的所有專案共用",
     "diffTitle": "這個專案的設定與共用設定不同",

@@ -19,6 +19,10 @@ const DIVIDER = {
 const tr = id => FormatMessage.string({ id: `sqlConsole.grid.${id}` });
 const headTr = id => FormatMessage.string({ id: `resultGrid.head.${id}` });
 
+// the parent's items (the eight "copy as SQL" forms) under one item, which is greyed when none of
+// them can act
+const COPY_AS_SQL = 'copyAsSql';
+
 const selectionItems = (selection, onExport, rowMenu) => {
   const kind = selection ? selection.kind : null;
   const items = [];
@@ -33,12 +37,17 @@ const selectionItems = (selection, onExport, rowMenu) => {
     items.push({ key: 'csv', name: tr('exportCsv'), icon: 'fa-file-text-o' });
     items.push({ key: 'xlsx', name: tr('exportXlsx'), icon: 'fa-file-excel-o' });
   }
-  (rowMenu || []).forEach((item, i) => items.push({
-    key: item.key,
-    name: item.name,
-    icon: item.icon,
-    style: { ...(i === 0 ? DIVIDER : {}), ...(item.disabled ? GREYED : {}) },
-  }));
+  if (rowMenu && rowMenu.length > 0) {
+    items.push({
+      key: COPY_AS_SQL,
+      name: FormatMessage.string({ id: 'resultGrid.copyAsSql' }),
+      icon: 'fa-files-o',
+      style: { ...DIVIDER, ...(rowMenu.every(item => item.disabled) ? GREYED : {}) },
+      children: rowMenu.map(item => ({
+        key: item.key, name: item.name, icon: item.icon, style: item.disabled ? GREYED : undefined,
+      })),
+    });
+  }
   return items;
 };
 

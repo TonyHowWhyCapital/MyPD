@@ -53,8 +53,8 @@ afterAll(() => console.error.mockRestore());
 
 const FORMS = ['insert', 'insertNoAuto', 'insertNoKey', 'delete', 'deleteInsert', 'update', 'select', 'where'];
 const FORM_NAMES = [
-  'SQL INSERT 語句（含主鍵）', 'SQL INSERT 語句（不含自動產生的主鍵）', 'SQL INSERT 語句（不含任何主鍵）',
-  'SQL DELETE 語句', 'SQL DELETE & INSERT 語句', 'SQL UPDATE 語句', 'SQL SELECT 語句', 'WHERE 條件',
+  'INSERT 語句（含主鍵）', 'INSERT 語句（不含自動產生的主鍵）', 'INSERT 語句（不含任何主鍵）',
+  'DELETE 語句', 'DELETE & INSERT 語句', 'UPDATE 語句', 'SELECT 語句', 'WHERE 條件',
 ];
 const ORDERS = table(null, 'orders');
 const ITEMS = table(null, 'items');
@@ -132,16 +132,27 @@ describe('the items that copy rows as SQL', () => {
     run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a'], [2, 'b']])]]);
     const names = items => items.map(li => li.className);
     expect(names(openMenu(numbers()[0]))).toEqual(
-      ['copyRow', 'copyAll', 'csv', 'xlsx', ...FORMS]);
+      ['copyRow', 'copyAll', 'csv', 'xlsx', 'copyAsSql', ...FORMS]);
     // a cell of the other row: one inside the row picked by the first right click would keep it
     expect(names(openMenu(tab.container.querySelectorAll('.chiner-resultgrid-cell')[3]))).toEqual(
-      ['copyCell', 'copyRow', 'copyAll', 'csv', 'xlsx', ...FORMS]);
+      ['copyCell', 'copyRow', 'copyAll', 'csv', 'xlsx', 'copyAsSql', ...FORMS]);
     const items = openMenu(tab.container.querySelector('.chiner-resultgrid-corner'));
-    expect(names(items)).toEqual(['copyAll', 'csv', 'xlsx', ...FORMS]);
-    expect(items.slice(-8).map(li => li.textContent.split('|')[1])).toEqual(FORM_NAMES);
-    expect(items.slice(-8).every(li => li.style.opacity === '')).toBe(true);
-    expect(items[items.length - 8].style.borderTopStyle).toBe('solid');
-    expect(items[items.length - 7].style.borderTopStyle).toBe('');
+    expect(names(items)).toEqual(['copyAll', 'csv', 'xlsx', 'copyAsSql', ...FORMS]);
+  });
+
+  test('U10: the eight are the children of 複製成 SQL, after the divider, named without SQL', () => {
+    run('SELECT * FROM orders', [[rowsOf(1, COLUMNS, [[1, 'a']])]]);
+    openMenu(numbers()[0]);
+    const own = Array.from(tab.container.querySelectorAll('.fake-menu > li'));
+    const parent = own[own.length - 1];
+    expect(parent.className).toBe('copyAsSql');
+    expect(parent.firstChild.textContent).toBe('fa-files-o|複製成 SQL');
+    expect(parent.style.borderTopStyle).toBe('solid');
+    const children = Array.from(parent.querySelectorAll('ul > li'));
+    expect(children.map(li => li.className)).toEqual(FORMS);
+    expect(children.map(li => li.textContent.split('|')[1])).toEqual(FORM_NAMES);
+    expect([parent, ...children].every(li => li.style.opacity === '')).toBe(true);
+    expect(children.every(li => li.style.borderTopStyle === '')).toBe(true);
   });
 
   test('a row is copied as the SQL of its table, with the key the catalog knows', async () => {
@@ -151,7 +162,7 @@ describe('the items that copy rows as SQL', () => {
     await answered();
     expect(copied()).toEqual(['DELETE FROM orders WHERE id = 2;\n'
       + 'INSERT INTO orders (id, note) VALUES (2, \'it\'\'s\');']);
-    expect(Copy.mock.calls[0][1]).toBe('已複製 SQL DELETE & INSERT 語句（1 列）');
+    expect(Copy.mock.calls[0][1]).toBe('已複製 DELETE & INSERT 語句（1 列）');
     expect(Message.warring).not.toHaveBeenCalled();
   });
 
@@ -209,7 +220,7 @@ describe('the items that copy rows as SQL', () => {
       'INSERT INTO orders (id, note) VALUES (2, \'b\');',
       'INSERT INTO orders (id, note) VALUES (1, \'a\');',
     ].join('\n')]);
-    expect(Copy.mock.calls[0][1]).toBe('已複製 SQL INSERT 語句（含主鍵）（3 列）');
+    expect(Copy.mock.calls[0][1]).toBe('已複製 INSERT 語句（含主鍵）（3 列）');
   });
 
   test('two plain SELECTs of one SQL Server style batch are told apart', async () => {
@@ -232,7 +243,9 @@ describe('the items that copy rows as SQL', () => {
   test('a result that is not one table greys the items, explains, and copies nothing', async () => {
     run('SELECT * FROM orders o JOIN items i ON i.sku = o.id', [[rowsOf(1, COLUMNS, [[1, 'a']])]]);
     const items = openMenu(numbers()[0]);
-    expect(items.slice(-8).every(li => li.style.opacity === '0.45')).toBe(true);
+    // U10: 複製成 SQL and its children
+    expect(items.slice(-9).map(li => li.className)).toEqual(['copyAsSql', ...FORMS]);
+    expect(items.slice(-9).every(li => li.style.opacity === '0.45')).toBe(true);
     click('delete');
     await settle();
     expect(Copy).not.toHaveBeenCalled();
@@ -316,7 +329,7 @@ describe('the items that copy rows as SQL', () => {
     await answered();
     expect(Copy).not.toHaveBeenCalled();
     expect(Message.warring.mock.calls.map(call => call[0].title)).toEqual([
-      '「SQL DELETE & INSERT 語句」需要用完整的主鍵找到那一列：這張資料表沒有主鍵、結果沒有包含全部的主鍵欄位，'
+      '「DELETE & INSERT 語句」需要用完整的主鍵找到那一列：這張資料表沒有主鍵、結果沒有包含全部的主鍵欄位，'
         + '或讀不到主鍵。沒有主鍵時 DELETE 可能刪到別的列或一列都刪不到，所以不產生。請改用個別的 DELETE 與 INSERT。',
     ]);
   });
@@ -328,7 +341,7 @@ describe('the items that copy rows as SQL', () => {
     await answered();
     expect(Copy).not.toHaveBeenCalled();
     expect(Message.warring.mock.calls.map(call => call[0].title)).toEqual([
-      '「SQL DELETE & INSERT 語句」需要完整的資料列：這個結果少了資料表的欄位 note，刪除後再新增會遺失這些欄位的內容，'
+      '「DELETE & INSERT 語句」需要完整的資料列：這個結果少了資料表的欄位 note，刪除後再新增會遺失這些欄位的內容，'
         + '所以不產生。請用 SELECT * 重新查詢。',
     ]);
   });

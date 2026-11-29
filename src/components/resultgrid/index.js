@@ -15,8 +15,8 @@
 //   onWidths (widths) => void; the widths as they are now, for the parent to keep
 //   cut      null | 'rows' | 'budget': the result stops before the end; a notice says so
 //   onExport (kind: 'csv' | 'xlsx') => void; the context menu offers the export when it is given
-//   rowMenu  [{key, name, icon, disabled}] more items for the context menu, after a divider; the
-//            grid knows nothing of what they do
+//   rowMenu  [{key, name, icon, disabled}] more items for the context menu, after a divider under
+//            one item "copy as SQL"; the grid knows nothing of what they do
 //   onRowMenu (key, rowIndexes) => void; the rows of the item clicked: every row the selection
 //            touches, or every row when all is selected, in the order drawn
 //

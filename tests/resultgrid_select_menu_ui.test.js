@@ -69,7 +69,7 @@ describe('what the menu does with a selection', () => {
     mouseDownOn(number(2), { ctrlKey: true });
     mouseDownOn(number(4), { ctrlKey: true });
     rightClick(number(2));
-    expect(items()).toEqual(['copyRow', 'copyAll', 'sql']);
+    expect(items()).toEqual(['copyRow', 'copyAll', 'copyAsSql']);
     choose('copyRow');
     // the lines 1, 3 and 5 are the records with id NULL, 2 and 10
     expect(copied()).toEqual([[line('dd', 'y', 'NULL'), line('aa', 'x', '2'), line('ee', 'x', '10')].join('\n')]);
@@ -86,7 +86,7 @@ describe('what the menu does with a selection', () => {
     mouseDownOn(cell(1, 0));
     mouseDownOn(cell(2, 1), { shiftKey: true });
     rightClick(cell(2, 0));
-    expect(items()).toEqual(['copyCell', 'copyRow', 'copyAll', 'sql']);
+    expect(items()).toEqual(['copyCell', 'copyRow', 'copyAll', 'copyAsSql']);
     choose('copyCell');
     rightClick(cell(1, 1));
     choose('copyRow');
@@ -124,7 +124,7 @@ describe('what the menu does with a selection', () => {
     mount({ rowMenu: ROW_MENU, onRowMenu });
     mouseDownOn(corner());
     rightClick(cell(2, 1));
-    expect(items()).toEqual(['copyAll', 'sql']);
+    expect(items()).toEqual(['copyAll', 'copyAsSql']);
     choose('sql');
     sortById();
     rightClick(number(4));

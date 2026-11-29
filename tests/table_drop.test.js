@@ -64,17 +64,23 @@ describe('the subject-area tree', () => {
 
 describe('what a drop opens', () => {
   const sales = group('g1', 'sales');
-  test('the plain tree opens its 資料表 node when that is the row, and nothing new for a table row', () => {
-    expect(tableDropExpand(row('entities', 'entities'), [])).toEqual(['entities']);
-    expect(tableDropExpand(row('e1', 'entity'), [row('entities', 'entities')])).toEqual(['entities']);
+  test('the plain tree opens its 資料表 node when that is the row', () => {
+    expect(tableDropExpand(row('entities', 'entities'), [])).toEqual([{ key: 'entities', under: '' }]);
   });
 
-  test('a group row opens the group and its 資料表 node, the key of the node made from the defKey', () => {
-    expect(tableDropExpand(sales, [])).toEqual(['g1', `sales${SEP}entities`]);
+  test('a table row is in sight already', () => {
+    expect(tableDropExpand(row('e1', 'entity'), [row('entities', 'entities')])).toEqual([]);
+    expect(tableDropExpand(row('e1', 'entity'), [sales, listIn(sales, 'entities', 'entities')])).toEqual([]);
   });
 
-  test('a table row of a group opens the 資料表 node it sits in', () => {
+  test('a group row opens the group and then its 資料表 node, named by the defKey of the group', () => {
+    expect(tableDropExpand(sales, [])).toEqual([
+      { key: 'g1', under: '' }, { key: `sales${SEP}entities`, under: 'g1' },
+    ]);
+  });
+
+  test('the 資料表 node of a group opens under its group', () => {
     const list = listIn(sales, 'entities', 'entities');
-    expect(tableDropExpand(row('e1', 'entity'), [sales, list])).toEqual([list.id]);
+    expect(tableDropExpand(list, [sales])).toEqual([{ key: list.id, under: 'g1' }]);
   });
 });

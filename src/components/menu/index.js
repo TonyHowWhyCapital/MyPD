@@ -17,6 +17,7 @@ import {tree2array} from '../../lib/tree';
 import {READING} from '../../lib/variable';
 import {NAV_LISTS, NAV_LIST_OF} from '../../lib/nav_sort';
 import {tableDragNames, writeTableDrag} from '../../lib/table_drag';
+import {catalogDrop} from './catalogDrop';
 
 // as stored, by code, by name
 const SORT_ICONS = { '': 'fa-sort', key: 'fa-sort-alpha-asc', name: 'fa-sort-amount-asc' };
@@ -25,7 +26,7 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
                            contextMenuClick, prefix, menus = [], doubleMenuClick, getName,
                            emptyData, defaultExpands, dragTable, groupType, header, mode,
                            update, dataSource, sortEnable = true, draggable,
-                           listSorts = {}, onListSort, tableNameDrag}, ref) => {
+                           listSorts = {}, onListSort, tableNameDrag, onCatalogTablesDrop}, ref) => {
   const currentPrefix = getPrefix(prefix);
   const menuRef = useRef(null);
   // the rows are drawn by a function made once, so what changes is read through a ref
@@ -37,6 +38,8 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
   const [menusData, updateMenusData] = useState(menus);
   const [jumpKey, setJumpKey] = useState(null);
   const [insert, updateInsert] = useState(menus);
+  // the row a drag of tables of the database tree is over, as `catalog.dropId` writes it
+  const [dropOver, updateDropOver] = useState('');
   const menusDataRef = useRef([]);
   menusDataRef.current = menusData;
   const [position, updatePosition] = useState({top: 0, left: 0});
@@ -45,6 +48,18 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
   selectedMenuRef.current = [...selectedMenu];
   const startRef = useRef({index: -1});
   const listRef = useRef(null);
+  // Opens nodes one after the other: a node of the tree is known only once the node above it is
+  // open. What is kept in expandMenu serves the nodes the tree has not made yet.
+  const openNodes = (nodes) => {
+    updateExpandMenu(pre => [...new Set(pre.concat(nodes.map(n => n.key)))]);
+    nodes.reduce((chain, n) => chain.then(() => listRef.current
+      && listRef.current.recomputeTree({[`${n.key}${separator}${n.under}`]: true})), Promise.resolve());
+  };
+  const catalogRef = useRef({});
+  catalogRef.current = {groupType, onCatalogTablesDrop};
+  const catalog = useMemo(() => catalogDrop(
+    () => catalogRef.current, updateDropOver,
+    nodes => openNodes(nodes)), []);
   const dataSourceRef = useRef({});
   dataSourceRef.current = {...dataSource};
   if ((menusData !== menus) && (menusData.length !== 0 && menus.length !== 0)){
@@ -120,13 +135,16 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
       updatePosition({left: e.clientX, top: e.clientY});
     }
   };
-  const getClassName = (baseClass, key, type, isParent, selected, insertKey) => {
+  const getClassName = (baseClass, key, type, isParent, selected, insertKey, isDrop) => {
     let tempClass = isParent ? `${baseClass}parent` : `${baseClass}child`;
     if (selected.some(s => (s.key === key) && (s.type === type))) {
       tempClass += ` ${baseClass}selected`;
     }
     if (insertKey === key) {
       tempClass += ` ${baseClass}insert`;
+    }
+    if (isDrop) {
+      tempClass += ` ${baseClass}drop`;
     }
     return tempClass;
   };
@@ -258,7 +276,7 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
     //updateSelectedMenu([]);
   }, [groupType]);
   const getMenuItem = (parentMenus, menu, offsetNumber = 0, pI,
-                       isOpen, style, selected, insertKey) => {
+                       isOpen, style, selected, insertKey, dropKey) => {
     const parentMenu = parentMenus[0] || menu;
     const parentKey = menu === parentMenu ? null : parentMenu[defKey];
     const draggableStatus = getDraggable(menu);
@@ -266,11 +284,14 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
       const pName = `${getName && getName(menu) || menu[defName]}${menu.type !== 'groups' ? `(${menu[children].length})` : ''}`;
       return <div
         style={style}
-        className={getClassName(itemBase, menu[defKey],  menu.type, true, selected, insertKey)}
+        className={getClassName(itemBase, menu[defKey],  menu.type, true, selected, insertKey,
+          dropKey === catalog.dropId(menu[defKey], parentKey))}
         key={menu[defKey]}
         onContextMenu={e => _onContextMenu(e, menu[defKey], menu.type, parentKey)}
-        onDragOver={e => rowOnDragOver(e, menu[defKey], parentKey)}
-        onDrop={e => rowOnDrop(e, pI, parentKey, menu, menu)}
+        onDragOver={e => catalog.over(e, menu, parentKey, menu[defKey])
+          || rowOnDragOver(e, menu[defKey], parentKey)}
+        onDrop={e => catalog.drop(e, menu, parentKey, parentMenus)
+          || rowOnDrop(e, pI, parentKey, menu, menu)}
       >
         <span
           title={pName}
@@ -334,11 +355,14 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
       onContextMenu={e => _onContextMenu(e, key, menu.type, parentKey)}
       onDoubleClick={e => onDoubleMenuClick(e, key, menu.type, parentKey, parentMenu.icon)}
       onClick={e => onMenuClick(e ,key, menu.type, parentKey, null, parentMenus.slice(-1)[0])}
-      className={getClassName(itemBase, key, menu.type, false, selected, insertKey)}
+      className={getClassName(itemBase, key, menu.type, false, selected, insertKey,
+        dropKey === catalog.dropId(key, parentKey))}
       onDragStart={e => tempDragTable(e, menu, key, pI, parentMenu[defKey])}
       draggable={draggableStatus}
-      onDragOver={e => rowOnDragOver(e, key, parentMenu[defKey])}
-      onDrop={e => rowOnDrop(e, pI, parentMenu[defKey], parentMenu, parentMenus.slice(-1)[0])}
+      onDragOver={e => catalog.over(e, menu, parentKey, key)
+        || rowOnDragOver(e, key, parentMenu[defKey])}
+      onDrop={e => catalog.drop(e, menu, parentKey, parentMenus)
+        || rowOnDrop(e, pI, parentMenu[defKey], parentMenu, parentMenus.slice(-1)[0])}
     >
       <span
         id={`chiner-${menu[defKey]}`}
@@ -499,6 +523,10 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
   };
   const onMouseLeave = () => {
     updateInsert('');
+    updateDropOver('');
+  };
+  const onDragLeave = (e) => {
+    e.currentTarget.contains(e.relatedTarget) || updateDropOver('');
   };
   useEffect(() => {
     if (jumpKey) {
@@ -522,6 +550,7 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
         isOpenByDefault: expandMenu.includes(menu[defKey]),
         selected: selectedMenu,
         insertKey: insert,
+        dropKey: dropOver,
       },
       nestingLevel,
       menu,
@@ -541,15 +570,16 @@ const Menu = React.memo(forwardRef(({contextMenus = [], onContextMenu, fieldName
       }
     }
   }
-  const Node = useMemo(() => ({data: {parentMenus, menu, nestingLevel, pI, selected, insertKey},
-                  isOpen, style}) => {
+  const Node = useMemo(() => ({data: {parentMenus, menu, nestingLevel, pI, selected, insertKey,
+                                      dropKey}, isOpen, style}) => {
     return getMenuItem(parentMenus, menu, nestingLevel, pI, isOpen,
-        style, selected, insertKey);
+        style, selected, insertKey, dropKey);
   }, []);
   return (
     <div
       ref={menuRef}
       onMouseLeave={onMouseLeave}
+      onDragLeave={onDragLeave}
       className={`${currentPrefix}-menu-container-fold`}
       onContextMenu={_createGroup}
     >

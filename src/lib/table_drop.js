@@ -33,15 +33,17 @@ export const tableDropGroup = (menu, parentKey, groupType) => {
 };
 
 /**
- * The ids to open so that the table dropped on `menu` is in sight: the 資料表 node of the
- * target and, in subject-area mode, its group.
+ * The nodes to open, outer first, so that the table dropped on `menu` is in sight: the group
+ * and the 資料表 node of the target. A node is the id the tree opens it by and the id of the node
+ * above it ('' for a root); the tree knows the node by `${key}${separator}${under}`.
+ * A table row is in sight already, its 資料表 node being open.
  * @param {{id: string, defKey: string, type: string}} menu
  * @param {Array<{id: string}>} parentMenus   the rows above `menu`, the root first
- * @returns {string[]}
+ * @returns {Array<{key: string, under: string}>}
  */
 export const tableDropExpand = (menu, parentMenus = []) => {
   if (menu.type === 'groups') {
-    return [menu.id, `${menu.defKey}${separator}entities`];
+    return [{ key: menu.id, under: '' }, { key: `${menu.defKey}${separator}entities`, under: menu.id }];
   }
-  return menu.type === 'entities' ? [menu.id] : parentMenus.slice(-1).map(p => p.id);
+  return menu.type === 'entities' ? [{ key: menu.id, under: parentMenus[0]?.id || '' }] : [];
 };

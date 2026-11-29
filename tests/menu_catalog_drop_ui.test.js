@@ -89,7 +89,7 @@ const transfer = (data = {}) => ({
 });
 const catalogDrag = (name = 'Orders') => {
   const dt = transfer();
-  writeCatalogRowTables(dt, { type: 'object', object: { ref: { kind: 'table', schema: 'sales', name } } },
+  writeCatalogRowTables(dt, [{ type: 'object', object: { ref: { kind: 'table', schema: 'sales', name } } }],
     { connKey: 'main_db', database: 'shop' });
   return dt;
 };

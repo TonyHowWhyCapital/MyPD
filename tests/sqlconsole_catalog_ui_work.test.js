@@ -4,7 +4,7 @@
 import { act, Simulate } from 'react-dom/test-utils';
 import { Message, __editors as editors, openModal } from 'components';
 import { Copy } from '../src/lib/event_tool';
-import { readTableDrag } from '../src/lib/table_drag';
+import { readCatalogTablesDrag, readTableDrag } from '../src/lib/table_drag';
 import { startRun } from '../src/lib/sqlconsole/run';
 import { schemaKey } from '../src/lib/sqlconsole/catalog/model';
 import { PASSWORD, mount, outcomeOf, press, runs, tab } from './sqlconsole_ui_fake';
@@ -177,6 +177,61 @@ describe('working from the tree', () => {
     expect(readTableDrag(dataTransfer)).toEqual([{
       source: 'database', parts: ['order_items'], style: outline.style,
     }]);
+  });
+
+  describe('several rows at once', () => {
+    const click = (row, how = {}) => act(() => { Simulate.click(row, how); });
+    const picked = () => ['sales', '資料表', 'orders', 'order_items']
+      .filter(label => rowOf(label).className.includes('selected'));
+    const dragOf = (row) => {
+      const dataTransfer = transfer();
+      act(() => { Simulate.dragStart(row, { dataTransfer }); });
+      return {
+        names: readTableDrag(dataTransfer).map(n => n.parts.join('.')),
+        tables: (readCatalogTablesDrag(dataTransfer)?.tables || []).map(t => t.name),
+      };
+    };
+
+    test('Cmd or Ctrl adds a row and takes it away again, and a plain click picks one', async () => {
+      await opened();
+      click(rowOf('orders'));
+      click(rowOf('order_items'), { metaKey: true });
+      expect(picked()).toEqual(['orders', 'order_items']);
+      click(rowOf('orders'), { ctrlKey: true });
+      expect(picked()).toEqual(['order_items']);
+      click(rowOf('orders'));
+      expect(picked()).toEqual(['orders']);
+    });
+
+    test('Shift picks the rows between, and a drag carries the tables of them in the order shown', async () => {
+      await opened();
+      click(rowOf('order_items'));
+      click(rowOf('sales'), { shiftKey: true });
+      expect(picked()).toEqual(['sales', '資料表', 'orders', 'order_items']);
+      expect(dragOf(rowOf('order_items'))).toEqual({
+        names: ['orders', 'order_items'], tables: ['orders', 'order_items'],
+      });
+    });
+
+    test('a row that is not picked is dragged alone, and the picked rows stay picked', async () => {
+      await opened();
+      click(rowOf('sales'));
+      click(rowOf('orders'), { metaKey: true });
+      expect(dragOf(rowOf('order_items'))).toEqual({ names: ['order_items'], tables: ['order_items'] });
+      expect(picked()).toEqual(['sales', 'orders']);
+    });
+
+    test('the keys move one row, and Shift with them picks on', async () => {
+      await opened();
+      click(rowOf('orders'));
+      const key = (name, how = {}) => act(() => {
+        Simulate.keyDown(tab.container.querySelector('.chiner-sqlconsole-catalog-tree'), { key: name, ...how });
+      });
+      key('ArrowDown', { shiftKey: true });
+      expect(picked()).toEqual(['orders', 'order_items']);
+      key('ArrowUp');
+      expect(picked()).toEqual(['orders']);
+    });
   });
 
   test('refresh of a table reads its details again, of a group the whole catalog', async () => {

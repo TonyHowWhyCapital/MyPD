@@ -143,19 +143,21 @@ export const writeCatalogTables = (dataTransfer, { connKey, database, tables }) 
 };
 
 /**
- * Writes the tables of a dragged row of the database tree: only an object of kind table makes
- * one. A view, a routine, a column and every other row write nothing.
+ * Writes the tables among dragged rows of the database tree: only an object of kind table makes
+ * one. A view, a routine, a column and every other row are left out.
  * @param {DataTransfer} dataTransfer
- * @param {{type: string, object?: {ref: {kind: string, schema: string|null, name: string}}}} node
+ * @param {Array<{type: string, object?: {ref: {kind: string, schema: string|null, name: string}}}>} nodes
  * @param {{connKey: string, database: string}} target
  * @returns {boolean} true when the drag now carries a table
  */
-export const writeCatalogRowTables = (dataTransfer, node, { connKey, database }) => {
-  if (node.type !== 'object' || node.object.ref.kind !== 'table') {
+export const writeCatalogRowTables = (dataTransfer, nodes, { connKey, database }) => {
+  const tables = nodes
+    .filter(node => node.type === 'object' && node.object.ref.kind === 'table')
+    .map(({ object: { ref: { schema, name } } }) => ({ schema, name }));
+  if (tables.length === 0) {
     return false;
   }
-  const { schema, name } = node.object.ref;
-  writeCatalogTables(dataTransfer, { connKey, database, tables: [{ schema, name }] });
+  writeCatalogTables(dataTransfer, { connKey, database, tables });
   return true;
 };
 

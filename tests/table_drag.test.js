@@ -225,7 +225,7 @@ describe('a drag of tables of the database tree', () => {
 
   test('a row of a table carries the connection, the database and the table, beside the names', () => {
     const dt = transfer();
-    expect(writeCatalogRowTables(dt, object('table'), target)).toBe(true);
+    expect(writeCatalogRowTables(dt, [object('table')], target)).toBe(true);
     expect(isCatalogTablesDrag(dt)).toBe(true);
     expect(readCatalogTablesDrag(dt)).toEqual({
       connKey: 'main_db', database: 'shop', tables: [{ schema: 'sales', name: 'Orders' }],
@@ -239,22 +239,31 @@ describe('a drag of tables of the database tree', () => {
     ['a schema', { type: 'schema', schema: 'sales' }],
   ])('%s carries no table', (label, node) => {
     const dt = transfer();
-    expect(writeCatalogRowTables(dt, node, target)).toBe(false);
+    expect(writeCatalogRowTables(dt, [node], target)).toBe(false);
     expect(isCatalogTablesDrag(dt)).toBe(false);
     expect(readCatalogTablesDrag(dt)).toBeNull();
+  });
+
+  test('of several rows, the tables in the order dragged, and the view among them is left out', () => {
+    const dt = transfer();
+    const named = (kind, name) => ({ type: 'object', object: { ref: { kind, schema: 'sales', name } } });
+    expect(writeCatalogRowTables(dt,
+      [named('table', 'Orders'), named('view', 'Totals'), named('table', 'Items')], target)).toBe(true);
+    expect(readCatalogTablesDrag(dt).tables).toEqual([
+      { schema: 'sales', name: 'Orders' }, { schema: 'sales', name: 'Items' }]);
   });
 
   test('a database without schemas gives a null schema, and the name is kept as it is', () => {
     const dt = transfer();
     const node = { type: 'object', object: { ref: { kind: 'table', schema: null, name: ' odd.name ' } } };
-    writeCatalogRowTables(dt, node, { connKey: 'main_db', database: '' });
+    writeCatalogRowTables(dt, [node], { connKey: 'main_db', database: '' });
     expect(readCatalogTablesDrag(dt).tables).toEqual([{ schema: null, name: ' odd.name ' }]);
   });
 
   test('the drag of names beside it is untouched', () => {
     const dt = transfer();
     writeCatalogDrag(dt, [{ parts: ['sales', 'Orders'], style: { dialect: 'postgresql', fold: 'lower', quote: '"' } }]);
-    writeCatalogRowTables(dt, object('table'), target);
+    writeCatalogRowTables(dt, [object('table')], target);
     expect(isTableDrag(dt)).toBe(true);
     expect(readTableDrag(dt)).toHaveLength(1);
   });

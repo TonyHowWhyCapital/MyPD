@@ -1,0 +1,42 @@
+@import "~style";
+
+@keyframes progress-cover-stripes {
+  from { background-position: 0 0, 0 0; }
+  to { background-position: 24px 0, 0 0; }
+}
+
+.@{prefix}-progress-cover {
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1000;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: @modal-color;
+  &-box {
+    width: 420px;
+    max-width: calc(100% - 32px);
+  }
+  &-text {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0 5px 10px;
+    color: @background-color;
+    & > span:first-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+  // the bar moves while a step runs, so a read that takes seconds does not look stuck
+  &-bar .@{prefix}-progressbar-content {
+    background-image: repeating-linear-gradient(-45deg, fade(#fff, 25%) 0 6px, transparent 6px 12px),
+      linear-gradient(to right, @second-primary-color, @primary-color);
+    background-size: 24px 100%, 100% 100%;
+    animation: progress-cover-stripes 0.8s linear infinite;
+  }
+}

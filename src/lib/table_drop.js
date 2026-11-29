@@ -1,0 +1,47 @@
+// Where on the model tree a table of the database tree may be dropped, and what the drop means.
+// Pure: the tree (components/menu) asks while a drag is over a row, the main page acts on the
+// answer. The ids are the ones main/index.js builds the tree with: in the plain tree the
+// 資料表 node is 'entities'; in subject-area mode a group node carries the id of its view group
+// and its 資料表 node `${group.defKey}${separator}entities`, and every row under a group has
+// that group's id as its parent key. The bucket of tables in no group is '__ungroup'.
+import { separator } from '../../profile';
+
+export const UNGROUP = '__ungroup';
+
+/**
+ * Whether a row of the model tree takes a dropped table, and into which subject area.
+ *   - a 資料表 node, a table row, a group row: they take it
+ *   - the group is the view group of that row; null in the plain tree and for '__ungroup'
+ *   - any other row (views, diagrams, dictionaries, glossary, the group's other lists, ...): null
+ * @param {{id: string, type: string}} menu   the row
+ * @param {string|null} parentKey             the parent key the tree gives the row
+ * @param {string} groupType                  'modalGroup' for the subject-area tree
+ * @returns {{group: string|null} | null}
+ */
+export const tableDropGroup = (menu, parentKey, groupType) => {
+  const grouped = groupType === 'modalGroup';
+  const groupOf = id => (grouped && id && id !== UNGROUP ? id : null);
+  switch (menu && menu.type) {
+    case 'entities':
+    case 'entity':
+      return { group: groupOf(parentKey) };
+    case 'groups':
+      return grouped ? { group: groupOf(menu.id) } : null;
+    default:
+      return null;
+  }
+};
+
+/**
+ * The ids to open so that the table dropped on `menu` is in sight: the 資料表 node of the
+ * target and, in subject-area mode, its group.
+ * @param {{id: string, defKey: string, type: string}} menu
+ * @param {Array<{id: string}>} parentMenus   the rows above `menu`, the root first
+ * @returns {string[]}
+ */
+export const tableDropExpand = (menu, parentMenus = []) => {
+  if (menu.type === 'groups') {
+    return [menu.id, `${menu.defKey}${separator}entities`];
+  }
+  return menu.type === 'entities' ? [menu.id] : parentMenus.slice(-1).map(p => p.id);
+};

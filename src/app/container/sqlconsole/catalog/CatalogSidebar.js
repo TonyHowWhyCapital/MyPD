@@ -1,9 +1,10 @@
 // The database tree of one query tab: header, search, tree. React.memo with primitive props, one
 // stable target and one stable ref, so the tab's re-render on every keystroke stops here.
 //
-// What it owns (component state, this tab and this target): the open nodes, the search text, the
-// selected row. They are also kept in lib/sqlconsole/catalog/memo.js per draft and target, so a
-// project refresh, which remounts every tab, finds the tree as it was. What it reads: the store's
+// What it owns (component state, this tab and this target): the open nodes and the search text,
+// also kept in lib/sqlconsole/catalog/memo.js per draft and target, so a project refresh, which
+// remounts every tab, finds the tree as it was; and the selection (lib/sqlconsole/catalog/
+// selection.js), one row or several that a drag carries together. What it reads: the store's
 // view (useCatalogView) and, at click time, hostRef.current.
 //
 // The sidebar asks the store for what its rows wait for (asksOf), in one effect, when it is
@@ -30,6 +31,9 @@ import { KIND, NODE_ICONS } from '../../../../lib/sqlconsole/catalog/kinds';
 import { recall, remember } from '../../../../lib/sqlconsole/catalog/memo';
 import { statementText } from '../../../../lib/sqlconsole/catalog/statements';
 import { detailsOf } from '../../../../lib/sqlconsole/catalog/wait';
+import {
+  NONE, pick, pickedRows, pointAt,
+} from '../../../../lib/sqlconsole/catalog/selection';
 import {
   asksOf, initialExpanded, nodeId, visibleRows,
 } from '../../../../lib/sqlconsole/catalog/rows';
@@ -98,7 +102,7 @@ const CatalogPane = ({
   const { key } = target;
   const view = useCatalogView(key);
   const [state, setState] = useState(() => recall(draftId, key));
-  const [selected, setSelected] = useState(null);
+  const [selection, setSelection] = useState(NONE);
   const search = useRef(null);
   const outline = view && view.outline;
   const expanded = useMemo(() => state.expanded || (outline && outline.status === 'ready'
@@ -127,7 +131,9 @@ const CatalogPane = ({
   // what the actions are asked with: nothing is offered on rows of a catalog that is not read
   const ctx = outline && outline.status === 'ready' ? { idle, outline: outline.value } : null;
   const latest = useRef(null);
-  latest.current = { rows, expanded, ctx };
+  latest.current = {
+    rows, expanded, ctx, selection,
+  };
   const on = useMemo(() => {
     const update = patch => setState(now => ({ ...now, ...patch }));
     const toggle = (id) => {
@@ -154,7 +160,7 @@ const CatalogPane = ({
     const named = row => (latest.current.ctx && ['object', 'column'].includes(row.node.type)
       ? actionById('insertName').effect(row.node, latest.current.ctx) : null);
     return {
-      select: setSelected,
+      select: (id, how) => setSelection(now => pick(now, latest.current.rows, id, how)),
       toggle,
       primary: (row) => {
         const action = latest.current.ctx && primaryAction(row);
@@ -167,7 +173,7 @@ const CatalogPane = ({
       menu: (e, row) => {
         const { ctx: now } = latest.current;
         e.preventDefault();
-        setSelected(row.id);
+        setSelection(before => pointAt(before, row.id));
         now && menuFor(row, now).length > 0
           && setMenu({ position: { left: e.clientX, top: e.clientY }, row });
       },
@@ -179,9 +185,13 @@ const CatalogPane = ({
       },
       draggable: row => !!named(row),
       dragStart: (e, row) => {
-        const { parts, style } = named(row);
-        writeCatalogDrag(e.dataTransfer, [{ parts, style }]);
-        writeCatalogRowTables(e.dataTransfer, row.node, target);
+        const { rows: visible, selection: now } = latest.current;
+        const dragged = pickedRows(now, visible, row).filter(named);
+        writeCatalogDrag(e.dataTransfer, dragged.map((r) => {
+          const { parts, style } = named(r);
+          return { parts, style };
+        }));
+        writeCatalogRowTables(e.dataTransfer, dragged.map(r => r.node), target);
       },
       cancel: lane => ask(key, { type: 'cancel', lane }, hostRef.current.shell),
       ask: request => ask(key, request, hostRef.current.shell),
@@ -228,7 +238,13 @@ const CatalogPane = ({
         }}
       />
     </div>
-    <CatalogTree rows={rows} selected={selected} scroll={state.scroll} on={on}/>
+    <CatalogTree
+      rows={rows}
+      selected={selection.cursor}
+      picked={selection.ids}
+      scroll={state.scroll}
+      on={on}
+    />
     {menu && ctx && <ContextMenu
       position={menu.position}
       menus={menuFor(menu.row, ctx).map(item => ({

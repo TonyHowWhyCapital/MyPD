@@ -7,6 +7,7 @@ import {
   Tab,
   Button,
   Loading,
+  openProgress,
   openModal,
   Message,
   Icon,
@@ -1202,9 +1203,11 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       Modal.error({title: FormatMessage.string({id: 'pdm.createFail'}), message: err.message});
     }
   };
-  // `done(made)` hears whether the tables are in the project; `title` is the message of that
-  const addToProject = (data, dbKey, newGroups, {modal, title, done} = {}) => {
-    restProps.openLoading();
+  // `done(made)` hears whether the tables are in the project; `title` is the message of that;
+  // `loading` stands for the page's spinner when the caller shows a cover of its own
+  const addToProject = (data, dbKey, newGroups, {modal, title, done, loading} = {}) => {
+    const {open, close} = loading || {open: restProps.openLoading, close: restProps.closeLoading};
+    open();
     const conn = (dataSourceRef.current?.dbConn || []).find(c => c.defKey === dbKey);
     const linked = resolveColumnDomains(
         followConn(dataSourceRef.current, conn), data, conn?.type);
@@ -1216,7 +1219,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
           } else {
             modal?.close();
           }
-          restProps.closeLoading();
+          close();
           done && done(!!d);
         });
   };
@@ -1283,8 +1286,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     getDataSource: () => dataSourceRef.current,
     getConfig: () => configRef.current,
     busy: tableDropBusy,
-    openLoading: restProps.openLoading,
-    closeLoading: restProps.closeLoading,
+    openProgress,
     addToProject,
   });
   const createTopicNode = (e) => {

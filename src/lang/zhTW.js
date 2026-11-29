@@ -2489,7 +2489,12 @@ export default {
     "notFound": "資料庫沒有傳回資料表 {names}。不在這條連線預設 schema 下的資料表，用拖曳的方式讀不到。",
     "added": "已新增資料表 {name}",
     "updated": "已更新資料表 {name}",
-    "addedMany": "已新增 {added} 張資料表，更新 {updated} 張"
+    "addedMany": "已新增 {count} 張資料表",
+    "updatedMany": "已更新 {count} 張資料表",
+    "mixed": "已新增 {added} 張資料表，更新 {updated} 張",
+    "reading": "正在讀取資料表 {done}/{total}",
+    "domains": "正在讀取欄位的 domain",
+    "adding": "正在加入專案"
   },
   "testData": {
     "menu": "產生測試資料",

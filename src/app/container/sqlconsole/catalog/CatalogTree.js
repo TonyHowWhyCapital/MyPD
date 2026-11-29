@@ -10,7 +10,9 @@
 //   Up, Down, Home, End, PageUp, PageDown  move the selection (keyMove)
 //   Right  open, or go to the first child   Left  close, or go to the parent
 //   Enter  the primary action of the row    '/'  the search box
-// A click selects, a click on the caret opens or closes, a double click is Enter.
+// A click selects, with Cmd or Ctrl it adds or takes away the row, with Shift it picks the rows up
+// to it (Shift with Up and Down does too); a click on the caret opens or closes, a double click is
+// Enter.
 //
 // `Row` is one component defined here, fed through itemData and keyed by row id, so a reload that
 // keeps the ids keeps the DOM rows. A name is text, never markup: the part the search found is
@@ -85,7 +87,7 @@ const Note = ({ row, base, on }) => {
 
 const Row = React.memo(({ index, style, data }) => {
   const {
-    rows, selected, on, base,
+    rows, picked, on, base,
   } = data;
   const row = rows[index];
   const { node } = row;
@@ -96,12 +98,12 @@ const Row = React.memo(({ index, style, data }) => {
     </div>;
   }
   const classes = [`${base}-row`, `${base}-row-${node.type}`];
-  row.id === selected && classes.push(`${base}-row-selected`);
+  picked.has(row.id) && classes.push(`${base}-row-selected`);
   return <div
     className={classes.join(' ')}
     style={indent}
     draggable={!!on.draggable && on.draggable(row)}
-    onClick={() => on.select(row.id)}
+    onClick={e => on.select(row.id, { toggle: e.metaKey || e.ctrlKey, range: e.shiftKey })}
     onDoubleClick={() => on.primary(row)}
     onContextMenu={e => on.menu && on.menu(e, row)}
     onDragStart={e => on.dragStart && on.dragStart(e, row)}
@@ -124,13 +126,14 @@ let sequence = 0;
 /**
  * @param {Object} props
  * @param {import('../../../../lib/sqlconsole/catalog/rows').Row[]} props.rows
- * @param {string|null} props.selected
+ * @param {string|null} props.selected   the row the keys move from
+ * @param {Set<string>} props.picked       the rows that are selected
  * @param {number} props.scroll      where the list starts, in px
  * @param {Object} props.on          stable: select, toggle, primary, cancel, ask, scrolled,
  *   search, and optionally menu, dragStart, draggable
  */
 const CatalogTree = ({
-  rows, selected, scroll, on,
+  rows, selected, picked, scroll, on,
 }) => {
   const base = `${getPrefix()}-sqlconsole-catalog`;
   const box = useRef(null);
@@ -171,7 +174,7 @@ const CatalogTree = ({
     e.preventDefault();
     move.toggle !== null && on.toggle(move.toggle);
     if (move.select !== null) {
-      on.select(move.select);
+      on.select(move.select, { range: e.shiftKey });
       list.current && list.current.scrollToItem(rows.findIndex(r => r.id === move.select));
     }
   }, [rows, selected, size.height]);
@@ -188,7 +191,7 @@ const CatalogTree = ({
       itemCount={rows.length}
       itemSize={ROW_HEIGHT}
       itemData={{
-        rows, selected, on, base,
+        rows, picked, on, base,
       }}
       itemKey={(index, data) => data.rows[index].id}
       initialScrollOffset={scroll}

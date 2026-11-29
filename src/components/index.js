@@ -24,6 +24,7 @@ export { default as ContextMenu } from './contextmenu';
 export { default as Message } from './message';
 export { default as Tooltip } from './tooltip';
 export { default as Progressbar } from './progressbar';
+export { openProgress } from './progressbar/cover';
 export { default as SimpleTab } from './simpletab';
 export { default as Terminal } from './terminal';
 export { default as CodeEditor } from './codeeditor';

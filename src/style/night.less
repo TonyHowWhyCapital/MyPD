@@ -257,6 +257,18 @@ body[theme='themeNigh'] {
     box-shadow: inset 0 0 0 1px @n-accent;
   }
 
+  // the cover of a task's progress stays a dim veil over the window, as by day
+  :where(.@{prefix}-progress-cover) {
+    background-color: fade(#000, 55%) !important;
+  }
+  :where(.@{prefix}-progress-cover *) {
+    background-color: transparent !important;
+    color: @n-text !important;
+  }
+  :where(.@{prefix}-progress-cover .@{prefix}-progressbar) {
+    background-color: @n-raised !important;
+  }
+
   // Tabs inside an object
   :where(.@{prefix}-simple-tab-titles),
   :where(.@{prefix}-simple-tab-titles *) {

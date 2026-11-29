@@ -43,6 +43,44 @@ describe('reverseTables', () => {
     });
   });
 
+  test('reads the tables a few at a time, one call after the other, and says how far it is', async () => {
+    const names = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const pending = [];
+    middle.connectDB.mockImplementation((ds, config, params, cmd, cb) => {
+      pending.push(() => cb({ status: 'SUCCESS', body: params.tables.split(',').map(defKey => ({ defKey, fields: [], indexes: [] })) }));
+      return { kill: jest.fn() };
+    });
+    const progress = [];
+    const read = reverseTables({
+      dataSource, config: {}, conn, database: '', names, onProgress: p => progress.push(p),
+    });
+    await new Promise(resolve => setImmediate(resolve));
+    expect(middle.connectDB).toHaveBeenCalledTimes(1);
+    expect(middle.connectDB.mock.calls[0][2].tables).toBe('T1,T2,T3,T4,T5');
+    pending.shift()();
+    await new Promise(resolve => setImmediate(resolve));
+    expect(middle.connectDB).toHaveBeenCalledTimes(2);
+    expect(middle.connectDB.mock.calls[1][2].tables).toBe('T6,T7');
+    pending.shift()();
+    const entities = await read;
+    expect(entities.map(e => e.defKey)).toEqual(names);
+    expect(progress).toEqual([
+      { stage: 'read', done: 0, total: 7 },
+      { stage: 'read', done: 5, total: 7 },
+      { stage: 'read', done: 7, total: 7 },
+    ]);
+  });
+
+  test('a failure of a later call fails the read, and no call follows it', async () => {
+    middle.connectDB
+      .mockImplementationOnce((ds, config, params, cmd, cb) => cb({ status: 'SUCCESS', body: [] }))
+      .mockImplementationOnce((ds, config, params, cmd, cb) => cb({ status: 'FAILED', body: 'lost' }));
+    await expect(reverseTables({
+      dataSource, config: {}, conn, database: '', names: ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11'],
+    })).rejects.toThrow('lost');
+    expect(middle.connectDB).toHaveBeenCalledTimes(2);
+  });
+
   test('gives the entities as the wizard would: case of the database, remark of the project', async () => {
     answer({ status: 'SUCCESS', body: body() });
     const [people, items] = await reverseTables({
@@ -80,10 +118,12 @@ describe('reverseTables', () => {
       { table: 'people', column: 'name', domain: 'Short_Name', type: 'varchar', len: 30, scale: '' },
     ]);
     const pg = { defKey: 'pg', properties: { url: 'jdbc:postgresql://db.local/shop' } };
+    const progress = [];
     const [people] = await reverseTables({
-      dataSource, config: {}, conn: pg, database: '', names: ['People'],
+      dataSource, config: {}, conn: pg, database: '', names: ['People'], onProgress: p => progress.push(p),
     });
     expect(people.fields.find(f => f.defKey === 'Name')).toMatchObject({ domainKey: 'Short_Name', len: 30 });
+    expect(progress[progress.length - 1]).toEqual({ stage: 'domains' });
   });
 
   test('a domain read that fails tells the caller and the reverse goes on', async () => {

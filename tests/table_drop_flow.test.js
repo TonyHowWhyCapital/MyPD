@@ -30,6 +30,7 @@ let dataSource;
 let page;
 let pending;
 let drop;
+let progress;
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
 // the engine answers when the test says so
@@ -50,10 +51,14 @@ beforeEach(() => {
     getDataSource: () => dataSource,
     getConfig: () => ({}),
     busy: { current: false },
-    openLoading: jest.fn(),
-    closeLoading: jest.fn(),
-    addToProject: jest.fn((entities, key, groups, { done }) => done(true)),
+    openProgress: jest.fn(() => progress),
+    addToProject: jest.fn((entities, key, groups, { done, loading }) => {
+      loading.open();
+      loading.close();
+      done(true);
+    }),
   };
+  progress = { set: jest.fn(), close: jest.fn() };
   drop = createTableDrop(page);
 });
 
@@ -85,8 +90,27 @@ describe('a table dropped on the model tree', () => {
     expect(key).toBe('main_db');
     expect(groups).toEqual([]);
     expect(options.title).toBe('tableDrop.added {"name":"People"}');
-    expect(page.openLoading).toHaveBeenCalled();
+    expect(page.openProgress).toHaveBeenCalledTimes(1);
+    expect(progress.close).toHaveBeenCalled();
     expect(page.busy.current).toBe(false);
+  });
+
+  test('several tables are read a few at a time, and the bar counts them and then adds them', async () => {
+    const names = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    middle.connectDB.mockImplementation((ds, config, params, cmd, cb) => cb({
+      status: 'SUCCESS', body: params.tables.split(',').map(defKey => ({ defKey, fields: [], indexes: [] })),
+    }));
+    await expect(drop(dropOf(names))).resolves.toBe(true);
+    expect(middle.connectDB).toHaveBeenCalledTimes(2);
+    expect(page.addToProject.mock.calls[0][0].map(e => e.defKey)).toEqual(names);
+    expect(page.addToProject.mock.calls[0][3].title).toBe('tableDrop.addedMany {"count":7}');
+    expect(progress.set.mock.calls.map(([percent, words]) => [Math.round(percent), words])).toEqual([
+      [5, 'tableDrop.reading {"done":0,"total":7}'],
+      [62, 'tableDrop.reading {"done":5,"total":7}'],
+      [85, 'tableDrop.reading {"done":7,"total":7}'],
+      [95, 'tableDrop.adding'],
+    ]);
+    expect(progress.close).toHaveBeenCalled();
   });
 
   test('with no group the table is not put in one', async () => {
@@ -109,6 +133,16 @@ describe('a table dropped on the model tree', () => {
       expect(page.addToProject.mock.calls[0][3].title).toBe('tableDrop.updated {"name":"ORDERS"}');
     });
 
+    test('two tables that are both in the model are said to be updated, with no word of adding', async () => {
+      const both = [{ ...body()[0], defKey: 'orders' }, { ...body()[1], defKey: 'items' }];
+      dataSource.entities.push({ id: 'e2', defKey: 'items' });
+      engineAnswers({ status: 'SUCCESS', body: both });
+      const result = drop(dropOf(['orders', 'items']));
+      ask().onOk();
+      await result;
+      expect(page.addToProject.mock.calls[0][3].title).toBe('tableDrop.updatedMany {"count":2}');
+    });
+
     test('a cancel changes nothing, and the next drop is taken', async () => {
       engineAnswers({ status: 'SUCCESS', body: body() });
       const result = drop(dropOf(['orders']));
@@ -125,7 +159,7 @@ describe('a table dropped on the model tree', () => {
       const result = drop(dropOf(['orders', 'Order_Items']));
       ask().onOk();
       await result;
-      expect(page.addToProject.mock.calls[0][3].title).toBe('tableDrop.addedMany {"added":1,"updated":1}');
+      expect(page.addToProject.mock.calls[0][3].title).toBe('tableDrop.mixed {"added":1,"updated":1}');
     });
   });
 
@@ -142,7 +176,7 @@ describe('a table dropped on the model tree', () => {
     await expect(drop(dropOf(['Elsewhere']))).resolves.toBe(false);
     expect(errorMessages()).toEqual(['tableDrop.notFound {"names":"Elsewhere"}']);
     expect(page.addToProject).not.toHaveBeenCalled();
-    expect(page.closeLoading).toHaveBeenCalled();
+    expect(progress.close).toHaveBeenCalled();
     expect(page.busy.current).toBe(false);
   });
 
@@ -158,7 +192,7 @@ describe('a table dropped on the model tree', () => {
     await expect(drop(dropOf(['People']))).resolves.toBe(false);
     expect(errorTitles()).toEqual(['dbReverseParse.parseDbError']);
     expect(page.addToProject).not.toHaveBeenCalled();
-    expect(page.closeLoading).toHaveBeenCalled();
+    expect(progress.close).toHaveBeenCalled();
     expect(page.busy.current).toBe(false);
   });
 

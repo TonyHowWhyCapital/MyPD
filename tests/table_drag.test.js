@@ -1,5 +1,6 @@
 import {
-  isTableDrag, MAX_NAMES, readTableDrag, TABLE_DRAG_TYPE, tableDragNames, writeCatalogDrag,
+  CATALOG_TABLES_TYPE, isCatalogTablesDrag, isTableDrag, MAX_NAMES, readCatalogTablesDrag,
+  readTableDrag, TABLE_DRAG_TYPE, tableDragNames, writeCatalogDrag, writeCatalogRowTables,
   writeTableDrag,
 } from '../src/lib/table_drag';
 
@@ -215,5 +216,71 @@ describe('a drag of names read from the database', () => {
   test('every character of a name survives the payload', () => {
     const odd = { parts: ['a"b', 'x]y\\', '\u0000\n訂單😀'], style: pg };
     expect(readTableDrag(written([odd]))).toEqual([{ source: 'database', ...odd }]);
+  });
+});
+
+describe('a drag of tables of the database tree', () => {
+  const target = { connKey: 'main_db', database: 'shop' };
+  const object = kind => ({ type: 'object', object: { ref: { kind, schema: 'sales', name: 'Orders' } } });
+
+  test('a row of a table carries the connection, the database and the table, beside the names', () => {
+    const dt = transfer();
+    expect(writeCatalogRowTables(dt, object('table'), target)).toBe(true);
+    expect(isCatalogTablesDrag(dt)).toBe(true);
+    expect(readCatalogTablesDrag(dt)).toEqual({
+      connKey: 'main_db', database: 'shop', tables: [{ schema: 'sales', name: 'Orders' }],
+    });
+  });
+
+  test.each([
+    ['a view', object('view')],
+    ['a routine', object('routine')],
+    ['a column', { type: 'column', owner: { kind: 'table', schema: 'sales', name: 'Orders' }, column: {} }],
+    ['a schema', { type: 'schema', schema: 'sales' }],
+  ])('%s carries no table', (label, node) => {
+    const dt = transfer();
+    expect(writeCatalogRowTables(dt, node, target)).toBe(false);
+    expect(isCatalogTablesDrag(dt)).toBe(false);
+    expect(readCatalogTablesDrag(dt)).toBeNull();
+  });
+
+  test('a database without schemas gives a null schema, and the name is kept as it is', () => {
+    const dt = transfer();
+    const node = { type: 'object', object: { ref: { kind: 'table', schema: null, name: ' odd.name ' } } };
+    writeCatalogRowTables(dt, node, { connKey: 'main_db', database: '' });
+    expect(readCatalogTablesDrag(dt).tables).toEqual([{ schema: null, name: ' odd.name ' }]);
+  });
+
+  test('the drag of names beside it is untouched', () => {
+    const dt = transfer();
+    writeCatalogDrag(dt, [{ parts: ['sales', 'Orders'], style: { dialect: 'postgresql', fold: 'lower', quote: '"' } }]);
+    writeCatalogRowTables(dt, object('table'), target);
+    expect(isTableDrag(dt)).toBe(true);
+    expect(readTableDrag(dt)).toHaveLength(1);
+  });
+
+  test.each([
+    ['text that is no JSON', '{oops'],
+    ['no connection', JSON.stringify({ database: '', tables: [{ schema: null, name: 'a' }] })],
+    ['a connection that is no text', JSON.stringify({ connKey: 3, database: '', tables: [{ name: 'a' }] })],
+    ['no list of tables', JSON.stringify({ connKey: 'c', database: '', tables: 'a' })],
+    ['an empty list', JSON.stringify({ connKey: 'c', database: '', tables: [] })],
+    ['only tables without a name', JSON.stringify({ connKey: 'c', database: '', tables: [{ schema: 's' }, null, { name: 4 }] })],
+  ])('malformed data is no drag: %s', (label, text) => {
+    expect(readCatalogTablesDrag(transfer({ [CATALOG_TABLES_TYPE]: text }))).toBeNull();
+  });
+
+  test('a table without a good name is left out and the others are kept', () => {
+    const text = JSON.stringify({
+      connKey: 'c', database: 'd', tables: [{ schema: 's', name: 'a' }, { schema: 's' }, { name: 'b' }],
+    });
+    expect(readCatalogTablesDrag(transfer({ [CATALOG_TABLES_TYPE]: text })).tables)
+      .toEqual([{ schema: 's', name: 'a' }, { schema: null, name: 'b' }]);
+  });
+
+  test('a drag with no data of this type, or none at all, reads as nothing', () => {
+    expect(readCatalogTablesDrag(transfer())).toBeNull();
+    expect(readCatalogTablesDrag(null)).toBeNull();
+    expect(isCatalogTablesDrag(null)).toBe(false);
   });
 });

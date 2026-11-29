@@ -1,11 +1,12 @@
 import React, {useState, useEffect, useRef} from 'react';
-import {Progressbar, NumberInput, Modal, Terminal, FormatMessage, Icon, Button, Tooltip} from 'components';
+import {Progressbar, NumberInput, Modal, FormatMessage, Icon, Button, Tooltip} from 'components';
 import AutoSizer from 'react-virtualized-auto-sizer';
 import { FixedSizeList as List } from 'react-window';
 import {getPrefix} from '../../../../lib/prefixUtil';
-import {connectDB,  getLogPath, showItemInFolder} from '../../../../lib/middle';
-import {remarkSetting, namedByRemark} from '../../../../lib/remark';
-import {cleanReverseDefaults} from '../../../../lib/reverse_default';
+import {connectDB} from '../../../../lib/middle';
+import {showReverseError} from './reverseError';
+import {remarkSetting} from '../../../../lib/remark';
+import {reverseEntities} from '../../../../lib/reverse_entities';
 
 const oneLine = {whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'};
 
@@ -35,70 +36,8 @@ export default React.memo(({prefix, dataSource, config, selectedTable,
         if (data.status === 'FAILED') {
           reject(data.body || '');
         } else {
-          resolve(cleanReverseDefaults(data.body, currentDb.properties?.url).map((d) => {
-            const currentTable = tables.filter(t => t.originDefKey === d.defKey)[0];
-            const group = currentTable?.group;
-            if (dbData.flag === 'LOWCASE') {
-              return {
-                ...d,
-                ...namedByRemark(currentTable, remark),
-                group,
-                fields: (d.fields || []).map(f => ({
-                  ...f,
-                  defKey: f.defKey?.toLocaleLowerCase(),
-                  ...namedByRemark(f, remark),
-                  primaryKey: !!f.primaryKey,
-                  notNull: !!f.notNull,
-                })),
-                defKey: d.defKey.toLocaleLowerCase(),
-              };
-            } else if (dbData.flag === 'UPPERCASE') {
-              return {
-                ...d,
-                ...namedByRemark(currentTable, remark),
-                group,
-                fields: (d.fields || []).map(f => ({
-                  ...f,
-                  defKey: f.defKey?.toLocaleUpperCase(),
-                  ...namedByRemark(f, remark),
-                  primaryKey: !!f.primaryKey,
-                  notNull: !!f.notNull,
-                })),
-                defKey: d.defKey.toLocaleUpperCase(),
-              };
-            }
-            return {
-              ...d,
-              ...namedByRemark(currentTable, remark),
-              group,
-              fields: (d.fields || []).map(f => ({
-                ...f,
-                ...namedByRemark(f, remark),
-                primaryKey: !!f.primaryKey,
-                notNull: !!f.notNull,
-              })),
-            };
-          }).map((t) => {
-            const fields = (t.fields || []).map(f => ({...f, id: Math.uuid()}));
-            return {
-              ...t,
-              type: 'P',
-              id: Math.uuid(),
-              fields,
-              indexes: (t.indexes || []).map(i => ({
-                ...i,
-                id: Math.uuid(),
-                fields: (i.fields || []).map((f) => {
-                  return {
-                    ...f,
-                    fieldDefKey: fields.find(field => field.defKey.toLocaleLowerCase() ===
-                                f.fieldDefKey.toLocaleLowerCase())?.id
-                        || f.fieldDefKey,
-                    id: Math.uuid(),
-                  };
-                }),
-              })),
-            };
+          resolve(reverseEntities(data.body, tables, {
+            url: currentDb.properties?.url, flag: dbData.flag, remark,
           }));
         }
       });
@@ -153,21 +92,7 @@ export default React.memo(({prefix, dataSource, config, selectedTable,
     const stepChange = (e) => {
       stepRef.current = e.target.value || 0;
     };
-    const openLog = () => {
-      const termReady = (term) => {
-              term.write(finalFail.current || '');
-            };
-            Modal.error({
-              bodyStyle: {width: '80%'},
-              contentStyle: {width: '100%', height: '100%'},
-              title: FormatMessage.string({id: 'dbReverseParse.parseDbError'}),
-              message: <div>
-                <div style={{textAlign: 'center'}}>
-                  <FormatMessage id='dbConnect.log'/><a onClick={showItemInFolder}>{getLogPath()}</a></div>
-                <Terminal termReady={termReady}/>
-              </div>,
-            });
-    };
+    const openLog = () => showReverseError(finalFail.current);
     const addTables = () => {
       onOk(leaveSuccess);
       setLeaveSuccess([]);

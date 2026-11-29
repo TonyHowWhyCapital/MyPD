@@ -1,9 +1,10 @@
 import React, {useEffect, forwardRef, useImperativeHandle, useRef} from 'react';
 
-import {Icon, Modal, FormatMessage, Terminal} from 'components';
-import {connectDB, getLogPath, showItemInFolder} from '../../../../lib/middle';
+import {Icon, FormatMessage} from 'components';
+import {connectDB} from '../../../../lib/middle';
+import {showReverseError} from './reverseError';
 import {getPrefix} from '../../../../lib/prefixUtil';
-import {connProperties} from './DbSelect';
+import {connProperties} from '../../../../lib/db_database';
 
 export default React.memo(forwardRef(({prefix, dataSource, getDbData, config,
                                         parseFinish, parseError}, ref) => {
@@ -15,18 +16,7 @@ export default React.memo(forwardRef(({prefix, dataSource, getDbData, config,
     const properties = connProperties(conn, dbData.database);
     parserRef.current = connectDB(dataSource, config, properties, 'DBReverseGetAllTablesList', (data) => {
       if (data.status === 'FAILED') {
-        const termReady = (term) => {
-          term.write(data.body);
-        };
-        Modal.error({
-          bodyStyle: {width: '80%'},
-          contentStyle: {width: '100%', height: '100%'},
-          title: FormatMessage.string({id: 'dbReverseParse.parseDbError'}),
-          message: <div>
-            <div style={{textAlign: 'center'}}><FormatMessage id='dbConnect.log'/><a onClick={showItemInFolder}>{getLogPath()}</a></div>
-            <Terminal termReady={termReady}/>
-          </div>,
-        });
+        showReverseError(data.body);
         parseError();
       } else {
         let tempData = data.body;

@@ -2481,6 +2481,16 @@ export default {
       }
     }
   },
+  "tableDrop": {
+    "noConnection": "找不到這筆資料庫連線，讀不到表結構。請先到\"工具列/資料庫\"設定好它。",
+    "viewNamed": "模型裡已有同名的檢視表：{names}。資料表和檢視表不能同名，請先改掉其中一個。",
+    "confirmTitle": "更新已有的資料表",
+    "confirmMessage": "模型裡已經有資料表 {names}。要用資料庫裡的定義更新它嗎？資料庫裡有的欄位會依欄位代碼覆蓋，只在模型裡新增的欄位會保留。",
+    "notFound": "資料庫沒有傳回資料表 {names}。不在這條連線預設 schema 下的資料表，用拖曳的方式讀不到。",
+    "added": "已新增資料表 {name}",
+    "updated": "已更新資料表 {name}",
+    "addedMany": "已新增 {added} 張資料表，更新 {updated} 張"
+  },
   "testData": {
     "menu": "產生測試資料",
     "title": "產生測試資料",

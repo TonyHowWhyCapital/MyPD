@@ -4,14 +4,8 @@ import { Select, FormatMessage } from 'components';
 import {getPrefix} from '../../../../lib/prefixUtil';
 import {listDatabases} from '../../../../lib/middle';
 import {
-  canChooseDatabase, databaseOfUrl, withDatabase, userDatabases,
+  canChooseDatabase, databaseOfUrl, userDatabases,
 } from '../../../../lib/db_database';
-
-// connection properties pointing at the database chosen for this run
-export const connProperties = (conn, database) => {
-  const properties = conn?.properties || {};
-  return database ? {...properties, url: withDatabase(properties.url, database)} : properties;
-};
 
 export default React.memo(({prefix, dataSource, config, dbChange}) => {
   const Option = Select.Option;

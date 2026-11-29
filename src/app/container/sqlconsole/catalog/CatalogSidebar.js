@@ -23,7 +23,7 @@ import {
 } from 'components';
 import { getPrefix } from '../../../../lib/prefixUtil';
 import { Copy } from '../../../../lib/event_tool';
-import { writeCatalogDrag } from '../../../../lib/table_drag';
+import { writeCatalogDrag, writeCatalogRowTables } from '../../../../lib/table_drag';
 import { ask, view as storeView } from '../../../../lib/sqlconsole/catalog/store';
 import { actionById, menuFor, primaryAction } from '../../../../lib/sqlconsole/catalog/actions';
 import { KIND, NODE_ICONS } from '../../../../lib/sqlconsole/catalog/kinds';
@@ -181,6 +181,7 @@ const CatalogPane = ({
       dragStart: (e, row) => {
         const { parts, style } = named(row);
         writeCatalogDrag(e.dataTransfer, [{ parts, style }]);
+        writeCatalogRowTables(e.dataTransfer, row.node, target);
       },
       cancel: lane => ask(key, { type: 'cancel', lane }, hostRef.current.shell),
       ask: request => ask(key, request, hostRef.current.shell),

@@ -284,3 +284,41 @@ describe('fitTexts', () => {
     expect(took).toBeLessThan(500);
   });
 });
+
+describe('U13: text sorts digits and Latin before CJK, whatever the process locale', () => {
+  const words = ['王小明', 'apple', 'Banana', '短', "O'Brien", '10', '9'];
+  const ASCENDING = ['9', '10', 'apple', 'Banana', "O'Brien", '王小明', '短'];
+  const sortedWith = (module, dir) => {
+    const rows = words.map(w => [w]);
+    return module.rowOrder([{ key: 0, dir }], [col('t', 12)], rows).map(at => words[at]);
+  };
+
+  test('a zh-TW collator puts Han first, so the order below is not what the locale gives', () => {
+    const zh = new Intl.Collator('zh-TW', { numeric: true, sensitivity: 'base' });
+    expect(words.slice().sort(zh.compare)).not.toEqual(ASCENDING);
+    expect(zh.compare('王小明', 'apple')).toBeLessThan(0);
+  });
+
+  test('ascending: the numbers by value, the Latin words by letter whatever the case, then CJK', () => {
+    expect(sortedWith({ rowOrder }, 'asc')).toEqual(ASCENDING);
+    expect(sortedWith({ rowOrder }, 'desc')).toEqual(ASCENDING.slice().reverse());
+  });
+
+  test('the same order when the default locale is zh-TW as the module is loaded', () => {
+    const Real = Intl.Collator;
+    const zhDefault = (locales, options) => new Real(locales === undefined ? 'zh-TW' : locales,
+      options);
+    let loaded;
+    try {
+      Intl.Collator = zhDefault;
+      jest.isolateModules(() => {
+        // eslint-disable-next-line global-require
+        loaded = require('../src/lib/sqlconsole/grid_view');
+      });
+    } finally {
+      Intl.Collator = Real;
+    }
+    expect(sortedWith(loaded, 'asc')).toEqual(ASCENDING);
+    expect(sortedWith(loaded, 'desc')).toEqual(ASCENDING.slice().reverse());
+  });
+});

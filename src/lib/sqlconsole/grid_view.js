@@ -31,8 +31,10 @@ const TEXT = 3;
 const BINARY = 4;
 
 // one collator for every comparison: building one per call would cost 10,000 rows a hundred
-// thousand of them. These are the options the other grids sort text with.
-const COLLATOR = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+// thousand of them. These are the options the other grids sort text with, in a fixed locale: the
+// app's own (zh-TW) puts Han before Latin, where a database's ORDER BY and its users put digits
+// and Latin first; 'en' does that and runs CJK in Unicode order, radical then stroke.
+const COLLATOR = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
 
 // A number as a decimal text, compared digit by digit: a BIGINT or a NUMERIC the driver sent as
 // text has more digits than a double keeps. An exponent moves the point, so the 1e-7 that JS

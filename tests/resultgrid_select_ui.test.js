@@ -6,6 +6,7 @@ import { mouseDownOn } from './resultgrid_fake';
 import {
   cell, cleanUp, click, corner, dataTransfer, enter, headOf, holder, lit, mark, mount, names,
   number, picked, release, ringed, setPlatform, shade, showNewResult, sortById, moveIdLast,
+  near, nearHeads,
 } from './resultgrid_select_fake';
 
 /* eslint-disable global-require */
@@ -379,5 +380,40 @@ describe('D1: a column lands where the bar was shown', () => {
     const inside = jest.fn();
     act(() => Simulate.dragEnter(headOf('kind'), { dataTransfer: transfer, preventDefault: inside }));
     expect(inside).toHaveBeenCalled();
+  });
+});
+
+describe('U2: the row numbers and the headings by a selection of cells', () => {
+  test('a Shift range of 2 lines by 2 columns marks those numbers and headings, no others', () => {
+    mount();
+    mouseDownOn(cell(1, 0));
+    mouseDownOn(cell(2, 1), { shiftKey: true });
+    expect(near()).toEqual(['2', '3']);
+    expect(nearHeads()).toEqual(['id', 'name']);
+    // a mark is not a selection: the numbers are not lit as a selected row's
+    expect(lit()).toEqual([]);
+  });
+
+  test('the marks follow the records and the columns after a sort and a move', () => {
+    mount();
+    mouseDownOn(cell(1, 0));
+    mouseDownOn(cell(2, 1), { shiftKey: true });
+    sortById();
+    moveIdLast();
+    // ids 1 and 2 are drawn on lines 2 and 3 once sorted (NULL first), id is the last heading
+    expect(picked()).toEqual([['bb', '1'], ['aa', '2']]);
+    expect(near()).toEqual(['2', '3']);
+    expect(nearHeads()).toEqual(['name', 'id']);
+  });
+
+  test('rows and all mark no heading, and draw the numbers as before', () => {
+    mount();
+    mouseDownOn(number(1));
+    expect(near()).toEqual([]);
+    expect(nearHeads()).toEqual([]);
+    expect(lit()).toEqual(['2']);
+    mouseDownOn(corner());
+    expect(near()).toEqual([]);
+    expect(nearHeads()).toEqual([]);
   });
 });

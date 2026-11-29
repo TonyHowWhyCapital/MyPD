@@ -188,6 +188,27 @@ export const holds = (selection, row, col) => {
 export const holdsRow = (selection, row) => !!selection
   && (selection.kind === 'all' || (selection.kind === 'rows' && selection.rows.has(row)));
 
+/** @returns {boolean} the record holds a selected cell; rows and all hold none */
+export const holdsCellIn = (selection, row) => !!selection && selection.kind === 'cells'
+  && selection.cells.has(row);
+
+const NO_COLUMNS = new Set();
+
+/**
+ * The columns that hold a selected cell. The records of a range share one set, so each distinct
+ * set is read once: 10,000 records of a range cost one set's columns.
+ * @param {Object|null} selection
+ * @returns {ReadonlySet<number>}  empty for rows, all and nothing
+ */
+export const cellColumns = (selection) => {
+  if (!selection || selection.kind !== 'cells') {
+    return NO_COLUMNS;
+  }
+  const found = new Set();
+  new Set(selection.cells.values()).forEach(columns => columns.forEach(col => found.add(col)));
+  return found;
+};
+
 /** @returns {boolean} a right click on the target is inside the selection */
 export const covers = (selection, target) => {
   if (!selection) {

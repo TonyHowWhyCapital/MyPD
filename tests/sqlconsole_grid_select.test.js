@@ -1,5 +1,6 @@
 import {
-  pick, span, merge, holds, holdsRow, covers, rowsOf, rowsText, selectionText,
+  pick, span, merge, holds, holdsRow, covers, rowsOf, rowsText, selectionText, holdsCellIn,
+  cellColumns,
 } from '../src/lib/sqlconsole/grid_select';
 import { plainView } from '../src/lib/sqlconsole/grid_view';
 
@@ -334,6 +335,31 @@ describe('what a copy writes', () => {
   });
 });
 
+describe('U2: the rows and the columns that hold a selected cell', () => {
+  const cols = selection => Array.from(cellColumns(selection)).sort();
+
+  test('a row holds a selected cell only in a selection of cells', () => {
+    const cells = press(plainPress(cell(2, 1)), cell(4, 0), { add: true });
+    expect([0, 1, 2, 3, 4].filter(at => holdsCellIn(cells, at))).toEqual([2, 4]);
+    expect(holdsCellIn(plainPress(row(2)), 2)).toBe(false);
+    expect(holdsCellIn(ALL, 2)).toBe(false);
+    expect(holdsCellIn(null, 2)).toBe(false);
+  });
+
+  test('the columns are those of every record, each once', () => {
+    const ragged = press(press(plainPress(cell(0, 1)), cell(3, 2), { add: true }), cell(4, 1),
+      { add: true });
+    expect(cols(ragged)).toEqual([1, 2]);
+    expect(cols(span(cell(3, 2), cell(1, 0), shape))).toEqual([0, 2]);
+  });
+
+  test('rows, all and nothing touch no column of their own', () => {
+    expect(cols(plainPress(row(1)))).toEqual([]);
+    expect(cols(ALL)).toEqual([]);
+    expect(cols(null)).toEqual([]);
+  });
+});
+
 describe('U12: a copy writes NULL as the grid draws it, an empty text stays empty', () => {
   const columns = ['a', 'b', 'c'].map(name => ({ name, typeName: '', jdbcType: 12 }));
   const data = [
@@ -385,6 +411,16 @@ describe('a range of 10,000 rows by 50 columns', () => {
     expect(new Set(range.cells.values()).size).toBe(1);
     // generous: it takes a few milliseconds
     expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  test('U2: its columns are found once per shared set, not once per record', () => {
+    const range = span(cell(ROWS - 1, COLS - 1), cell(0, 0), big);
+    const started = Date.now();
+    const columns = cellColumns(range);
+    expect(columns.size).toBe(COLS);
+    expect(holdsCellIn(range, ROWS - 1)).toBe(true);
+    // generous: it takes well under a millisecond
+    expect(Date.now() - started).toBeLessThan(200);
   });
 
   test('a cell taken out of it costs one record\'s columns, not the range\'s', () => {

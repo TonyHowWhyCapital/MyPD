@@ -38,7 +38,7 @@ import { Copy } from '../../lib/event_tool';
 import { getPrefix } from '../../lib/prefixUtil';
 import { displayCell, measureColumns, MIN_WIDTH } from '../../lib/sqlconsole/cells';
 import {
-  covers, holds, holdsRow, pick, rowsOf, rowsText, selectionText, shapeOf,
+  cellColumns, covers, holds, holdsCellIn, holdsRow, pick, rowsOf, rowsText, selectionText, shapeOf,
 } from '../../lib/sqlconsole/grid_select';
 import Head from './head';
 import usePointer from './pointer';
@@ -106,8 +106,10 @@ const RowNumber = React.memo(({ index, style, data }) => {
   }
   const row = order ? order[index] : index;
   const target = { kind: 'row', row };
+  // a record that holds a selected cell is marked, more lightly than a selected one
   return <div
-    className={classes(`${base}-number`, holdsRow(selection, row) && `${base}-number-on`)}
+    className={classes(`${base}-number`, holdsRow(selection, row) && `${base}-number-on`,
+      holdsCellIn(selection, row) && `${base}-number-near`)}
     style={style}
     onMouseDown={e => press(e, target)}
     onMouseEnter={e => enter(e, target)}
@@ -146,6 +148,8 @@ const Body = ({
   const data = useMemo(() => ({
     base, columns, rows, view, order, selection, press, enter, openMenu, rowCount: rows.length,
   }), [base, columns, rows, view, order, selection, press, enter, openMenu]);
+  // once per selection, not per heading drawn
+  const near = useMemo(() => cellColumns(selection), [selection]);
   return <div style={{ width, height }}>
     <Head
       base={base}
@@ -159,6 +163,7 @@ const Body = ({
       total={total + SPACE}
       headRef={headRef}
       selected={!!selection && selection.kind === 'all'}
+      near={near}
       press={press}
       openMenu={openMenu}
       resize={resize}

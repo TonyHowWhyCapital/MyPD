@@ -86,6 +86,11 @@ export const picked = () => shade()
   .filter(line => line.length);
 export const lit = () => Array.from(container.querySelectorAll('.chiner-resultgrid-number-on'))
   .map(el => el.textContent);
+// the numbers and the headings marked as holding a selected cell
+export const near = () => Array.from(container.querySelectorAll('.chiner-resultgrid-number-near'))
+  .map(el => el.textContent);
+export const nearHeads = () => Array.from(container.querySelectorAll('.chiner-resultgrid-head-cell-near'))
+  .map(el => el.querySelector('.chiner-resultgrid-head-name').textContent);
 export const ringed = () => Array.from(container.querySelectorAll('.chiner-resultgrid-cell-focus'))
   .map(el => el.textContent);
 

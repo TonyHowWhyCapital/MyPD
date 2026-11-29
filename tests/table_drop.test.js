@@ -1,4 +1,6 @@
-import { tableDropExpand, tableDropGroup } from '../src/lib/table_drop';
+import {
+  dropNames, missingNames, tableDropExpand, tableDropGroup,
+} from '../src/lib/table_drop';
 
 const SEP = '%';
 // the tree of the plain mode and of the subject-area mode, as main/index.js builds their ids
@@ -82,5 +84,37 @@ describe('what a drop opens', () => {
   test('the 資料表 node of a group opens under its group', () => {
     const list = listIn(sales, 'entities', 'entities');
     expect(tableDropExpand(list, [sales])).toEqual([{ key: list.id, under: 'g1' }]);
+  });
+});
+
+describe('how dropped names stand with the project', () => {
+  const dataSource = {
+    entities: [{ defKey: 'Orders' }, { defKey: 'items' }],
+    views: [{ defKey: 'v_sum' }, { defKey: 'ORDERS' }],
+  };
+
+  test('a table of the name, in any case, is updated', () => {
+    expect(dropNames(dataSource, ['orders', 'ITEMS', 'users'])).toEqual({
+      updating: ['orders', 'ITEMS'], taken: [],
+    });
+  });
+
+  test('a view of the name, and no table, makes the name taken', () => {
+    expect(dropNames(dataSource, ['V_Sum', 'users'])).toEqual({ updating: [], taken: ['V_Sum'] });
+  });
+
+  test('a name that is a table and a view is the table\'s: updating, not taken', () => {
+    expect(dropNames(dataSource, ['Orders'])).toEqual({ updating: ['Orders'], taken: [] });
+  });
+
+  test('a project with no tables or views takes every name', () => {
+    expect(dropNames({}, ['a'])).toEqual({ updating: [], taken: [] });
+    expect(dropNames(undefined, ['a'])).toEqual({ updating: [], taken: [] });
+  });
+
+  test('the names the engine returned no table for, whatever the case', () => {
+    expect(missingNames(['People', 'Gone', 'items'], [{ defKey: 'people' }, { defKey: 'ITEMS' }]))
+      .toEqual(['Gone']);
+    expect(missingNames(['a'], [])).toEqual(['a']);
   });
 });

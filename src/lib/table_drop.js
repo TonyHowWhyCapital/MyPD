@@ -47,3 +47,34 @@ export const tableDropExpand = (menu, parentMenus = []) => {
   }
   return menu.type === 'entities' ? [{ key: menu.id, under: parentMenus[0]?.id || '' }] : [];
 };
+
+const lower = text => `${text === undefined || text === null ? '' : text}`.toLowerCase();
+
+/**
+ * How the names of dropped tables stand with the project, as the dialog of a new table checks
+ * them: a code is taken by a table or a view whatever its case.
+ *   - updating: a table of that name exists, the drop reads it again
+ *   - taken: only a view has that name, the model keeps a table and a view apart by name
+ * @param {{entities?: Array<{defKey: string}>, views?: Array<{defKey: string}>}} dataSource
+ * @param {string[]} names
+ * @returns {{updating: string[], taken: string[]}}
+ */
+export const dropNames = (dataSource, names) => {
+  const entities = new Set((dataSource?.entities || []).map(e => lower(e.defKey)));
+  const views = new Set((dataSource?.views || []).map(v => lower(v.defKey)));
+  return {
+    updating: names.filter(n => entities.has(lower(n))),
+    taken: names.filter(n => !entities.has(lower(n)) && views.has(lower(n))),
+  };
+};
+
+/**
+ * The names the engine returned no table for, ignoring case.
+ * @param {string[]} names
+ * @param {Array<{defKey: string}>} entities
+ * @returns {string[]}
+ */
+export const missingNames = (names, entities) => {
+  const got = new Set(entities.map(e => lower(e.defKey)));
+  return names.filter(n => !got.has(lower(n)));
+};

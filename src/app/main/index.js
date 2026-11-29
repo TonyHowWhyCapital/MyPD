@@ -112,6 +112,7 @@ import {
 } from '../../lib/glossary';
 import { syncProject, notifySync } from '../../lib/glossary_session';
 import { toolTab } from './toolTabs';
+import { createTableDrop } from './tableDrop';
 import { draftDir, openDrafts, draftToOpen } from '../../lib/sqlconsole/drafts';
 
 const TabItem = Tab.TabItem;
@@ -671,9 +672,9 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
     Message.success({title: FormatMessage.string({id: 'connDb.followed', data: {name: db.defKey}})});
     return transformFieldType(withDefaultDb(dataSource, db.id), dataSource.profile?.default?.db);
   };
-  const injectDataSource = (dataSource, modal) => {
+  const injectDataSource = (dataSource, modal, title) => {
     restProps?.update({...dataSource});
-    Message.success({title: FormatMessage.string({id: 'optSuccess'})});
+    Message.success({title: title || FormatMessage.string({id: 'optSuccess'})});
     modal && modal.close();
   };
   const importFromPDMan = (type) => {
@@ -1201,6 +1202,24 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       Modal.error({title: FormatMessage.string({id: 'pdm.createFail'}), message: err.message});
     }
   };
+  // `done(made)` hears whether the tables are in the project; `title` is the message of that
+  const addToProject = (data, dbKey, newGroups, {modal, title, done} = {}) => {
+    restProps.openLoading();
+    const conn = (dataSourceRef.current?.dbConn || []).find(c => c.defKey === dbKey);
+    const linked = resolveColumnDomains(
+        followConn(dataSourceRef.current, conn), data, conn?.type);
+    mergeDataSource(linked.dataSource, {viewGroups: newGroups || []},
+        keepColumnDomains(calcDomain(data, dbKey, dataSourceRef.current.domains || []),
+          linked.links), true, (d) => {
+          if(d) {
+            injectDataSource(d, modal, title);
+          } else {
+            modal?.close();
+          }
+          restProps.closeLoading();
+          done && done(!!d);
+        });
+  };
   const importFromDb = (toPdm) => {
     // 判断是否已经存在数据库连接
     const dbConn = dataSourceRef.current?.dbConn || [];
@@ -1214,28 +1233,12 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       const onClose = () => {
         modal && modal.close();
       };
-      const addToProject = (data, dbKey, newGroups) => {
-        restProps.openLoading();
-        const conn = dbConn.find(c => c.defKey === dbKey);
-        const linked = resolveColumnDomains(
-            followConn(dataSourceRef.current, conn), data, conn?.type);
-        mergeDataSource(linked.dataSource, {viewGroups: newGroups || []},
-            keepColumnDomains(calcDomain(data, dbKey, dataSourceRef.current.domains || []),
-              linked.links), true, (d) => {
-              if(d) {
-                injectDataSource(d, modal);
-              } else {
-                modal?.close();
-              }
-              restProps.closeLoading();
-            });
-      };
       const onOk = (data, dbKey, newGroups) => {
         if (toPdm) {
-          reverseToPdm(data, dbKey, () => addToProject(data, dbKey, newGroups));
+          reverseToPdm(data, dbKey, () => addToProject(data, dbKey, newGroups, {modal}));
           return;
         }
-        addToProject(data, dbKey, newGroups);
+        addToProject(data, dbKey, newGroups, {modal});
       };
       modal = openModal(<DbReverseParse
         openLoading={restProps.openLoading}
@@ -1275,6 +1278,15 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   // refs and not state. A table row drags its name only while a SQL query tab is in front.
   const tableNameDrag = () => tabsRef.current
     .find(t => t.tabKey === activeKeyRef.current)?.type === 'sqlConsole';
+  const tableDropBusy = useRef(false);
+  const dropTable = createTableDrop({
+    getDataSource: () => dataSourceRef.current,
+    getConfig: () => configRef.current,
+    busy: tableDropBusy,
+    openLoading: restProps.openLoading,
+    closeLoading: restProps.closeLoading,
+    addToProject,
+  });
   const createTopicNode = (e) => {
     // Message.warring({title: FormatMessage.string({id: 'wait'})});
     const cavRef = getCurrentCav();
@@ -2539,6 +2551,7 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
                   getName={getName}
                   dragTable={createEmptyTable}
                   tableNameDrag={tableNameDrag}
+                  onCatalogTablesDrop={dropTable}
                   groupType={groupType}
                   header={<>
                     <div

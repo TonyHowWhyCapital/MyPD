@@ -6,6 +6,8 @@
 //   {names: ['Orders']}                                     the model tree
 //   {names: ['sales.Orders'], objects: [{parts: ['sales', 'Orders'],
 //     style: {dialect: 'postgresql', fold: 'lower', quote: '"'}}]}      the database tree
+//   {connKey, database, tables: [{schema, name}]}   a second type, beside the one above and only
+//     for a row of a table: where the model tree makes a table of it
 //
 // `objects` rides beside `names`: a reader that does not know it still gets a plain name per
 // object. The style travels because it belongs to the database the drag came from, and the tab's
@@ -16,6 +18,7 @@
 // accepted only by a handler that asks for it, which only the query tab has.
 
 export const TABLE_DRAG_TYPE = 'application/x-mypd-table-names';
+export const CATALOG_TABLES_TYPE = 'application/x-mypd-catalog-tables';
 
 // A drop never writes more than this: a selection of the whole model would freeze the editor
 export const MAX_NAMES = 500;
@@ -119,6 +122,75 @@ export const writeCatalogDrag = (dataTransfer, objects) => {
     names: taken.map(o => o.parts.join('.')).filter(name => name.length <= MAX_NAME_LENGTH),
     objects: taken.map(o => ({ parts: o.parts, style: o.style })),
   }));
+};
+
+const isText = value => typeof value === 'string' && value.length <= MAX_NAME_LENGTH;
+
+/**
+ * The tables of the database tree a drop on the model tree makes tables of. Written beside the
+ * names, for a row of a table only: a view, a routine or a column makes no table.
+ * @param {DataTransfer} dataTransfer
+ * @param {{connKey: string, database: string, tables: Array<{schema: string|null, name: string}>}} drag
+ *   non-empty `tables`
+ */
+export const writeCatalogTables = (dataTransfer, { connKey, database, tables }) => {
+  dataTransfer.setData(CATALOG_TABLES_TYPE, JSON.stringify({
+    connKey,
+    database,
+    tables: tables.filter(t => isText(t.name)).slice(0, MAX_NAMES)
+      .map(t => ({ schema: isText(t.schema) ? t.schema : null, name: t.name })),
+  }));
+};
+
+/**
+ * Writes the tables of a dragged row of the database tree: only an object of kind table makes
+ * one. A view, a routine, a column and every other row write nothing.
+ * @param {DataTransfer} dataTransfer
+ * @param {{type: string, object?: {ref: {kind: string, schema: string|null, name: string}}}} node
+ * @param {{connKey: string, database: string}} target
+ * @returns {boolean} true when the drag now carries a table
+ */
+export const writeCatalogRowTables = (dataTransfer, node, { connKey, database }) => {
+  if (node.type !== 'object' || node.object.ref.kind !== 'table') {
+    return false;
+  }
+  const { schema, name } = node.object.ref;
+  writeCatalogTables(dataTransfer, { connKey, database, tables: [{ schema, name }] });
+  return true;
+};
+
+/**
+ * True for a drag of tables of the database tree. Readable during dragover, when only the
+ * types of a drag are shown.
+ * @param {DataTransfer | null | undefined} dataTransfer
+ */
+export const isCatalogTablesDrag = dataTransfer => !!dataTransfer
+  && Array.prototype.includes.call(dataTransfer.types || [], CATALOG_TABLES_TYPE);
+
+/**
+ * The tables of a dropped drag, or null for anything that is not a well-formed one (no
+ * connection, no table, a name that is no text), so a drop handler never throws on foreign
+ * data. At most MAX_NAMES tables are read.
+ * @param {DataTransfer} dataTransfer
+ * @returns {{connKey: string, database: string, tables: Array<{schema: string|null, name: string}>} | null}
+ */
+export const readCatalogTablesDrag = (dataTransfer) => {
+  try {
+    const text = dataTransfer.getData(CATALOG_TABLES_TYPE);
+    if (typeof text !== 'string' || text.length > MAX_TEXT) {
+      return null;
+    }
+    const { connKey, database, tables } = JSON.parse(text);
+    if (!isText(connKey) || connKey === '' || !isText(database) || !Array.isArray(tables)) {
+      return null;
+    }
+    const taken = tables.filter(t => !!t && isText(t.name) && t.name !== '')
+      .slice(0, MAX_NAMES)
+      .map(t => ({ schema: isText(t.schema) && t.schema !== '' ? t.schema : null, name: t.name }));
+    return taken.length > 0 ? { connKey, database, tables: taken } : null;
+  } catch (e) {
+    return null;
+  }
 };
 
 /**

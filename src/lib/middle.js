@@ -43,6 +43,9 @@ const getBackupAllFile = json.getBackupAllFile;
 const readPdmFile = json.readPdmFile;
 const readDbxConnections = json.readDbxConnections;
 const getDbxDefaultFile = json.getDbxDefaultFile;
+const getConnLibraryFile = json.getConnLibraryFile;
+const readConnLibrary = json.readConnLibrary;
+const saveConnLibrary = json.saveConnLibrary;
 const getDBeaverDefaultFile = json.getDBeaverDefaultFile;
 const listDatabases = json.listDatabases;
 const listColumnDomains = json.listColumnDomains;
@@ -99,6 +102,9 @@ export {
   readPdmFile,
   readDbxConnections,
   getDbxDefaultFile,
+  getConnLibraryFile,
+  readConnLibrary,
+  saveConnLibrary,
   getDBeaverDefaultFile,
   listDatabases,
   listColumnDomains,

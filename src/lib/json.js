@@ -12,6 +12,7 @@ import { FormatMessage } from 'components';
 import {postWorkerFuc} from './event_tool';
 import {compareVersion} from './update';
 import {engineText} from './locale/text';
+import {parseConnLibrary, serializeConnLibrary} from './conn_library';
 const { execFile } = require('child_process');
 
 const { ipcRenderer, shell } = require('electron');
@@ -222,6 +223,39 @@ export const readJsonPromise = (filePath) => {
 
 export const getDbxDefaultFile = () => {
   return path.join(app.getPath('appData'), 'com.dbx.app', 'dbx.db');
+};
+
+// MyPD 连接档：本机所有项目共用的连接库，密码以明文保存（与项目文件相同），仅限本人读写
+export const getConnLibraryFile = () => path.join(userDataDir(), 'mypd-connections.json');
+
+// 文件不存在时为空；文件无法解析时拒绝，避免保存时覆盖读不懂的文件
+export const readConnLibrary = () => fs.promises.readFile(getConnLibraryFile(), 'utf8')
+  .then((text) => {
+    const found = parseConnLibrary(text);
+    if (!found.ok) {
+      throw new Error(`Invalid MyPD connection file: ${getConnLibraryFile()}`);
+    }
+    return found.connections;
+  }, (err) => {
+    if (err && err.code === 'ENOENT') {
+      return [];
+    }
+    throw err;
+  });
+
+export const saveConnLibrary = (connections) => {
+  const file = getConnLibraryFile();
+  const temp = `${file}.${process.pid}.${Date.now()}.saving`;
+  return fs.promises.mkdir(path.dirname(file), { recursive: true })
+    .then(() => fs.promises.open(temp, 'w', 0o600))
+    .then(handle => handle.writeFile(serializeConnLibrary(connections))
+      .then(() => handle.sync())
+      .finally(() => handle.close()))
+    .then(() => fs.promises.rename(temp, file))
+    .then(() => connections)
+    .catch(err => fs.promises.unlink(temp).catch(() => {}).then(() => {
+      throw err;
+    }));
 };
 
 // DBeaver 默认工作区的连接文件；Windows 在 %APPDATA%，其他系统在用户目录下

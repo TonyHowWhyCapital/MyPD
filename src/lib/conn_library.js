@@ -1,5 +1,5 @@
 import './Math';
-import { connectionProperties, toDbConn } from './dbconn_import';
+import { connectionProperties, toDbConn, resolveType } from './dbconn_import';
 
 export const LIBRARY_TYPE = 'mypd-connections';
 export const LIBRARY_VERSION = 1;
@@ -84,6 +84,10 @@ export const entryToDbConn = (entry, dataSource) => {
   }
   return { defKey: Math.uuid(), defName: entry.name, type, properties: { ...entry.properties } };
 };
+
+// The project type id for either kind of item; '' when the project cannot take it.
+export const resolveItemType = (item, dataSource) => (item.dbType
+  ? resolveEntryType(item, dataSource) : resolveType(item, dataSource));
 
 // What the project import takes: a parsed connection or a library entry (told apart by dbType).
 export const toProjectDbConn = (item, dataSource) => (item.dbType

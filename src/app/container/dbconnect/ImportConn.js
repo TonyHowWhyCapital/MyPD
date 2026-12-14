@@ -159,7 +159,15 @@ export default React.memo(({prefix, dataSource, lang, onChange}) => {
       sort: c => c.dbType,
       render: c => <span>{c.dbType}{mark(c)}</span>,
     },
-    {key: 'url', title: text('url'), sort: c => c.properties.url, render: c => c.properties.url},
+    {
+      key: 'url',
+      title: text('url'),
+      sort: c => c.properties.url,
+      // a jdbc url is long: it is cut so that the user and the delete action stay in view
+      render: c => <span className={`${currentPrefix}-dbconnect-import-url`} title={c.properties.url}>
+        {c.properties.url}
+      </span>,
+    },
     {
       key: 'username',
       title: text('username'),

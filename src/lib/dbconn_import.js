@@ -193,16 +193,15 @@ export const resolveType = (conn, dataSource) => {
   return support ? support.id : '';
 };
 
-export const toDbConn = (conn, dataSource) => {
-  const type = resolveType(conn, dataSource);
-  if (!type) {
-    throw new Error(`Unsupported database type: ${conn.sourceType || ''}`);
+// The database type key, driver and url of a parsed connection; null for an unsupported kind.
+// Both the project import and the MyPD connection file build their connection from this.
+export const connectionProperties = (conn) => {
+  if (!kinds[conn.kind]) {
+    return null;
   }
-  const [, driver, defaultPort, buildUrl] = kinds[conn.kind];
+  const [dbType, driver, defaultPort, buildUrl] = kinds[conn.kind];
   return {
-    defKey: Math.uuid(),
-    defName: conn.name,
-    type,
+    dbType,
     properties: {
       driver_class_name: driver,
       url: buildUrl({ ...conn, port: conn.port || defaultPort }),
@@ -212,11 +211,25 @@ export const toDbConn = (conn, dataSource) => {
   };
 };
 
+export const toDbConn = (conn, dataSource) => {
+  const type = resolveType(conn, dataSource);
+  if (!type) {
+    throw new Error(`Unsupported database type: ${conn.sourceType || ''}`);
+  }
+  return {
+    defKey: Math.uuid(),
+    defName: conn.name,
+    type,
+    properties: connectionProperties(conn).properties,
+  };
+};
+
 // Appends the chosen connections, renaming on a name clash so nothing is overwritten.
-export const importDbConns = (dbConn, conns, dataSource) => {
+// convert: (conn, dataSource) => project connection; toDbConn for the parsed files.
+export const importDbConns = (dbConn, conns, dataSource, convert = toDbConn) => {
   const names = new Set((dbConn || []).map(d => d.defName));
   return (dbConn || []).concat(conns.map((conn) => {
-    const item = toDbConn(conn, dataSource);
+    const item = convert(conn, dataSource);
     let name = item.defName;
     for (let i = 2; names.has(name); i += 1) {
       name = `${item.defName} (${i})`;

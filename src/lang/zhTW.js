@@ -1490,7 +1490,22 @@ export default {
     "dbxPassword": "此檔案沒有可讀取的密碼（dbx.db 的密碼已加密，.json 匯出時未包含密碼），匯入後請自行填寫密碼。",
     "readError": "讀取失敗：",
     "noneSelected": "請選擇一個連線",
-    "imported": "已匯入連線"
+    "imported": "已匯入連線",
+    "library": "MyPD 連線檔",
+    "mergeFile": "併入其他 MyPD 連線檔…",
+    "mergeAll": "全部併入 MyPD 連線檔",
+    "saveToLibrary": "儲存到 MyPD 連線檔",
+    "savedAdded": "已加入 MyPD 連線檔：{name}",
+    "savedUpdated": "已更新 MyPD 連線檔中的同名連線：{name}",
+    "merged": "已併入 {added} 個連線，跳過 {skipped} 個重複的連線",
+    "nothingToMerge": "沒有可併入的連線",
+    "libraryEmpty": "MyPD 連線檔裡還沒有連線。可以在連線設定中用“儲存到 MyPD 連線檔”加入，或選擇其他連線檔案後“全部併入”。",
+    "libraryNote": "MyPD 連線檔在本機儲存，其中的密碼是明文，請勿分享此檔案。",
+    "libraryError": "讀取或寫入 MyPD 連線檔失敗：",
+    "url": "連線地址",
+    "remove": "刪除",
+    "removeTitle": "刪除連線",
+    "removeConfirm": "確定要從 MyPD 連線檔刪除“{name}”嗎？已匯入專案的連線不受影響。"
   },
   "dbDatabase": {
     "label": "資料庫",

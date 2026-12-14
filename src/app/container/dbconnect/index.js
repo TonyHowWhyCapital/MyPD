@@ -2,10 +2,13 @@ import React, {useCallback, useRef, useState} from 'react';
 import {IconTitle, Radio, Input, Icon, Button, Modal, FormatMessage, Tooltip, Select, Terminal, openModal, Message} from 'components';
 import _ from 'lodash/object';
 import { emptyDbConn, getDemoDbConnect } from '../../../lib/datasource_util';
-import { openFileOrDirPath, connectDB, showItemInFolder, getLogPath } from '../../../lib/middle';
+import {
+  openFileOrDirPath, connectDB, showItemInFolder, getLogPath, readConnLibrary, saveConnLibrary,
+} from '../../../lib/middle';
 
 import ImportConn from './ImportConn';
 import {importDbConns} from '../../../lib/dbconn_import';
+import {entryFromDbConn, saveEntry, toProjectDbConn} from '../../../lib/conn_library';
 
 import './style/index.less';
 import {getPrefix} from '../../../lib/prefixUtil';
@@ -95,7 +98,7 @@ export default React.memo(({prefix, dataSource, config, dataChange, lang}) => {
         });
         return;
       }
-      const newData = importDbConns(dbConn, selected, dataSource);
+      const newData = importDbConns(dbConn, selected, dataSource, toProjectDbConn);
       updateDbConn(newData);
       dataChange && dataChange(newData, 'dbConn');
       if (!defaultConn) {
@@ -110,6 +113,7 @@ export default React.memo(({prefix, dataSource, config, dataChange, lang}) => {
     };
     modal = openModal(<ImportConn
       dataSource={dataSource}
+      lang={lang}
       onChange={(conns) => { selected = conns; }}
     />, {
       title: FormatMessage.string({id: 'dbConnImport.title'}),
@@ -119,6 +123,25 @@ export default React.memo(({prefix, dataSource, config, dataChange, lang}) => {
         <Button key='cancel' onClick={() => modal.close()}><FormatMessage id='button.cancel'/></Button>,
       ],
     });
+  };
+  const saveToLibrary = () => {
+    const conn = dbConn.find(d => d.defKey === defaultConn);
+    Promise.resolve()
+      .then(() => entryFromDbConn(conn, dataSource))
+      .then(entry => readConnLibrary().then((library) => {
+        const saved = saveEntry(library, entry);
+        return saveConnLibrary(saved.connections).then(() => saved.outcome);
+      }))
+      .then(outcome => Message.success({
+        title: FormatMessage.string({
+          id: `dbConnImport.${outcome === 'added' ? 'savedAdded' : 'savedUpdated'}`,
+          data: {name: conn.defName},
+        }),
+      }))
+      .catch(err => Modal.error({
+        title: FormatMessage.string({id: 'optFail'}),
+        message: `${FormatMessage.string({id: 'dbConnImport.libraryError'})}${err.message || err}`,
+      }));
   };
   const copyConn = () => {
     const newData = dbConn.filter(d => d.defKey === defaultConn)[0];
@@ -232,6 +255,13 @@ export default React.memo(({prefix, dataSource, config, dataChange, lang}) => {
             type='fa-download'
             onClick={importConn}
             title={FormatMessage.string({id: 'dbConnImport.title'})}
+          />
+          <IconTitle
+            type='fa-save'
+            onClick={saveToLibrary}
+            title={FormatMessage.string({id: 'dbConnImport.saveToLibrary'})}
+            disable={!defaultConn}
+            style={{opacity: !defaultConn ? 0.48 : 1}}
           />
           <IconTitle
             title={FormatMessage.string({id: 'dbConnect.copy'})}

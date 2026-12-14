@@ -41,6 +41,8 @@ export const common = [
 
 // Wording of the interface. Not applied to what users wrote in their models.
 export const ui = [
+  ['MyPD 連線檔案', 'MyPD 連線檔'],
+  ['並入', '併入'],
   ['對比', '比較'],
   ['比對', '比較'],
   ['撤銷', '復原'],

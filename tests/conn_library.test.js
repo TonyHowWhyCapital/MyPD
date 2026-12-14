@@ -27,7 +27,7 @@ describe('connection file text', () => {
   });
 
   test('tolerates a byte order mark', () => {
-    expect(parseConnLibrary(`﻿${serializeConnLibrary([entry('a')])}`).ok).toBe(true);
+    expect(parseConnLibrary(String.fromCharCode(0xFEFF) + serializeConnLibrary([entry('a')])).ok).toBe(true);
   });
 
   test.each([

@@ -125,7 +125,7 @@ test('picking an entry offers it for import, an unsupported one cannot be picked
   expect(onChange).toHaveBeenLastCalledWith([mockLibrary[0]]);
 });
 
-test('merging a Navicat file adds its connections once, a second merge skips them', async () => {
+test('merging a Navicat file adds its connections once and shows the merged file, a second merge skips them', async () => {
   await mount();
   mockPicked = '/tmp/a.ncx';
   mockFiles[mockPicked] = ncx;
@@ -137,6 +137,9 @@ test('merging a Navicat file adds its connections once, a second merge skips the
   expect(mockLibrary.map(c => c.name)).toEqual(['Prod', 'Docs', 'Shop']);
   expect(mockLibrary[2]).toMatchObject({ dbType: 'MYSQL', properties: { username: 'root', password: 'x' } });
   expect(Message.success).toHaveBeenLastCalledWith({ title: '已併入 1 個連線，跳過 0 個重複的連線' });
+  expect(rows().map(r => r.querySelector('.name').textContent)).toEqual(['Prod', 'Docs', 'Shop']);
+  click(button('選擇 Navicat 連線檔案 (.ncx)'));
+  await flush();
   click(button('全部併入 MyPD 連線檔'));
   await flush();
   expect(mockLibrary).toHaveLength(3);
@@ -176,4 +179,16 @@ test('deleting an entry asks first and then removes it from the file', async () 
   await flush();
   expect(mockLibrary.map(c => c.name)).toEqual(['Docs']);
   expect(rows().map(r => r.querySelector('.name').textContent)).toEqual(['Docs']);
+});
+
+test('a MyPD connection file picked with the button of another tool is read as what it is', async () => {
+  await mount();
+  mockPicked = '/tmp/other.json';
+  mockFiles[mockPicked] = JSON.stringify({
+    type: 'mypd-connections', version: 1, connections: [entry('Dev', 'MYSQL', 'jdbc:mysql://dev/')],
+  });
+  click(buttons().find(b => /DBeaver/.test(b.textContent)));
+  await flush();
+  expect(rows()[0].querySelector('.url').textContent).toBe('jdbc:mysql://dev/');
+  expect(rows()[0].style.opacity).not.toBe('0.48');
 });

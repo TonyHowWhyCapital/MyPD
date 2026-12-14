@@ -23,9 +23,16 @@ const failure = err => Modal.error({
 // DBX's export and DBeaver's data-sources.json are both .json files, so either may be picked
 // with the button of the other tool; DBeaver's users and passwords are in a second file
 // beside it, which may be missing. -> {source, conns}
-const readJson = file => readNormalFile(file).then(data => readNormalFile(`${dirname(file)}/credentials-config.json`)
-  .then(decodeDBeaverCredentials, () => ({}))
-  .then(credentials => parseJsonConnections(data.toString(), credentials)));
+const readJson = file => readNormalFile(file).then((data) => {
+  // a MyPD connection file is a .json file too
+  const library = parseConnLibrary(data.toString());
+  if (library.ok) {
+    return {source: 'mypd', conns: library.connections};
+  }
+  return readNormalFile(`${dirname(file)}/credentials-config.json`)
+    .then(decodeDBeaverCredentials, () => ({}))
+    .then(credentials => parseJsonConnections(data.toString(), credentials));
+});
 
 const fromParsed = conns => conns.map(entryFromImported);
 
@@ -114,9 +121,13 @@ export default React.memo(({prefix, dataSource, lang, onChange}) => {
         const merged = mergeEntries(library, incoming);
         return saveConnLibrary(merged.connections).then(() => merged);
       })
-      .then(({added, skipped}) => Message.success({
-        title: FormatMessage.string({id: 'dbConnImport.merged', data: {added, skipped}}),
-      }))
+      .then(({added, skipped}) => {
+        Message.success({
+          title: FormatMessage.string({id: 'dbConnImport.merged', data: {added, skipped}}),
+        });
+        // the merged list is what the next pick is made from
+        return loadLibrary();
+      })
       .catch(failure);
   };
   const remove = (c) => {

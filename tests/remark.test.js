@@ -143,6 +143,32 @@ describe('separator setting as checkboxes', () => {
   });
 });
 
+describe('an opening bracket as separator', () => {
+  const setting = { split: true, separator: ';（(：' };
+
+  test('stays in the comment, so the brackets of the comment still pair', () => {
+    expect(splitRemark('交易日（yyyyMMdd，主鍵之一）；取 MQ06', setting))
+      .toEqual({ defName: '交易日', comment: '（yyyyMMdd，主鍵之一）；取 MQ06' });
+    expect(splitRemark('amount (TWD) net', setting)).toEqual({ defName: 'amount', comment: '(TWD) net' });
+  });
+
+  test('is kept after another separator too, and other separators still go', () => {
+    expect(splitRemark('交易日;（yyyyMMdd）', setting)).toEqual({ defName: '交易日', comment: '（yyyyMMdd）' });
+    expect(splitRemark('交易日：yyyyMMdd', setting)).toEqual({ defName: '交易日', comment: 'yyyyMMdd' });
+  });
+
+  test('a remark joined from the parts splits into the same parts', () => {
+    const parts = splitRemark('交易日（yyyyMMdd）；取 MQ06', setting);
+    expect(splitRemark(joinRemark(parts.defName, parts.comment, setting.separator), setting)).toEqual(parts);
+  });
+
+  test('a comment that starts with the bracket is not split again', () => {
+    const { hasSplittableComment } = require('../src/lib/remark');
+    expect(hasSplittableComment([{ defName: '交易日', comment: '（yyyyMMdd）；取', fields: [] }], setting))
+      .toBe(false);
+  });
+});
+
 describe('PDM comment to name and comment', () => {
   const { hasSplittableComment, namedByComment } = require('../src/lib/remark');
   const pipe = { split: false, separator: '|,' };
@@ -178,8 +204,8 @@ describe('PDM comment to name and comment', () => {
     }];
     const setting = { separator: '|（；' };
     const [table] = namedByComment(named, setting);
-    expect(table).toMatchObject({ defName: '圈存交換紀錄', comment: '銀行通道）' });
-    expect(table.fields[0]).toMatchObject({ defName: '交易日', comment: 'yyyyMMdd）；取 MQ06' });
+    expect(table).toMatchObject({ defName: '圈存交換紀錄', comment: '（銀行通道）' });
+    expect(table.fields[0]).toMatchObject({ defName: '交易日', comment: '（yyyyMMdd）；取 MQ06' });
     expect(table.fields[1]).toMatchObject({ defName: '請求序號', comment: '說明' });
     expect(table.fields[2]).toEqual(named[0].fields[2]);
     expect(hasSplittableComment([{ defName: 'a|b', fields: [] }], setting)).toBe(true);

@@ -14,6 +14,10 @@ export const remarkSetting = (dataSource) => {
   };
 };
 
+// An opening bracket that is a separator splits like the others, but it stays in the
+// comment: "name（note）rest" would otherwise leave a closing bracket with no opening one.
+const OPENING = Array.from('（(［[【〔｛{「『《〈');
+
 // Only the first separator splits, so the comment may contain the others. Separators that
 // follow it at once ("name, comment", "name -- comment") belong to the split.
 export const splitRemark = (remark, setting) => {
@@ -25,8 +29,9 @@ export const splitRemark = (remark, setting) => {
     return { defName: text, comment: '' };
   }
   const chars = Array.from(text);
-  let rest = at + 1;
-  while (rest < chars.length && (separators.includes(chars[rest]) || /\s/.test(chars[rest]))) {
+  const dropped = c => (separators.includes(c) && !OPENING.includes(c)) || /\s/.test(c);
+  let rest = OPENING.includes(chars[at]) ? at : at + 1;
+  while (rest < chars.length && dropped(chars[rest])) {
     rest += 1;
   }
   return { defName: chars.slice(0, at).join('').trim(), comment: chars.slice(rest).join('').trim() };

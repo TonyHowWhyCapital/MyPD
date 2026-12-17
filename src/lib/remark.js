@@ -38,6 +38,21 @@ export const namedByRemark = (data, setting, comment) => {
   return { defName: parts.defName, comment: comment || (data && data.comment) || parts.comment };
 };
 
+// A PDM keeps the remark of a table or column in Comment. Only a comment that holds both
+// a name and a rest is split, so a plain comment keeps the name the file gave it.
+const commentParts = (o, separator) => {
+  const parts = splitRemark(o && o.comment, { split: true, separator });
+  return parts.defName && parts.comment ? parts : null;
+};
+
+export const hasSplittableComment = (entities, { separator } = remarkSetting()) => (entities || [])
+  .some(e => commentParts(e, separator) || (e.fields || []).some(f => commentParts(f, separator)));
+
+export const namedByComment = (entities, { separator } = remarkSetting()) => {
+  const named = o => ({ ...o, ...commentParts(o, separator) });
+  return (entities || []).map(e => ({ ...named(e), fields: (e.fields || []).map(named) }));
+};
+
 const blank = v => v === undefined || v === null || /^\s*$/.test(`${v}`);
 
 export const joinRemark = (defName, comment, separator = DEFAULT_SEPARATOR) => {

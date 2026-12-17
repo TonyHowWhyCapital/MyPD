@@ -103,6 +103,7 @@ import { isLeaving } from '../../lib/close_guard';
 import {
   isPdmFile, createPdm, remarksAsComments, pdmToDataSource, mergePdm, rememberSource, projectToPdm,
 } from '../../lib/pdm';
+import {remarkSetting, hasSplittableComment, namedByComment} from '../../lib/remark';
 import {resolveColumnDomains, keepColumnDomains} from '../../lib/column_domain';
 import {defaultConn, dbToFollow, withDefaultDb} from '../../lib/conn_db';
 import {pickNewGroups} from '../../components/listgroupselect/newGroup';
@@ -948,12 +949,57 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   };
   // The tables of a PDM file join the open project with their domains, references and
   // diagrams. The file is read here, the same way as when it is opened on its own.
+  const pickFromPdm = (imported, project, file, xml) => {
+    const sameKey = (a, b) => `${a || ''}`.toLowerCase() === `${b || ''}`.toLowerCase();
+    // A package of the file is the project's group of the same code, or a new group.
+    const fileGroups = (imported.viewGroups || []).map(g => ({
+      ...g,
+      id: (project.viewGroups || []).find(o => sameKey(o.defKey, g.defKey))?.id || g.id,
+    }));
+    const grouped = fileGroups.reduce((a, g) => a.concat(g.refEntities), []);
+    const tablesOf = keep => imported.entities.filter(keep);
+    let modal;
+    const onOk = () => {
+      const picked = importPdRef.current.getData();
+      const groupOf = {};
+      picked.forEach(g => (g.fields || []).forEach((f) => { groupOf[f.id] = g.id; }));
+      const newGroups = pickNewGroups(picked).concat(fileGroups
+        .filter(g => !(project.viewGroups || []).some(o => o.id === g.id)
+          && picked.some(p => p.id === g.id && (p.fields || []).length > 0))
+        .map(g => ({...g, refEntities: [], refDiagrams: []})));
+      injectDataSource(rememberSource(mergePdm(dataSourceRef.current, imported,
+        {entityIds: Object.keys(groupOf), groupOf, newGroups}), file.name, xml), modal);
+    };
+    modal = openModal(<ImportPd
+      customerData={fileGroups.length > 0 ? fileGroups.map(g => ({
+        id: g.id,
+        defKey: g.defKey,
+        defName: g.defName,
+        fields: tablesOf(e => g.refEntities.includes(e.id)),
+      })).concat({
+        id: '',
+        defKey: '',
+        defName: FormatMessage.string({id: 'components.select.empty'}),
+        fields: tablesOf(e => !grouped.includes(e.id)),
+      }) : null}
+      data={imported.entities}
+      ref={importPdRef}
+      dataSource={project}
+    />, {
+      bodyStyle: {width: '80%'},
+      buttons: [
+        <Button type='primary' key='ok' onClick={onOk}><FormatMessage id='button.ok'/></Button>,
+        <Button key='cancel' onClick={() => modal.close()}><FormatMessage id='button.cancel'/></Button>],
+      title: FormatMessage.string({id: 'toolbar.importPowerDesigner'}),
+    });
+  };
+  // A file whose comments hold the remark separator is split only if the user says so.
   const importFromPdm = () => {
     Upload('', (xml, file) => {
       const project = dataSourceRef.current;
-      let imported;
+      let read;
       try {
-        imported = pdmToDataSource(xml, project, {createEntity: () => getEmptyEntity()});
+        read = pdmToDataSource(xml, project, {createEntity: () => getEmptyEntity()});
       } catch (err) {
         Modal.error({
           title: FormatMessage.string({id: 'optFail'}),
@@ -961,47 +1007,22 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
         });
         return;
       }
-      const sameKey = (a, b) => `${a || ''}`.toLowerCase() === `${b || ''}`.toLowerCase();
-      // A package of the file is the project's group of the same code, or a new group.
-      const fileGroups = (imported.viewGroups || []).map(g => ({
-        ...g,
-        id: (project.viewGroups || []).find(o => sameKey(o.defKey, g.defKey))?.id || g.id,
-      }));
-      const grouped = fileGroups.reduce((a, g) => a.concat(g.refEntities), []);
-      const tablesOf = keep => imported.entities.filter(keep);
-      let modal;
-      const onOk = () => {
-        const picked = importPdRef.current.getData();
-        const groupOf = {};
-        picked.forEach(g => (g.fields || []).forEach((f) => { groupOf[f.id] = g.id; }));
-        const newGroups = pickNewGroups(picked).concat(fileGroups
-          .filter(g => !(project.viewGroups || []).some(o => o.id === g.id)
-            && picked.some(p => p.id === g.id && (p.fields || []).length > 0))
-          .map(g => ({...g, refEntities: [], refDiagrams: []})));
-        injectDataSource(rememberSource(mergePdm(dataSourceRef.current, imported,
-          {entityIds: Object.keys(groupOf), groupOf, newGroups}), file.name, xml), modal);
-      };
-      modal = openModal(<ImportPd
-        customerData={fileGroups.length > 0 ? fileGroups.map(g => ({
-          id: g.id,
-          defKey: g.defKey,
-          defName: g.defName,
-          fields: tablesOf(e => g.refEntities.includes(e.id)),
-        })).concat({
-          id: '',
-          defKey: '',
-          defName: FormatMessage.string({id: 'components.select.empty'}),
-          fields: tablesOf(e => !grouped.includes(e.id)),
-        }) : null}
-        data={imported.entities}
-        ref={importPdRef}
-        dataSource={project}
-      />, {
-        bodyStyle: {width: '80%'},
-        buttons: [
-          <Button type='primary' key='ok' onClick={onOk}><FormatMessage id='button.ok'/></Button>,
-          <Button key='cancel' onClick={() => modal.close()}><FormatMessage id='button.cancel'/></Button>],
-        title: FormatMessage.string({id: 'toolbar.importPowerDesigner'}),
+      const remark = remarkSetting(project);
+      if (!hasSplittableComment(read.entities, remark)) {
+        pickFromPdm(read, project, file, xml);
+        return;
+      }
+      Modal.confirm({
+        title: FormatMessage.string({id: 'pdm.splitCommentTitle'}),
+        message: <div style={{whiteSpace: 'pre-wrap', maxWidth: 520}}>
+          {FormatMessage.string({
+            id: 'pdm.splitCommentConfirm',
+            data: {separator: Array.from(remark.separator).map(c => `「${c}」`).join(' ')},
+          })}
+        </div>,
+        onOk: () => pickFromPdm({...read, entities: namedByComment(read.entities, remark)},
+          project, file, xml),
+        onCancel: () => pickFromPdm(read, project, file, xml),
       });
     }, (file) => {
       const valid = /\.pdm$/i.test(file.name);

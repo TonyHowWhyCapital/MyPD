@@ -142,3 +142,35 @@ describe('separator setting as checkboxes', () => {
     expect(joinRemark('案件編號', '說明', separator)).toBe('案件編號 說明');
   });
 });
+
+describe('PDM comment to name and comment', () => {
+  const { hasSplittableComment, namedByComment } = require('../src/lib/remark');
+  const pipe = { split: false, separator: '|,' };
+  const tables = [{
+    defKey: 'CASE', defName: 'CASE', comment: '案件|主檔',
+    fields: [
+      { defKey: 'ID', defName: 'ID', comment: '案件編號, 主要鍵值|前兩碼為年月' },
+      { defKey: 'MEMO', defName: '備忘', comment: '沒有分隔符號' },
+      { defKey: 'END', defName: 'END', comment: '結尾|' },
+      { defKey: 'NONE', defName: 'NONE' },
+    ],
+  }];
+
+  test('a comment with a separator gives the name and the comment, of tables and columns', () => {
+    const [table] = namedByComment(tables, pipe);
+    expect(table).toMatchObject({ defKey: 'CASE', defName: '案件', comment: '主檔' });
+    expect(table.fields[0]).toMatchObject({ defName: '案件編號', comment: '主要鍵值|前兩碼為年月' });
+  });
+
+  test('a comment that would leave the name or the comment empty is kept with its name', () => {
+    const [table] = namedByComment(tables, pipe);
+    expect(table.fields.slice(1)).toEqual(tables[0].fields.slice(1));
+  });
+
+  test('the question is asked only when some comment splits', () => {
+    expect(hasSplittableComment(tables, pipe)).toBe(true);
+    expect(hasSplittableComment(tables, { separator: ';' })).toBe(false);
+    expect(hasSplittableComment([{ comment: 'a', fields: [{ comment: 'b;c' }] }], { separator: ';' })).toBe(true);
+    expect(hasSplittableComment([], pipe)).toBe(false);
+  });
+});

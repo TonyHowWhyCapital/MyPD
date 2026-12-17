@@ -449,6 +449,11 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
       });
       return;
     }
+    if (m.key === 'splitRemark') {
+      // eslint-disable-next-line no-use-before-define
+      splitRemarks(m);
+      return;
+    }
     if (m.key === 'testData') {
       // the table under the pointer and the other tables selected with it
       const ids = (m.otherMenus || []).filter(o => o.type === 'entity').map(o => o.key);
@@ -462,6 +467,59 @@ const Index = React.memo(({getUserData, mode, isChildWindow,
   };
   const getDataSource = () => {
     return dataSourceRef.current;
+  };
+  // Name and comment out of the remarks of tables the project already has: the tables of
+  // the folder under the pointer, or the table under it and the ones selected with it.
+  const splitRemarks = (m) => {
+    const project = dataSourceRef.current;
+    const remark = remarkSetting(project);
+    const groups = project.viewGroups || [];
+    const picked = (m.otherMenus || []).filter(o => o.type === 'entity').map(o => o.key);
+    const inFolder = (e) => {
+      if (!m.parentKey) {
+        return true;
+      }
+      return m.parentKey === '__ungroup'
+        ? !groups.some(g => (g.refEntities || []).includes(e.id))
+        : groups.some(g => g.id === m.parentKey && (g.refEntities || []).includes(e.id));
+    };
+    const targets = (project.entities || []).filter(e => (m.dataType === 'entities'
+      ? inFolder(e) : picked.concat(m.dataKey).includes(e.id)));
+    // an open table is split as its tab has it, so edits not yet saved are kept
+    const tabData = getAllTabData();
+    const openTabs = Object.keys(tabData).map(k => ({tabKey: k, tab: tabData[k]}))
+      .filter(({tab}) => tab.type === 'entity' && targets.some(e => e.id === tab.key));
+    const count = targets.concat(openTabs.map(({tab}) => tab.data))
+      .filter(e => hasSplittableComment([e], remark))
+      .reduce((ids, e) => (ids.includes(e.id) ? ids : ids.concat(e.id)), []).length;
+    if (count === 0) {
+      Message.warring({title: FormatMessage.string({id: 'remarkSplit.none'})});
+      return;
+    }
+    Modal.confirm({
+      title: FormatMessage.string({id: 'menus.opt.splitRemark'}),
+      message: <div style={{whiteSpace: 'pre-wrap', maxWidth: 520}}>
+        {FormatMessage.string({
+          id: 'remarkSplit.confirm',
+          data: {count, separator: Array.from(remark.separator).map(c => `「${c}」`).join(' ')},
+        })}
+      </div>,
+      onOk: () => {
+        const ids = targets.map(e => e.id);
+        const current = dataSourceRef.current;
+        restProps.update({
+          ...current,
+          entities: (current.entities || [])
+            .map(e => (ids.includes(e.id) ? namedByComment([e], remark)[0] : e)),
+        });
+        openTabs.forEach(({tabKey, tab}) => {
+          const data = namedByComment([tab.data], remark)[0];
+          replaceDataByTabId(tabKey, {...tab, data});
+          notify('tabDataChange', {id: tab.key, d: data});
+        });
+        Message.success({title: FormatMessage.string({id: 'remarkSplit.done', data: {count}})});
+      },
+    });
   };
   const resize = (factor) => {
     const cavRef = getCurrentCav();

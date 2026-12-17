@@ -276,7 +276,8 @@ export default {
       "notes": "標註",
       "png": "匯出為PNG",
       "svg": "匯出為SVG",
-      "extract": "擷取"
+      "extract": "擷取",
+      "splitRemark": "拆解備註欄"
     },
     "groups": "主題領域",
     "entities": "這些資料表",
@@ -1999,11 +2000,16 @@ export default {
       "op": "操作"
     }
   },
+  "remarkSplit": {
+    "none": "沒有可拆解的備註：名稱與備註中都沒有參數設定的備註分隔符號，或者名稱已經另外命名",
+    "confirm": "是否採用參數設定中的備註分隔符號 {separator} 拆解 {count} 張資料表及其欄位的備註欄？\n\n備註中分隔符號之前的文字作為顯示名稱，之後的文字作為備註。沒有備註時改為拆解名稱。\n名稱已經另外命名（與備註不同）的不會改動。",
+    "done": "已拆解 {count} 張資料表的備註欄"
+  },
   "pdm": {
     "domainReadFail": "無法讀取欄位的資料域，資料表仍會匯入，但欄位不會關聯資料域",
     "saveTitle": "寫回 PDM 檔案",
     "splitCommentTitle": "拆解備註欄",
-    "splitCommentConfirm": "是否採用參數設定中的備註分隔符號 {separator} 拆解此 PDM 的備註欄？\n\n確定：備註中分隔符號之前的文字作為顯示名稱，之後的文字作為備註。沒有分隔符號的備註維持原樣。\n取消：名稱與備註照 PDM 檔案原樣匯入。",
+    "splitCommentConfirm": "是否採用參數設定中的備註分隔符號 {separator} 拆解此 PDM 的備註欄？\n\n確定：備註中分隔符號之前的文字作為顯示名稱，之後的文字作為備註。沒有備註時改為拆解名稱。名稱已經另外命名（與備註不同）或沒有分隔符號的維持原樣。\n取消：名稱與備註照 PDM 檔案原樣匯入。",
     "reverseToPdm": "從資料庫逆向產生 PDM 檔案",
     "created": "已產生 PDM 檔案（{count} 張表）：{path}",
     "createFail": "產生 PDM 檔案失敗",

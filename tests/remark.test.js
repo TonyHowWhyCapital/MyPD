@@ -147,9 +147,9 @@ describe('PDM comment to name and comment', () => {
   const { hasSplittableComment, namedByComment } = require('../src/lib/remark');
   const pipe = { split: false, separator: '|,' };
   const tables = [{
-    defKey: 'CASE', defName: 'CASE', comment: '案件|主檔',
+    defKey: 'CASE', defName: '', comment: '案件|主檔',
     fields: [
-      { defKey: 'ID', defName: 'ID', comment: '案件編號, 主要鍵值|前兩碼為年月' },
+      { defKey: 'ID', defName: '案件編號, 主要鍵值|前兩碼為年月', comment: '案件編號, 主要鍵值|前兩碼為年月' },
       { defKey: 'MEMO', defName: '備忘', comment: '沒有分隔符號' },
       { defKey: 'END', defName: 'END', comment: '結尾|' },
       { defKey: 'NONE', defName: 'NONE' },
@@ -165,6 +165,57 @@ describe('PDM comment to name and comment', () => {
   test('a comment that would leave the name or the comment empty is kept with its name', () => {
     const [table] = namedByComment(tables, pipe);
     expect(table.fields.slice(1)).toEqual(tables[0].fields.slice(1));
+  });
+
+  test('a name that holds the whole remark is split when there is no comment', () => {
+    const named = [{
+      defKey: 'T', defName: '圈存交換紀錄（銀行通道）', comment: '',
+      fields: [
+        { defKey: 'A', defName: '交易日（yyyyMMdd）；取 MQ06', comment: '' },
+        { defKey: 'B', defName: '請求序號|說明' },
+        { defKey: 'C', defName: '名稱|其他', comment: '已有備註' },
+      ],
+    }];
+    const setting = { separator: '|（；' };
+    const [table] = namedByComment(named, setting);
+    expect(table).toMatchObject({ defName: '圈存交換紀錄', comment: '銀行通道）' });
+    expect(table.fields[0]).toMatchObject({ defName: '交易日', comment: 'yyyyMMdd）；取 MQ06' });
+    expect(table.fields[1]).toMatchObject({ defName: '請求序號', comment: '說明' });
+    expect(table.fields[2]).toEqual(named[0].fields[2]);
+    expect(hasSplittableComment([{ defName: 'a|b', fields: [] }], setting)).toBe(true);
+  });
+
+  test('a name given on purpose is not replaced by the start of its comment', () => {
+    const named = [{
+      defKey: 'T', defName: '客戶', comment: '狀態|A 啟用',
+      fields: [
+        { defKey: 'A', defName: '交易日', comment: 'yyyyMMdd|主鍵' },
+        { defKey: 'B', defName: '交易日', comment: '交易日|yyyyMMdd' },
+        { defKey: 'C', defName: '', comment: '請求序號|說明' },
+      ],
+    }];
+    const [table] = namedByComment(named, { separator: '|' });
+    expect(table).toMatchObject({ defName: '客戶', comment: '狀態|A 啟用' });
+    expect(table.fields[0]).toEqual(named[0].fields[0]);
+    expect(table.fields[1]).toMatchObject({ defName: '交易日', comment: 'yyyyMMdd' });
+    expect(table.fields[2]).toMatchObject({ defName: '請求序號', comment: '說明' });
+    expect(hasSplittableComment([{ defKey: 'T', defName: '客戶', comment: '狀態|A', fields: [] }],
+      { separator: '|' })).toBe(false);
+  });
+
+  test('splitting again changes nothing, also where the name is the code', () => {
+    const setting = { separator: '；（ ' };
+    const once = namedByComment([{
+      defKey: 'T', defName: '圈存紀錄（銀行通道）；每筆一列', comment: '',
+      fields: [
+        { defKey: 'Hstano', defName: 'HSTANO；每家銀行 從 1 起配號', comment: '' },
+        { defKey: 'IDNO', defName: 'IDNO', comment: '統一編號 最後一碼為錯號註記' },
+      ],
+    }], setting);
+    expect(once[0].fields[0]).toMatchObject({ defName: 'HSTANO', comment: '每家銀行 從 1 起配號' });
+    expect(once[0].fields[1]).toMatchObject({ defName: 'IDNO' });
+    expect(hasSplittableComment(once, setting)).toBe(false);
+    expect(namedByComment(once, setting)).toEqual(once);
   });
 
   test('the question is asked only when some comment splits', () => {

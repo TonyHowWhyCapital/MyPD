@@ -272,6 +272,7 @@ export default {
             png: '导出为PNG',
             svg: '导出为SVG',
             extract: '提取',
+            splitRemark: '拆解备注栏',
         },
         groups: '主题域',
         entities: '这些数据表',

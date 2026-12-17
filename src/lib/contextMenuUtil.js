@@ -104,6 +104,8 @@ const opt = [{
     icon: 'fa-magic'
   },
   // the glossary entries are handled in app/main/index.js
+  // name and comment out of a remark; handled in app/main/index.js
+  { key: 'splitRemark', icon: 'fa-columns' },
   { key: 'openGlossary', icon: 'fa-book' },
   { key: 'addTerm', icon: 'fa-plus' },
   { key: 'deleteTerm', icon: 'fa-minus' }]; // 所有菜单操作的的KEY;
@@ -113,8 +115,8 @@ const domainNormalOpt = ['add', 'clear'];
 const domainChildNormalOpt = ['add', 'copy', 'paste', 'delete'];
 const menusType = {
   groups: ['add', 'edit', 'clear', 'delete'],
-  entities: normalOpt.concat('all'),
-  entity: normalOpt.concat('move', 'all', 'notes', 'extract', 'testData'),
+  entities: normalOpt.concat('all', 'splitRemark'),
+  entity: normalOpt.concat('move', 'all', 'notes', 'extract', 'splitRemark', 'testData'),
   logicEntities: normalOpt.concat('all'),
   logicEntity: normalOpt.concat('move', 'all', 'notes', 'extract'),
   views: normalOpt.concat('all'),
@@ -157,7 +159,7 @@ export const getMenu = (m, key, type, selectedMenu, groupType, parentKey, tempTy
         }
       }
       return base;
-    } else if (m === 'move' || m === 'all' || m === 'reset') {
+    } else if (m === 'move' || m === 'all' || m === 'reset' || m === 'splitRemark') {
       return base;
     } else if (type === 'diagram') {
       if (m === 'edit') {

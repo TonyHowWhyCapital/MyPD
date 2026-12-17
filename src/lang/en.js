@@ -272,6 +272,7 @@ export default {
             png: 'Export PNG',
             svg: 'Export SVG',
             extract: 'Extract',
+            splitRemark: 'Split remarks',
         },
         groups: 'Topic domains',
         entities: 'Entities',

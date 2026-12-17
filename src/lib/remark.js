@@ -38,11 +38,29 @@ export const namedByRemark = (data, setting, comment) => {
   return { defName: parts.defName, comment: comment || (data && data.comment) || parts.comment };
 };
 
-// A PDM keeps the remark of a table or column in Comment. Only a comment that holds both
-// a name and a rest is split, so a plain comment keeps the name the file gave it.
+const blank = v => v === undefined || v === null || /^\s*$/.test(`${v}`);
+
+// A table or column whose remark was never taken apart has it in the comment, with a name
+// that says nothing of its own (none, or the same text), or in the name with no comment.
+// Only then is it split, and only when that leaves both a name and a rest. A name that
+// was given on purpose is never replaced by the start of its comment. That includes a
+// name equal to the code: it may be the real name, and taking the comment apart for it
+// would split a table a second time when the rule is applied to it again.
+const sameText = (a, b) => `${a || ''}`.trim().toLowerCase() === `${b || ''}`.trim().toLowerCase();
 const commentParts = (o, separator) => {
-  const parts = splitRemark(o && o.comment, { split: true, separator });
-  return parts.defName && parts.comment ? parts : null;
+  const split = (text) => {
+    const parts = splitRemark(text, { split: true, separator });
+    return parts.defName && parts.comment ? parts : null;
+  };
+  if (!o) {
+    return null;
+  }
+  if (blank(o.comment)) {
+    return split(o.defName);
+  }
+  const parts = split(o.comment);
+  const unnamed = blank(o.defName) || sameText(o.defName, o.comment);
+  return parts && (unnamed || sameText(o.defName, parts.defName)) ? parts : null;
 };
 
 export const hasSplittableComment = (entities, { separator } = remarkSetting()) => (entities || [])
@@ -52,8 +70,6 @@ export const namedByComment = (entities, { separator } = remarkSetting()) => {
   const named = o => ({ ...o, ...commentParts(o, separator) });
   return (entities || []).map(e => ({ ...named(e), fields: (e.fields || []).map(named) }));
 };
-
-const blank = v => v === undefined || v === null || /^\s*$/.test(`${v}`);
 
 export const joinRemark = (defName, comment, separator = DEFAULT_SEPARATOR) => {
   if (blank(comment) || comment === defName) {

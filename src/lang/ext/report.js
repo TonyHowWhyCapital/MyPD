@@ -6,6 +6,12 @@ export default {
       addDocument: '新增文档模板',
       addList: '新增清单模板',
       copy: '复制',
+      importTemplates: '导入模板',
+      exportTemplates: '导出全部模板',
+      exportTemplate: '导出此模板',
+      imported: '已导入 {count} 个模板',
+      importedSkipped: '已导入 {count} 个模板，另有 {skipped} 个内容无效，已略过',
+      importInvalid: '这不是报告模板文件，或其中没有可用的模板',
       delete: '删除',
       defaultsHint: '尚未保存模板，当前显示内置模板，保存或修改后将写入项目',
       kindDocument: '文档报告',
@@ -78,6 +84,13 @@ export default {
         parts: {
           title: '标题', subtitle: '副标题', organization: '单位', author: '作者', version: '版本', date: '日期', logo: 'Logo',
         },
+      },
+      page: {
+        title: '页面',
+        break: '从新页开始',
+        tableBreak: '每张表从新页开始',
+        orientation: { follow: '纸张方向同文档', portrait: '纵向', landscape: '横向' },
+        mark: { plain: '分页', portrait: '分页，以下为纵向', landscape: '分页，以下为横向' },
       },
       layout: {
         title: '文档版面',
@@ -164,6 +177,12 @@ export default {
       addDocument: 'Add document template',
       addList: 'Add list template',
       copy: 'Copy',
+      importTemplates: 'Import templates',
+      exportTemplates: 'Export all templates',
+      exportTemplate: 'Export this template',
+      imported: '{count} template(s) imported',
+      importedSkipped: '{count} template(s) imported, {skipped} invalid one(s) skipped',
+      importInvalid: 'This is not a file of report templates, or it holds no usable template',
       delete: 'Delete',
       defaultsHint: 'No saved templates. Built-in templates are shown and are stored in the project once you save or change them.',
       kindDocument: 'Document report',
@@ -236,6 +255,13 @@ export default {
         parts: {
           title: 'Title', subtitle: 'Subtitle', organization: 'Organization', author: 'Author', version: 'Version', date: 'Date', logo: 'Logo',
         },
+      },
+      page: {
+        title: 'Page',
+        break: 'Start on a new page',
+        tableBreak: 'Every table on a new page',
+        orientation: { follow: 'As the document', portrait: 'Portrait', landscape: 'Landscape' },
+        mark: { plain: 'Page break', portrait: 'Page break, portrait from here', landscape: 'Page break, landscape from here' },
       },
       layout: {
         title: 'Page layout',
@@ -366,6 +392,10 @@ export default {
       previewTip: '拖曳抬頭分隔線：調整欄寬',
       previewReset: '還原自動欄寬',
       previewRows: '預覽只顯示前 {count} 筆，共 {total} 筆',
+      page: {
+        orientation: { portrait: '直向' },
+        mark: { portrait: '分頁，以下為直向' },
+      },
       layout: {
         hint: '頁首、頁碼與目錄頁次用於 Word 文件，圖片隨範本儲存在專案檔中；開啟 Word 文件時如詢問是否更新功能變數，請選擇「是」以填入目錄頁次。封面與章節編號適用於所有格式。',
       },

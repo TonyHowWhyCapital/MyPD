@@ -22,6 +22,8 @@ section.cover>*{position:absolute;margin:0}
 section.cover>div{text-align:center;white-space:pre-wrap;line-height:1.3}
 @media print{section.cover{margin:0;box-shadow:none}}
 @media print{body{max-width:none;margin:0}thead{display:table-header-group}tr{page-break-inside:avoid}h2,h3,h4,h5,h6{page-break-after:avoid}}
+div.page{break-before:page;page-break-before:always}div.page.landscape{page:landscape}div.page.portrait{page:portrait}
+@page landscape{size:A4 landscape}@page portrait{size:A4 portrait}
 nav.toc li.l2{margin-left:16px}nav.toc li.l3{margin-left:32px}nav.toc li.l4{margin-left:48px}`;
 
 // Placed the way the cover designer shows it, in percent of an A4 page.
@@ -54,7 +56,17 @@ export const renderHtml = (doc) => {
   const lang = doc.lang || 'zh';
   const headings = doc.blocks.filter(b => b.type === 'heading');
   let counter = 0;
+  let paged = false;
+  let turn = '';
   const body = doc.blocks.map((b) => {
+    if (b.type === 'page') {
+      // Everything up to the next break is one run of pages, and it stays turned the way
+      // the last turn left the paper.
+      if (typeof b.landscape === 'boolean') turn = b.landscape ? ' landscape' : ' portrait';
+      const open = `${paged ? '</div>' : ''}<div class="page${turn}">`;
+      paged = true;
+      return open;
+    }
     if (b.type === 'heading') {
       const level = Math.min(b.level + 1, 6);
       counter += 1;
@@ -79,7 +91,7 @@ export const renderHtml = (doc) => {
       return `<table${percents ? ' class="sized"' : ''}>${cols}<thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
     }
     return '';
-  }).join('\n');
+  }).concat(paged ? '</div>' : []).join('\n');
   const cover = doc.cover && coverHtml(doc);
   const top = cover || `<h1 class="title">${escapeHtml(doc.title)}</h1>
 <p class="meta">${escapeHtml(labelOf('generatedTime', lang))}: ${escapeHtml(doc.generatedTime)}</p>`;

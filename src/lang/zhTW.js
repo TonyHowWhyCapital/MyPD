@@ -2097,6 +2097,12 @@ export default {
     "addDocument": "新增文件範本",
     "addList": "新增清單範本",
     "copy": "複製",
+    "importTemplates": "匯入範本",
+    "exportTemplates": "匯出全部範本",
+    "exportTemplate": "匯出此範本",
+    "imported": "已匯入 {count} 個範本",
+    "importedSkipped": "已匯入 {count} 個範本，另有 {skipped} 個內容無效，已略過",
+    "importInvalid": "這不是報告範本檔案，或其中沒有可用的範本",
     "delete": "刪除",
     "defaultsHint": "尚未儲存範本，目前顯示內建範本，儲存或修改後將寫入專案",
     "kindDocument": "文件報告",
@@ -2179,6 +2185,21 @@ export default {
         "version": "版本",
         "date": "日期",
         "logo": "Logo"
+      }
+    },
+    "page": {
+      "title": "頁面",
+      "break": "從新頁開始",
+      "tableBreak": "每張表從新頁開始",
+      "orientation": {
+        "follow": "紙張方向同文件",
+        "portrait": "直向",
+        "landscape": "橫向"
+      },
+      "mark": {
+        "plain": "分頁",
+        "portrait": "分頁，以下為直向",
+        "landscape": "分頁，以下為橫向"
       }
     },
     "layout": {

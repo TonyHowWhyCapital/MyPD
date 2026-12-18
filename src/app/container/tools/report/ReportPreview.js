@@ -62,6 +62,12 @@ const Blocks = ({ cls, doc, onDrag, onAlign }) => {
       return <Tag key={n} data-chapter={headings.indexOf(b)}>{b.text}</Tag>;
     }
     if (b.type === 'paragraph') return <p key={n}>{b.text}</p>;
+    if (b.type === 'page') {
+      const turn = typeof b.landscape === 'boolean' ? ['portrait', 'landscape'][Number(b.landscape)] : 'plain';
+      return <div key={n} className={`${cls}-break`}>
+        <span><FormatMessage id={`report.page.mark.${turn}`}/></span>
+      </div>;
+    }
     if (b.type === 'toc') {
       return <ul key={n} className={`${cls}-toc`}>
         <li><strong>{labelOf('contents', doc.lang)}</strong></li>

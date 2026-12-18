@@ -1,8 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Message, Modal, FormatMessage } from 'components';
+import {
+  Message, Modal, FormatMessage, Download, Upload,
+} from 'components';
 import {
   getReportTemplates, getEmptyReportTemplate, saveReportTemplate, removeReportTemplate,
-  validateReportTemplate, sameTemplate,
+  validateReportTemplate, sameTemplate, exportReportTemplates, importReportTemplates,
 } from '../../../../lib/report';
 import { getPrefix } from '../../../../lib/prefixUtil';
 import TemplateList from './TemplateList';
@@ -44,12 +46,12 @@ export default React.memo(({
   };
   const add = kind => leave(() => {
     const tpl = getEmptyReportTemplate(kind, lang);
-    persist(saveReportTemplate(ds, tpl));
+    persist(saveReportTemplate(ds, tpl, lang));
     setDraft(tpl);
   });
   const copy = tpl => leave(() => {
     const next = { ...JSON.parse(JSON.stringify(tpl)), id: Math.uuid(), defName: `${tpl.defName}_copy` };
-    persist(saveReportTemplate(ds, next));
+    persist(saveReportTemplate(ds, next, lang));
     setDraft(next);
   });
   const remove = (tpl) => {
@@ -57,13 +59,32 @@ export default React.memo(({
       title: FormatMessage.string({ id: 'report.delete' }),
       message: tpl.defName,
       onOk: () => {
-        const next = removeReportTemplate(ds, tpl.id);
+        const next = removeReportTemplate(ds, tpl.id, lang);
         persist(next);
         if (draft?.id === tpl.id) setDraft(getReportTemplates(next, lang)[0] || null);
         Message.success({ title: FormatMessage.string({ id: 'report.deleted' }) });
       },
     });
   };
+  // What is exported is what the list shows, the open template with its unsaved edits.
+  const exportTemplates = (list) => {
+    const shown = list.map(t => (draft && t.id === draft.id ? draft : t));
+    const name = shown.length === 1 ? shown[0].defName : FormatMessage.string({ id: 'report.templates' });
+    Download([exportReportTemplates(shown)], 'application/json', `${name}.report-template.json`);
+  };
+  const importTemplates = () => Upload('application/json,.json', (text) => {
+    const { templates: added, skipped } = importReportTemplates(text, templates);
+    if (!added || !added.length) {
+      Message.error({ title: FormatMessage.string({ id: 'report.importInvalid' }) });
+      return;
+    }
+    persist(added.reduce((next, tpl) => saveReportTemplate(next, tpl, lang), ds));
+    Message.success({
+      title: FormatMessage.string({
+        id: skipped ? 'report.importedSkipped' : 'report.imported', data: { count: added.length, skipped },
+      }),
+    });
+  }, () => true);
   const save = () => {
     const errors = validateReportTemplate(draft);
     if (errors.length) {
@@ -71,7 +92,7 @@ export default React.memo(({
       Message.error({ title });
       return;
     }
-    persist(saveReportTemplate(ds, draft));
+    persist(saveReportTemplate(ds, draft, lang));
     Message.success({ title: FormatMessage.string({ id: 'report.saved' }) });
   };
   return <div className={`${currentPrefix}-report`}>
@@ -85,6 +106,8 @@ export default React.memo(({
       onAdd={add}
       onCopy={copy}
       onDelete={remove}
+      onExport={exportTemplates}
+      onImport={importTemplates}
     />
     <TemplateEditor
       prefix={prefix}

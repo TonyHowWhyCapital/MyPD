@@ -5,6 +5,7 @@ import { pageNumberParts } from './layout';
 import { IMAGE_FIELDS, bytesOf, extensionOf } from './image';
 import { DRAWING_NS, mediaName, logoAnchor, backgroundRun } from './docx_image';
 import { textBox, logoBox } from './cover';
+import { landscapeAt, landscapesOf } from './page';
 
 // Strip characters XML 1.0 forbids, then escape the markup characters.
 const esc = v => String(v)
@@ -20,10 +21,10 @@ const runs = (text, rPr = '') => String(text).split(/\r?\n/).map((line, i) =>
   `<w:r>${rPr ? `<w:rPr>${rPr}</w:rPr>` : ''}${i ? '<w:br/>' : ''}<w:t xml:space="preserve">${esc(line)}</w:t></w:r>`).join('');
 
 const para = (text, {
-  style, bold, indent, align, run, bookmark,
+  style, bold, indent, align, run, bookmark, breakBefore,
 } = {}) => {
   const jc = align && align !== 'left' ? `<w:jc w:val="${align}"/>` : '';
-  const pPr = `${style ? `<w:pStyle w:val="${style}"/>` : ''}${indent ? `<w:ind w:left="${indent}"/>` : ''}${jc}`;
+  const pPr = `${style ? `<w:pStyle w:val="${style}"/>` : ''}${breakBefore ? '<w:pageBreakBefore/>' : ''}${indent ? `<w:ind w:left="${indent}"/>` : ''}${jc}`;
   const content = runs(text, run || (bold ? '<w:b/>' : ''));
   const marked = bookmark ? `<w:bookmarkStart w:id="${bookmark.id}" w:name="${bookmark.name}"/>${content}<w:bookmarkEnd w:id="${bookmark.id}"/>` : content;
   return `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${marked}</w:p>`;
@@ -66,8 +67,8 @@ const stylesXml = width => `${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><
 const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
 const WML = 'application/vnd.openxmlformats-officedocument.wordprocessingml';
 const ROOT_RELS = `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/></Relationships>`;
-const contentTypes = (parts, images) => `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${[...new Set(images.map(([, image]) => extensionOf(image)))].map(e => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}<Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${WML}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${WML}.styles+xml"/>${parts.map(p => `<Override PartName="/word/${p}.xml" ContentType="${WML}.${p}+xml"/>`).join('')}</Types>`;
-const docRels = (parts, images) => `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/styles" Target="styles.xml"/>${parts.map(p => `<Relationship Id="${p}" Type="${REL}/${p}" Target="${p}.xml"/>`).join('')}${images.map(([name, image]) => `<Relationship Id="${name}" Type="${REL}/image" Target="${mediaName(name, image)}"/>`).join('')}</Relationships>`;
+const contentTypes = (parts, images) => `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>${[...new Set(images.map(([, image]) => extensionOf(image)))].map(e => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}<Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="${WML}.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${WML}.styles+xml"/>${parts.map(p => `<Override PartName="/word/${p.id}.xml" ContentType="${WML}.${p.kind}+xml"/>`).join('')}</Types>`;
+const docRels = (parts, images) => `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="${REL}/styles" Target="styles.xml"/>${parts.map(p => `<Relationship Id="${p.id}" Type="${REL}/${p.kind}" Target="${p.id}.xml"/>`).join('')}${images.map(([name, image]) => `<Relationship Id="${name}" Type="${REL}/image" Target="${mediaName(name, image)}"/>`).join('')}</Relationships>`;
 
 const SMALL = '<w:color w:val="666666"/><w:sz w:val="18"/>';
 // Word works a field out itself when it lays the page out, `shown` is what other readers see.
@@ -82,23 +83,42 @@ const field = (code, shown, rPr) => `${fieldStart(code, rPr)}${shown}${fieldEnd(
 
 const layoutOfDoc = doc => doc.layout || {};
 const imagesOf = doc => IMAGE_FIELDS.filter(f => doc.cover && doc.cover[f]).map(f => [f, doc.cover[f]]);
+// The header is as wide as its page, so a report that turns the paper carries two.
+const headerOf = (doc, landscape) => (landscape === !!layoutOfDoc(doc).landscape ? 'header' : 'headerTurned');
 const partsOf = (doc) => {
   const layout = layoutOfDoc(doc);
-  return [layout.header && 'header', pageNumberParts(layout.pageNumber, doc.lang).length && 'footer'].filter(Boolean);
+  return [
+    ...(layout.header ? landscapesOf(doc).map(l => ({ id: headerOf(doc, l), kind: 'header', landscape: l })) : []),
+    ...(pageNumberParts(layout.pageNumber, doc.lang).length ? [{ id: 'footer', kind: 'footer' }] : []),
+  ];
 };
 
-export const buildHeaderXml = (doc) => {
-  const width = contentWidth(layoutOfDoc(doc).landscape);
+export const buildHeaderXml = (doc, landscape = layoutOfDoc(doc).landscape) => {
+  const width = contentWidth(landscape);
   const right = layoutOfDoc(doc).organization || doc.generatedTime.slice(0, 10);
   return `${XML}<w:hdr ${NS}><w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="999999"/></w:pBdr><w:tabs><w:tab w:val="right" w:pos="${width}"/></w:tabs></w:pPr>${runs(doc.title, SMALL)}<w:r><w:tab/></w:r>${runs(right, SMALL)}</w:p></w:hdr>`;
 };
 
 export const buildFooterXml = (doc) => {
   // With a cover the pages are counted from the page after it, and so is their total.
-  const total = doc.cover ? 'SECTIONPAGES' : 'NUMPAGES';
+  // Turning the paper starts a section of Word, and then only all pages less the cover
+  // give the total.
+  const total = () => {
+    if (!doc.cover) return field('NUMPAGES', runs('1', SMALL), SMALL);
+    if (landscapesOf(doc).length === 1) return field('SECTIONPAGES', runs('1', SMALL), SMALL);
+    return [
+      fieldRun('<w:fldChar w:fldCharType="begin" w:dirty="true"/>', SMALL),
+      fieldRun('<w:instrText xml:space="preserve"> = </w:instrText>', SMALL),
+      field('NUMPAGES', runs('2', SMALL), SMALL),
+      fieldRun('<w:instrText xml:space="preserve"> - 1 </w:instrText>', SMALL),
+      fieldRun('<w:fldChar w:fldCharType="separate"/>', SMALL),
+      runs('1', SMALL),
+      fieldEnd(SMALL),
+    ].join('');
+  };
   const body = pageNumberParts(layoutOfDoc(doc).pageNumber, doc.lang).map((part) => {
     if (part === '{page}') return field('PAGE', runs('1', SMALL), SMALL);
-    if (part === '{total}') return field(total, runs('1', SMALL), SMALL);
+    if (part === '{total}') return total();
     return runs(part, SMALL);
   }).join('');
   return `${XML}<w:ftr ${NS}><w:p><w:pPr><w:jc w:val="center"/></w:pPr>${body}</w:p></w:ftr>`;
@@ -142,14 +162,14 @@ const tocEntry = (heading, index, withPage) => {
   return `<w:p><w:pPr>${pPr}</w:pPr><w:hyperlink w:anchor="${name}" w:history="1">${runs(heading.text)}</w:hyperlink></w:p>`;
 };
 
-const tocXml = (doc, headings) => {
+const tocXml = (doc, headings, breakBefore) => {
   const lang = doc.lang || 'zh';
   const withPages = !!layoutOfDoc(doc).tocPages;
   const entries = headings.map((h, i) => tocEntry(h, i, withPages));
-  if (!withPages) return [para(labelOf('contents', lang), { bold: true }), ...entries];
+  if (!withPages) return [para(labelOf('contents', lang), { bold: true, breakBefore }), ...entries];
   // Word fills the page numbers in when it rebuilds the field on opening the file.
   return [
-    para(labelOf('contents', lang), { run: '<w:b/><w:sz w:val="28"/>' }),
+    para(labelOf('contents', lang), { run: '<w:b/><w:sz w:val="28"/>', breakBefore }),
     `<w:p>${fieldStart('TOC \\o "1-5" \\h \\z \\u', '', true)}</w:p>`,
     ...entries,
     `<w:p>${fieldEnd()}</w:p>`,
@@ -160,24 +180,54 @@ export const buildDocumentXml = (doc) => {
   const lang = doc.lang || 'zh';
   const layout = layoutOfDoc(doc);
   const headings = doc.blocks.filter(b => b.type === 'heading');
-  const tableWidth = TABLE_WIDTH[!!layout.landscape];
+  const parts = partsOf(doc);
   const body = doc.cover ? [coverXml(doc)] : [
     para(doc.title, { style: 'Title' }),
     para(`${labelOf('generatedTime', lang)}: ${doc.generatedTime}`),
   ];
+  let landscape = !!layout.landscape;
+  // Pages are counted from the one after the cover, in the first section behind it.
+  let restart = !!doc.cover;
+  // `fresh`: nothing stands on the page yet. `broken`: the next block starts a page.
+  let fresh = !!doc.cover;
+  let broken = false;
   let chapter = 0;
-  doc.blocks.forEach((b) => {
-    if (b.type === 'heading') {
-      body.push(para(b.text, { style: `Heading${Math.min(b.level, 5)}`, bookmark: bookmarkOf(chapter) }));
+  const sectPr = () => {
+    const refs = parts.filter(p => p.kind !== 'header' || p.landscape === landscape)
+      .map(p => `<w:${p.kind}Reference w:type="default" r:id="${p.id}"/>`).join('');
+    const start = restart ? '<w:pgNumType w:start="1"/>' : '';
+    restart = false;
+    return `<w:sectPr>${refs}${pageSize(landscape)}${start}</w:sectPr>`;
+  };
+  const put = (xml) => {
+    body.push(xml);
+    fresh = false;
+    broken = false;
+  };
+  doc.blocks.forEach((b, n) => {
+    const breakBefore = broken && !fresh;
+    if (b.type === 'page') {
+      const turned = typeof b.landscape === 'boolean' && b.landscape !== landscape;
+      // A section of Word ends where the paper turns, and that starts a page by itself.
+      if (turned && !fresh) body.push(`<w:p><w:pPr>${sectPr()}</w:pPr></w:p>`);
+      if (turned) {
+        landscape = b.landscape;
+        fresh = true;
+      }
+      broken = true;
+    } else if (b.type === 'heading') {
+      put(para(b.text, { style: `Heading${Math.min(b.level, 5)}`, bookmark: bookmarkOf(chapter), breakBefore }));
       chapter += 1;
+    } else if (b.type === 'paragraph') put(para(b.text, { breakBefore }));
+    else if (b.type === 'toc') {
+      put(tocXml(doc, headings, breakBefore).join(''));
+      // Behind a cover the contents have pages of their own.
+      broken = !!doc.cover && n < doc.blocks.length - 1;
+    } else if (b.type === 'table' && b.headers.length) {
+      put(`${breakBefore ? PAGE_BREAK : ''}${table(b.headers, b.rows, b, TABLE_WIDTH[landscape])}`);
     }
-    else if (b.type === 'paragraph') body.push(para(b.text));
-    else if (b.type === 'toc') body.push(...tocXml(doc, headings), doc.cover ? PAGE_BREAK : '');
-    else if (b.type === 'table' && b.headers.length) body.push(table(b.headers, b.rows, b, tableWidth));
   });
-  const refs = partsOf(doc).map(p => `<w:${p}Reference w:type="default" r:id="${p}"/>`).join('');
-  const sect = `<w:sectPr>${refs}${pageSize(layout.landscape)}${doc.cover ? '<w:pgNumType w:start="1"/>' : ''}</w:sectPr>`;
-  return `${XML}<w:document ${NS} xmlns:r="${REL}" ${DRAWING_NS}><w:body>${body.join('')}${sect}</w:body></w:document>`;
+  return `${XML}<w:document ${NS} xmlns:r="${REL}" ${DRAWING_NS}><w:body>${body.join('')}${sectPr()}</w:body></w:document>`;
 };
 
 export const renderDocx = (doc) => {
@@ -188,9 +238,9 @@ export const renderDocx = (doc) => {
     { name: '[Content_Types].xml', data: contentTypes(parts, images) },
     { name: '_rels/.rels', data: ROOT_RELS },
     { name: 'word/document.xml', data: buildDocumentXml(doc) },
-    { name: 'word/styles.xml', data: stylesXml(contentWidth(layoutOfDoc(doc).landscape)) },
+    { name: 'word/styles.xml', data: stylesXml(contentWidth(landscapeAt(doc, 'toc'))) },
     { name: 'word/_rels/document.xml.rels', data: docRels(parts, images) },
-    ...parts.map(p => ({ name: `word/${p}.xml`, data: build[p](doc) })),
+    ...parts.map(p => ({ name: `word/${p.id}.xml`, data: build[p.kind](doc, p.landscape) })),
     ...images.map(([name, image]) => ({ name: `word/${mediaName(name, image)}`, data: bytesOf(image) })),
   ]);
 };

@@ -1,8 +1,10 @@
 import React, { useMemo, useRef, useState } from 'react';
 import {
-  FormatMessage, Button, Input, Select, Text, Icon, Modal, openModal,
+  FormatMessage, Button, Input, Select, Text, Icon, Modal, Checkbox, openModal,
 } from 'components';
-import { sectionTypes, labelOf } from '../../../../lib/report';
+import {
+  sectionTypes, labelOf, pageOf, setPage, ORIENTATIONS,
+} from '../../../../lib/report';
 import { getPrefix } from '../../../../lib/prefixUtil';
 import SectionPreview from './SectionPreview';
 import ColumnDesigner from './ColumnDesigner';
@@ -30,6 +32,9 @@ export default React.memo(({
   const setSections = sections => onChange({ ...draft, sections });
   const patchSection = (index, patch) => {
     setSections(draft.sections.map((s, i) => (i === index ? { ...s, ...patch } : s)));
+  };
+  const setSectionPage = (index, change) => {
+    setSections(draft.sections.map((s, i) => (i === index ? setPage(s, change) : s)));
   };
   const design = (index) => {
     const section = draft.sections[index];
@@ -171,6 +176,28 @@ export default React.memo(({
               onChange={e => patchSection(i, { title: e.target.value })}
             />
           </div>
+          {!isList && <div className={`${currentPrefix}-report-row`}>
+            <span className={`${currentPrefix}-report-label`}><FormatMessage id='report.page.title'/></span>
+            <span className={`${currentPrefix}-report-orientation`}>
+              <Select
+                notAllowEmpty
+                value={pageOf(s).orientation || 'follow'}
+                onChange={e => setSectionPage(i, { orientation: e.target.value })}
+              >
+                {['follow', ...ORIENTATIONS].map(o => <Option key={o} value={o}>{text(`page.orientation.${o}`)}</Option>)}
+              </Select>
+            </span>
+            <Checkbox
+              className={`${currentPrefix}-report-layout-flag`}
+              checked={pageOf(s).break}
+              onChange={e => setSectionPage(i, { break: e.target.checked })}
+            ><FormatMessage id='report.page.break'/></Checkbox>
+            {s.type === 'entityDetail' && <Checkbox
+              className={`${currentPrefix}-report-layout-flag`}
+              checked={pageOf(s).tableBreak}
+              onChange={e => setSectionPage(i, { tableBreak: e.target.checked })}
+            ><FormatMessage id='report.page.tableBreak'/></Checkbox>}
+          </div>}
           {s.type === 'text' && <div className={`${currentPrefix}-report-row`}>
             <span className={`${currentPrefix}-report-label`}><FormatMessage id='report.text'/></span>
             <Text

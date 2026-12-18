@@ -4,6 +4,7 @@ import { labelOf } from './labels';
 import { resolveAligns } from './align';
 import { resolveStyles } from './style';
 import { columnLabel, originalLabel } from './rename';
+import { pageOf } from './page';
 import { buildMatcher, termUsage, termsOf } from '../glossary';
 
 const yes = v => (v ? 'Y' : '');
@@ -284,9 +285,13 @@ export const sectionTypes = {
     build: (ds, section, ctx) => {
       const cols = resolveColumns(sectionTypes.entityDetail, section);
       const headers = cols.map(c => columnLabel(section, c, ctx.lang));
+      const lead = heading(section, ctx, 'section.entityDetail');
+      // The first table stays under the heading of the chapter.
+      const paged = n => pageOf(section).tableBreak && !ctx.flatOnly && (n > 0 || !lead.length);
       return [
-        ...heading(section, ctx, 'section.entityDetail'),
-        ..._.flatMap(ds.entities || [], (e) => [
+        ...lead,
+        ..._.flatMap(ds.entities || [], (e, n) => [
+          ...(paged(n) ? [{ type: 'page' }] : []),
           { type: 'heading', level: ctx.level + 1, text: entityTitle(e) },
           ...(e.comment ? [{ type: 'paragraph', text: str(e.comment) }] : []),
           {

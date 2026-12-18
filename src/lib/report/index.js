@@ -24,6 +24,9 @@ import { IMAGE_FIELDS, MAX_IMAGE_BYTES, imageOf } from './image';
 import {
   COVER_TEXTS, COVER_ITEMS, COVER_SIZES, LOGO_SIZES, setCoverItem, resetCoverPlaces, textBox, logoBox,
 } from './cover';
+import {
+  ORIENTATIONS, pageOf, setPage, pagedSections,
+} from './page';
 import { renderMarkdown } from './markdown';
 import { renderHtml } from './html';
 import { renderDocx } from './docx';
@@ -38,6 +41,7 @@ export {
   emptyHistory, record, undo, redo,
   PAGE_NUMBERS, COVER_FIELDS, layoutOf, setLayout, IMAGE_FIELDS, MAX_IMAGE_BYTES, imageOf, coverPartsOf,
   COVER_TEXTS, COVER_ITEMS, COVER_SIZES, LOGO_SIZES, setCoverItem, resetCoverPlaces, textBox, logoBox,
+  ORIENTATIONS, pageOf, setPage,
 };
 
 const KINDS = ['document', 'list'];
@@ -119,15 +123,55 @@ const withTemplates = (ds, templates) => ({
   profile: { ...(ds.profile || {}), reportTemplates: templates },
 });
 
-export const saveReportTemplate = (dataSource, tpl) => {
+// `lang` names the built-in templates, which are written out with the first change.
+export const saveReportTemplate = (dataSource, tpl, lang = 'zh') => {
   const template = { ...tpl, id: tpl.id || newId() };
-  const base = getReportTemplates(dataSource);
+  const base = getReportTemplates(dataSource, lang);
   const exists = base.some(t => t.id === template.id);
   return withTemplates(dataSource, exists ? base.map(t => (t.id === template.id ? template : t)) : [...base, template]);
 };
 
-export const removeReportTemplate = (dataSource, id) => {
-  return withTemplates(dataSource, getReportTemplates(dataSource).filter(t => t.id !== id));
+export const removeReportTemplate = (dataSource, id, lang = 'zh') => {
+  return withTemplates(dataSource, getReportTemplates(dataSource, lang).filter(t => t.id !== id));
+};
+
+// Templates travel between projects as a file of their own.
+export const TEMPLATE_FILE = 'mypd-report-templates';
+export const exportReportTemplates = templates => JSON.stringify({
+  type: TEMPLATE_FILE, version: 1, templates,
+}, null, 2);
+
+const uniqueName = (name, taken) => {
+  let n = 1;
+  while (taken.includes(n === 1 ? name : `${name} (${n})`)) n += 1;
+  return n === 1 ? name : `${name} (${n})`;
+};
+
+// The templates of an exported file, ready to be added next to `existing`: with ids of
+// their own, and a number behind a name that is taken. `skipped` counts the ones that are
+// no valid template, `templates` is null when the file is not a file of templates at all.
+export const importReportTemplates = (text, existing = []) => {
+  let file = null;
+  try {
+    file = JSON.parse(text);
+  } catch (e) {
+    return { templates: null, skipped: 0 };
+  }
+  if (!file || file.type !== TEMPLATE_FILE || !Array.isArray(file.templates)) {
+    return { templates: null, skipped: 0 };
+  }
+  const shaped = t => !!t && typeof t === 'object' && Array.isArray(t.sections)
+    && t.sections.every(sec => !!sec && typeof sec === 'object');
+  const valid = file.templates.filter(t => shaped(t) && !validateReportTemplate(t).length);
+  const taken = existing.map(t => t.defName);
+  const templates = valid.map((t) => {
+    const defName = uniqueName(String(t.defName).trim(), taken);
+    taken.push(defName);
+    return {
+      ...t, id: newId(), defName, sections: t.sections.map(s => ({ ...s, id: newId() })),
+    };
+  });
+  return { templates, skipped: file.templates.length - valid.length };
 };
 
 const pad = n => String(n).padStart(2, '0');
@@ -186,14 +230,17 @@ export const buildReport = (template, dataSources, options = {}) => {
   }
   const hasToc = template.sections.some(s => s.type === 'toc');
   if (multi && hasToc) doc.blocks.push({ type: 'toc' });
+  let landscape = layout.landscape;
   list.forEach((ds, i) => {
-    if (multi) doc.blocks.push({ type: 'heading', level: 1, text: modelName(ds, i, lang) });
     const ctx = { lang, level: multi ? 2 : 1 };
-    template.sections.forEach((s) => {
-      // In multi-model reports one TOC at the top covers every model.
-      if (multi && s.type === 'toc') return;
-      doc.blocks.push(...buildSection(ds, s, ctx));
-    });
+    // In multi-model reports one TOC at the top covers every model.
+    const sections = template.sections.filter(s => !(multi && s.type === 'toc'));
+    const paged = pagedSections(sections, s => buildSection(ds, s, ctx), layout.landscape, landscape);
+    landscape = paged.landscape;
+    const name = multi ? [{ type: 'heading', level: 1, text: modelName(ds, i, lang) }] : [];
+    // The name of the model goes onto the new page with its first section.
+    const [first, ...rest] = paged.blocks;
+    doc.blocks.push(...(first && first.type === 'page' ? [first, ...name, ...rest] : [...name, ...paged.blocks]));
   });
   if (layout.numbering) doc.blocks = numberHeadings(doc.blocks);
   return doc;

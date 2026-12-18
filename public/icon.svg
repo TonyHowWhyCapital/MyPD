@@ -1,19 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2E86FF"/>
-      <stop offset="1" stop-color="#0B4FB5"/>
-    </linearGradient>
-  </defs>
-  <rect x="0" y="0" width="1024" height="1024" rx="228" ry="228" fill="url(#bg)"/>
-  <!-- database cylinder, white line art -->
-  <g fill="none" stroke="#FFFFFF" stroke-width="34" stroke-linecap="round" stroke-linejoin="round">
-    <ellipse cx="540" cy="372" rx="210" ry="74"/>
-    <path d="M330 372 V652 C330 693 424 726 540 726 C656 726 750 693 750 652 V372"/>
-    <path d="M330 512 C330 553 424 586 540 586 C656 586 750 553 750 512"/>
+  <!-- flat bright blue tile, with the margin macOS icons keep around them -->
+  <rect x="100" y="100" width="824" height="824" rx="190" ry="190" fill="#0080F2"/>
+  <!-- database cylinder, white line art, clear of the T -->
+  <g fill="none" stroke="#FFFFFF" stroke-width="40" stroke-linecap="round" stroke-linejoin="round">
+    <ellipse cx="600" cy="440" rx="196" ry="74"/>
+    <path d="M404 440 V744 C404 785 492 818 600 818 C708 818 796 785 796 744 V440"/>
+    <path d="M404 592 C404 633 492 666 600 666 C708 666 796 633 796 592"/>
   </g>
-  <!-- T badge, top-left -->
-  <g>
-    <text x="196" y="300" font-family="Helvetica, Arial, sans-serif" font-size="360" font-weight="700" fill="#FFFFFF" text-anchor="middle" dominant-baseline="middle">T</text>
-  </g>
+  <!-- chunky block T in the top-left corner -->
+  <path fill="#FFFFFF" d="M192 180 H360 A16 16 0 0 1 376 196 V232 A16 16 0 0 1 360 248 H310 V400 A16 16 0 0 1 294 416 H258 A16 16 0 0 1 242 400 V248 H192 A16 16 0 0 1 176 232 V196 A16 16 0 0 1 192 180 Z"/>
 </svg>

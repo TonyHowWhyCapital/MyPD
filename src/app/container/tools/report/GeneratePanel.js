@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { FormatMessage, Button, Select, Icon, Message, Download, openModal } from 'components';
 import { buildReport, renderReport, renderReportPdf } from '../../../../lib/report';
-import { printHtmlToPdf } from '../../../../lib/report_print';
+import { printHtmlToPdf, showPdf } from '../../../../lib/report_print';
 import { openProjectFilePath, readJsonPromise } from '../../../../lib/middle';
 import { getPrefix } from '../../../../lib/prefixUtil';
 import ReportPreview from './ReportPreview';
@@ -13,7 +13,8 @@ export default React.memo(({ prefix, template, getDataSource, lang, onTemplateCh
   const currentPrefix = getPrefix(prefix);
   const [extras, setExtras] = useState([]);
   const [format, setFormat] = useState('docx');
-  const [busy, setBusy] = useState(false);
+  // What the PDF is being printed for, '' when it is not: 'export' or 'preview'.
+  const [busy, setBusy] = useState('');
   const addModel = () => {
     openProjectFilePath().then(path => readJsonPromise(path).then((data) => {
       setExtras(pre => pre.concat({ path, data }));
@@ -26,9 +27,26 @@ export default React.memo(({ prefix, template, getDataSource, lang, onTemplateCh
   };
   const allModels = () => [getDataSource(), ...extras.map(e => e.data)];
   const build = () => buildReport(template, allModels(), { lang });
+  const failed = id => err => Message.error({
+    title: `${FormatMessage.string({ id })}: ${err.message}`,
+  });
+  // The pages of a PDF are printed by the browser, which takes a moment.
+  const printed = (purpose, then) => {
+    setBusy(purpose);
+    return Promise.resolve()
+      .then(() => renderReportPdf(build(), printHtmlToPdf))
+      .then(then)
+      .catch(failed(`report.${purpose}Fail`))
+      .then(() => setBusy(''));
+  };
   const preview = () => {
-    // docx, pdf and html honour column widths, so their preview is the one that can be resized.
-    const laidOut = ['docx', 'pdf', 'html'].includes(format);
+    // A PDF is shown as it is, page by page.
+    if (format === 'pdf') {
+      printed('preview', ({ data }) => showPdf(data, template.defName || 'report'));
+      return;
+    }
+    // docx and html honour column widths, so their preview is the one that can be resized.
+    const laidOut = ['docx', 'html'].includes(format);
     const modal = openModal(laidOut
       ? <ReportPreview prefix={prefix} template={template} models={allModels()} lang={lang} onChange={onTemplateChange}/>
       : <pre style={{ margin: 0, maxHeight: '70vh', overflow: 'auto', whiteSpace: 'pre-wrap' }}>{renderReport(build(), format).data}</pre>, {
@@ -38,25 +56,18 @@ export default React.memo(({ prefix, template, getDataSource, lang, onTemplateCh
     });
   };
   const exportReport = () => {
-    const failed = err => Message.error({
-      title: `${FormatMessage.string({ id: 'report.exportFail' })}: ${err.message}`,
-    });
     // Download wraps parts in a Blob, so a docx Uint8Array goes in as one binary part.
     const save = ({ data, extension, mime }) => Download(
       [data], mime, `${template.defName || 'report'}.${extension}`,
     );
+    if (format === 'pdf') {
+      printed('export', save);
+      return;
+    }
     try {
-      if (format === 'pdf') {
-        // The pages of a PDF are printed by the browser, which takes a moment.
-        setBusy(true);
-        renderReportPdf(build(), printHtmlToPdf).then(save).catch(failed)
-          .then(() => setBusy(false));
-      } else {
-        save(renderReport(build(), format));
-      }
+      save(renderReport(build(), format));
     } catch (err) {
-      setBusy(false);
-      failed(err);
+      failed('report.exportFail')(err);
     }
   };
   return <div className={`${currentPrefix}-report-generate`}>
@@ -84,8 +95,12 @@ export default React.memo(({ prefix, template, getDataSource, lang, onTemplateCh
     </div>
     <div className={`${currentPrefix}-report-hint`}><FormatMessage id={`report.formatHint.${format}`}/></div>
     <div className={`${currentPrefix}-report-actions`}>
-      <Button type='primary' disable={busy} onClick={exportReport}><FormatMessage id={busy ? 'report.exporting' : 'report.export'}/></Button>
-      <Button onClick={preview}><FormatMessage id='report.preview'/></Button>
+      <Button type='primary' disable={!!busy} onClick={exportReport}>
+        <FormatMessage id={busy === 'export' ? 'report.exporting' : 'report.export'}/>
+      </Button>
+      <Button disable={!!busy} onClick={preview}>
+        <FormatMessage id={busy === 'preview' ? 'report.exporting' : 'report.preview'}/>
+      </Button>
     </div>
   </div>;
 });

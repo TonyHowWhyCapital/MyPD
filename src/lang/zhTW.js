@@ -2238,7 +2238,7 @@ export default {
     },
     "formatHint": {
       "docx": "保留欄寬、對齊、字型與顏色",
-      "pdf": "版面與 Word 文件相同，目錄頁次與跳轉連結已寫入檔案，用任何閱讀器開啟都一樣",
+      "pdf": "版面與 Word 文件相同，目錄頁次與跳轉連結已寫入檔案，用任何閱讀器開啟都一樣。預覽在另一個視窗逐頁顯示實際的版面；要調整欄寬請用 Word 或網頁格式的預覽",
       "html": "保留欄寬、對齊、字型與顏色",
       "markdown": "只保留對齊，不含欄寬與樣式",
       "csv": "純資料，不含任何格式"
@@ -2285,6 +2285,7 @@ export default {
     "previewRows": "預覽只顯示前 {count} 筆，共 {total} 筆",
     "close": "關閉",
     "exportFail": "匯出失敗",
+    "previewFail": "預覽失敗",
     "exporting": "正在產生…",
     "error": {
       "template.invalid": "範本無效",

@@ -122,7 +122,7 @@ export default {
       },
       formatHint: {
         docx: '保留列宽、对齐、字形与颜色',
-        pdf: '版面与 Word 文档相同，目录页次与跳转链接已写入文件，用任何阅读器打开都一样',
+        pdf: '版面与 Word 文档相同，目录页次与跳转链接已写入文件，用任何阅读器打开都一样。预览在另一个窗口逐页显示实际的版面；要调整列宽请用 Word 或网页格式的预览',
         html: '保留列宽、对齐、字形与颜色',
         markdown: '只保留对齐，不含列宽与样式',
         csv: '纯数据，不含任何格式',
@@ -158,6 +158,7 @@ export default {
       previewRows: '预览只显示前 {count} 行，共 {total} 行',
       close: '关闭',
       exportFail: '导出失败',
+      previewFail: '预览失败',
       exporting: '正在生成…',
       error: {
         'template.invalid': '模板无效',
@@ -295,7 +296,7 @@ export default {
       },
       formatHint: {
         docx: 'Keeps widths, alignment, fonts and colours',
-        pdf: 'Laid out like the Word document, with the page numbers and links of the contents written into the file, the same in any reader',
+        pdf: 'Laid out like the Word document, with the page numbers and links of the contents written into the file, the same in any reader. The preview shows the actual pages in a window of its own; to change column widths use the preview of Word or web page',
         html: 'Keeps widths, alignment, fonts and colours',
         markdown: 'Keeps alignment only, no widths or styles',
         csv: 'Plain data, no formatting',
@@ -331,6 +332,7 @@ export default {
       previewRows: 'The preview shows the first {count} of {total} rows',
       close: 'Close',
       exportFail: 'Export failed',
+      previewFail: 'Preview failed',
       exporting: 'Generating…',
       error: {
         'template.invalid': 'Invalid template',
@@ -376,7 +378,7 @@ export default {
       formats: { docx: 'Word 文件 (.docx)', pdf: 'PDF (.pdf)', html: '網頁 (.html)', markdown: 'Markdown (.md)', csv: 'CSV (.csv)' },
       formatHint: {
         docx: '保留欄寬、對齊、字型與顏色',
-        pdf: '版面與 Word 文件相同，目錄頁次與跳轉連結已寫入檔案，用任何閱讀器開啟都一樣',
+        pdf: '版面與 Word 文件相同，目錄頁次與跳轉連結已寫入檔案，用任何閱讀器開啟都一樣。預覽在另一個視窗逐頁顯示實際的版面；要調整欄寬請用 Word 或網頁格式的預覽',
         html: '保留欄寬、對齊、字型與顏色',
         markdown: '只保留對齊，不含欄寬與樣式',
         csv: '純資料，不含任何格式',

@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
 import { FormatMessage, Button, Select, Icon, Message, Download, openModal } from 'components';
-import { buildReport, renderReport } from '../../../../lib/report';
+import { buildReport, renderReport, renderReportPdf } from '../../../../lib/report';
+import { printHtmlToPdf } from '../../../../lib/report_print';
 import { openProjectFilePath, readJsonPromise } from '../../../../lib/middle';
 import { getPrefix } from '../../../../lib/prefixUtil';
 import ReportPreview from './ReportPreview';
 
 const Option = Select.Option;
-const FORMATS = ['docx', 'html', 'markdown', 'csv'];
+const FORMATS = ['docx', 'pdf', 'html', 'markdown', 'csv'];
 
 export default React.memo(({ prefix, template, getDataSource, lang, onTemplateChange }) => {
   const currentPrefix = getPrefix(prefix);
   const [extras, setExtras] = useState([]);
   const [format, setFormat] = useState('docx');
+  const [busy, setBusy] = useState(false);
   const addModel = () => {
     openProjectFilePath().then(path => readJsonPromise(path).then((data) => {
       setExtras(pre => pre.concat({ path, data }));
@@ -25,8 +27,8 @@ export default React.memo(({ prefix, template, getDataSource, lang, onTemplateCh
   const allModels = () => [getDataSource(), ...extras.map(e => e.data)];
   const build = () => buildReport(template, allModels(), { lang });
   const preview = () => {
-    // docx and html honour column widths, so their preview is the one that can be resized.
-    const laidOut = ['docx', 'html'].includes(format);
+    // docx, pdf and html honour column widths, so their preview is the one that can be resized.
+    const laidOut = ['docx', 'pdf', 'html'].includes(format);
     const modal = openModal(laidOut
       ? <ReportPreview prefix={prefix} template={template} models={allModels()} lang={lang} onChange={onTemplateChange}/>
       : <pre style={{ margin: 0, maxHeight: '70vh', overflow: 'auto', whiteSpace: 'pre-wrap' }}>{renderReport(build(), format).data}</pre>, {
@@ -36,12 +38,25 @@ export default React.memo(({ prefix, template, getDataSource, lang, onTemplateCh
     });
   };
   const exportReport = () => {
+    const failed = err => Message.error({
+      title: `${FormatMessage.string({ id: 'report.exportFail' })}: ${err.message}`,
+    });
+    // Download wraps parts in a Blob, so a docx Uint8Array goes in as one binary part.
+    const save = ({ data, extension, mime }) => Download(
+      [data], mime, `${template.defName || 'report'}.${extension}`,
+    );
     try {
-      const { data, extension, mime } = renderReport(build(), format);
-      // Download wraps parts in a Blob, so a docx Uint8Array goes in as one binary part.
-      Download([data], mime, `${template.defName || 'report'}.${extension}`);
+      if (format === 'pdf') {
+        // The pages of a PDF are printed by the browser, which takes a moment.
+        setBusy(true);
+        renderReportPdf(build(), printHtmlToPdf).then(save).catch(failed)
+          .then(() => setBusy(false));
+      } else {
+        save(renderReport(build(), format));
+      }
     } catch (err) {
-      Message.error({ title: `${FormatMessage.string({ id: 'report.exportFail' })}: ${err.message}` });
+      setBusy(false);
+      failed(err);
     }
   };
   return <div className={`${currentPrefix}-report-generate`}>
@@ -69,7 +84,7 @@ export default React.memo(({ prefix, template, getDataSource, lang, onTemplateCh
     </div>
     <div className={`${currentPrefix}-report-hint`}><FormatMessage id={`report.formatHint.${format}`}/></div>
     <div className={`${currentPrefix}-report-actions`}>
-      <Button type='primary' onClick={exportReport}><FormatMessage id='report.export'/></Button>
+      <Button type='primary' disable={busy} onClick={exportReport}><FormatMessage id={busy ? 'report.exporting' : 'report.export'}/></Button>
       <Button onClick={preview}><FormatMessage id='report.preview'/></Button>
     </div>
   </div>;

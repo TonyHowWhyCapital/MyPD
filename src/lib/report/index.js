@@ -30,6 +30,7 @@ import {
 import { renderMarkdown } from './markdown';
 import { renderHtml } from './html';
 import { renderDocx } from './docx';
+import { renderPdf } from './pdf';
 
 export {
   sectionTypes, buildSection, resolveColumns, toggleColumn, moveColumn, labelOf, renderMarkdown, renderHtml, renderDocx,
@@ -263,6 +264,10 @@ const FORMATS = {
   docx: () => ({ extension: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', run: renderDocx }),
   csv: () => ({ extension: 'csv', mime: 'text/csv;charset=utf-8', run: d => `﻿${renderCsv(d)}` }),
 };
+
+// A PDF takes a printer: `print(html)` resolves to the page as the bytes of a PDF.
+export const renderReportPdf = (doc, print) => renderPdf(doc, print)
+  .then(data => ({ data, extension: 'pdf', mime: 'application/pdf' }));
 
 export const renderReport = (doc, format) => {
   if (!FORMATS[format]) throw new Error(`Unsupported report format: ${format}`);

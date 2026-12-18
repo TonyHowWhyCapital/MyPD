@@ -65,7 +65,7 @@ export default {
       applyAll: '字形与颜色应用到所有列',
       colorRecent: '最近使用',
       colorMore: '其他颜色…',
-      formats: { docx: 'Word 文档 (.docx)', html: '网页 (.html)', markdown: 'Markdown (.md)', csv: 'CSV (.csv)' },
+      formats: { docx: 'Word 文档 (.docx)', pdf: 'PDF (.pdf)', html: '网页 (.html)', markdown: 'Markdown (.md)', csv: 'CSV (.csv)' },
       cover: {
         title: '封面版面设计',
         tip: '在右侧页面上拖动各项目即可调整位置；位置是项目在页面上的百分比，水平为中心点，垂直为上缘。',
@@ -118,10 +118,11 @@ export default {
         imageChange: '更换图片',
         imageRemove: '移除图片',
         imageInvalid: '请选择 2MB 以内的 PNG 或 JPG 图片',
-        hint: '页眉、页码与目录页次用于 Word 文档，图片随模板保存在项目文件中；打开 Word 文档时如询问是否更新域，请选择「是」以填入目录页次。封面与章节编号适用于所有格式。',
+        hint: '页眉、页码与目录页次用于 Word 文档与 PDF，图片随模板保存在项目文件中；打开 Word 文档时如询问是否更新域，请选择「是」以填入目录页次。封面与章节编号适用于所有格式。',
       },
       formatHint: {
         docx: '保留列宽、对齐、字形与颜色',
+        pdf: '版面与 Word 文档相同，目录页次与跳转链接已写入文件，用任何阅读器打开都一样',
         html: '保留列宽、对齐、字形与颜色',
         markdown: '只保留对齐，不含列宽与样式',
         csv: '纯数据，不含任何格式',
@@ -157,6 +158,7 @@ export default {
       previewRows: '预览只显示前 {count} 行，共 {total} 行',
       close: '关闭',
       exportFail: '导出失败',
+      exporting: '正在生成…',
       error: {
         'template.invalid': '模板无效',
         'id.required': '模板缺少标识',
@@ -236,7 +238,7 @@ export default {
       applyAll: 'Apply font and colours to all columns',
       colorRecent: 'Recently used',
       colorMore: 'Other colour…',
-      formats: { docx: 'Word document (.docx)', html: 'Web page (.html)', markdown: 'Markdown (.md)', csv: 'CSV (.csv)' },
+      formats: { docx: 'Word document (.docx)', pdf: 'PDF (.pdf)', html: 'Web page (.html)', markdown: 'Markdown (.md)', csv: 'CSV (.csv)' },
       cover: {
         title: 'Cover layout',
         tip: 'Drag the parts on the page at the right to move them. Positions are percent of the page: across to the centre, down to the top.',
@@ -289,10 +291,11 @@ export default {
         imageChange: 'Change image',
         imageRemove: 'Remove image',
         imageInvalid: 'Choose a PNG or JPG image of at most 2 MB',
-        hint: 'Header, page numbers and page numbers in the contents apply to Word documents, pictures are kept with the template in the project file. If Word asks whether to update the fields when opening the file, choose Yes to fill in the contents. Cover and chapter numbers apply to every format.',
+        hint: 'Header, page numbers and page numbers in the contents apply to Word documents and PDF, pictures are kept with the template in the project file. If Word asks whether to update the fields when opening the file, choose Yes to fill in the contents. Cover and chapter numbers apply to every format.',
       },
       formatHint: {
         docx: 'Keeps widths, alignment, fonts and colours',
+        pdf: 'Laid out like the Word document, with the page numbers and links of the contents written into the file, the same in any reader',
         html: 'Keeps widths, alignment, fonts and colours',
         markdown: 'Keeps alignment only, no widths or styles',
         csv: 'Plain data, no formatting',
@@ -328,6 +331,7 @@ export default {
       previewRows: 'The preview shows the first {count} of {total} rows',
       close: 'Close',
       exportFail: 'Export failed',
+      exporting: 'Generating…',
       error: {
         'template.invalid': 'Invalid template',
         'id.required': 'Template id is missing',
@@ -368,9 +372,11 @@ export default {
       dragSection: '拖曳可調整章節順序',
       undo: '復原',
       applyAll: '字型與顏色套用到所有欄位',
-      formats: { docx: 'Word 文件 (.docx)', html: '網頁 (.html)', markdown: 'Markdown (.md)', csv: 'CSV (.csv)' },
+      exporting: '正在產生…',
+      formats: { docx: 'Word 文件 (.docx)', pdf: 'PDF (.pdf)', html: '網頁 (.html)', markdown: 'Markdown (.md)', csv: 'CSV (.csv)' },
       formatHint: {
         docx: '保留欄寬、對齊、字型與顏色',
+        pdf: '版面與 Word 文件相同，目錄頁次與跳轉連結已寫入檔案，用任何閱讀器開啟都一樣',
         html: '保留欄寬、對齊、字型與顏色',
         markdown: '只保留對齊，不含欄寬與樣式',
         csv: '純資料，不含任何格式',
@@ -397,7 +403,7 @@ export default {
         mark: { portrait: '分頁，以下為直向' },
       },
       layout: {
-        hint: '頁首、頁碼與目錄頁次用於 Word 文件，圖片隨範本儲存在專案檔中；開啟 Word 文件時如詢問是否更新功能變數，請選擇「是」以填入目錄頁次。封面與章節編號適用於所有格式。',
+        hint: '頁首、頁碼與目錄頁次用於 Word 文件與 PDF，圖片隨範本儲存在專案檔中；開啟 Word 文件時如詢問是否更新功能變數，請選擇「是」以填入目錄頁次。封面與章節編號適用於所有格式。',
       },
       error: {
         'kind.invalid': '報告種類無效',

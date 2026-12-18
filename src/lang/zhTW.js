@@ -2158,6 +2158,7 @@ export default {
     "colorMore": "其他顏色…",
     "formats": {
       "docx": "Word 文件 (.docx)",
+      "pdf": "PDF (.pdf)",
       "html": "網頁 (.html)",
       "markdown": "Markdown (.md)",
       "csv": "CSV (.csv)"
@@ -2233,10 +2234,11 @@ export default {
       "imageChange": "更換圖片",
       "imageRemove": "移除圖片",
       "imageInvalid": "請選擇 2MB 以內的 PNG 或 JPG 圖片",
-      "hint": "頁首、頁碼與目錄頁次用於 Word 文件，圖片隨範本儲存在專案檔中；開啟 Word 文件時如詢問是否更新功能變數，請選擇「是」以填入目錄頁次。封面與章節編號適用於所有格式。"
+      "hint": "頁首、頁碼與目錄頁次用於 Word 文件與 PDF，圖片隨範本儲存在專案檔中；開啟 Word 文件時如詢問是否更新功能變數，請選擇「是」以填入目錄頁次。封面與章節編號適用於所有格式。"
     },
     "formatHint": {
       "docx": "保留欄寬、對齊、字型與顏色",
+      "pdf": "版面與 Word 文件相同，目錄頁次與跳轉連結已寫入檔案，用任何閱讀器開啟都一樣",
       "html": "保留欄寬、對齊、字型與顏色",
       "markdown": "只保留對齊，不含欄寬與樣式",
       "csv": "純資料，不含任何格式"
@@ -2283,6 +2285,7 @@ export default {
     "previewRows": "預覽只顯示前 {count} 筆，共 {total} 筆",
     "close": "關閉",
     "exportFail": "匯出失敗",
+    "exporting": "正在產生…",
     "error": {
       "template.invalid": "範本無效",
       "id.required": "範本缺少標識",

@@ -52,19 +52,19 @@ const coverHtml = (doc) => {
   return `<section class="cover${landscape}"${bg}>${img}${parts.join('')}</section>`;
 };
 
-export const renderHtml = (doc) => {
+const blocksHtml = (doc, blocks, { first = 0, named = true, pageOf } = {}) => {
   const lang = doc.lang || 'zh';
   const headings = doc.blocks.filter(b => b.type === 'heading');
-  let counter = 0;
-  let paged = false;
+  let counter = first;
+  let inPages = false;
   let turn = '';
-  const body = doc.blocks.map((b) => {
+  return blocks.map((b) => {
     if (b.type === 'page') {
       // Everything up to the next break is one run of pages, and it stays turned the way
       // the last turn left the paper.
-      if (typeof b.landscape === 'boolean') turn = b.landscape ? ' landscape' : ' portrait';
-      const open = `${paged ? '</div>' : ''}<div class="page${turn}">`;
-      paged = true;
+      if (named && typeof b.landscape === 'boolean') turn = b.landscape ? ' landscape' : ' portrait';
+      const open = `${inPages ? '</div>' : ''}<div class="page${turn}">`;
+      inPages = true;
       return open;
     }
     if (b.type === 'heading') {
@@ -74,7 +74,8 @@ export const renderHtml = (doc) => {
     }
     if (b.type === 'paragraph') return `<p>${escapeHtml(b.text).replace(/\r?\n/g, '<br>')}</p>`;
     if (b.type === 'toc') {
-      const items = headings.map((h, i) => `<li class="l${h.level}"><a href="#h-${i + 1}">${escapeHtml(h.text)}</a></li>`);
+      const numbered = pageOf && doc.layout && doc.layout.tocPages;
+      const items = headings.map((h, i) => `<li class="l${h.level}"><a href="#h-${i + 1}">${escapeHtml(h.text)}</a>${numbered ? `<i></i><span>${escapeHtml(pageOf(i))}</span>` : ''}</li>`);
       return `<nav class="toc"><strong>${escapeHtml(labelOf('contents', lang))}</strong><ul>${items.join('')}</ul></nav>`;
     }
     if (b.type === 'table') {
@@ -91,15 +92,80 @@ export const renderHtml = (doc) => {
       return `<table${percents ? ' class="sized"' : ''}>${cols}<thead><tr>${head}</tr></thead><tbody>${rows}</tbody></table>`;
     }
     return '';
-  }).concat(paged ? '</div>' : []).join('\n');
+  }).concat(inPages ? '</div>' : []).join('\n');
+};
+
+const titleHtml = doc => `<h1 class="title">${escapeHtml(doc.title)}</h1>
+<p class="meta">${escapeHtml(labelOf('generatedTime', doc.lang || 'zh'))}: ${escapeHtml(doc.generatedTime)}</p>`;
+
+const documentHtml = (doc, style, body) => `<!DOCTYPE html>
+<html lang="${doc.lang || 'zh'}"><head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title><style>${style}</style></head>
+<body>${body}</body></html>`;
+
+export const renderHtml = (doc) => {
   const cover = doc.cover && coverHtml(doc);
-  const top = cover || `<h1 class="title">${escapeHtml(doc.title)}</h1>
-<p class="meta">${escapeHtml(labelOf('generatedTime', lang))}: ${escapeHtml(doc.generatedTime)}</p>`;
   // Word lays the report out on A4 too, and the cover is drawn to that size.
   const page = `@page{size:A4${doc.layout && doc.layout.landscape ? ' landscape' : ''}}${cover ? '@page:first{margin:0}' : ''}`;
-  return `<!DOCTYPE html>
-<html lang="${lang}"><head><meta charset="utf-8"><title>${escapeHtml(doc.title)}</title><style>${CSS}${page}</style></head>
-<body>${top}
-${body}
-</body></html>`;
+  return documentHtml(doc, `${CSS}${page}`, `${cover || titleHtml(doc)}
+${blocksHtml(doc, doc.blocks)}
+`);
+};
+
+// The margins of a page of the PDF, in mm: room for the header and the page number.
+export const PDF_MARGIN = { top: 20, side: 15, bottom: 18 };
+const paper = landscape => `size:A4 ${landscape ? 'landscape' : 'portrait'}`;
+const PDF_CSS = `body{max-width:none;margin:0;padding:0}h1.title{margin-top:0}
+nav.toc a{color:inherit;text-decoration:none}nav.toc li{display:flex;align-items:baseline;page-break-inside:avoid}
+nav.toc li i{flex:1;margin:0 4px;border-bottom:1px dotted #999}
+section.cover{margin:0;box-shadow:none;page-break-after:auto}`;
+
+// The report as the pages a PDF is printed from. The browser lays a whole page out for
+// one size of paper, so the cover and every run of pages that lies the same way are pages
+// of their own: [{ html, cover, toc, from, to }], `from`..`to` being the headings a part
+// holds. `pageOf(index)` is the page number to print behind the entry of the contents for
+// heading `index`, '' while it is not known.
+export const renderPdfParts = (doc, pageOf) => {
+  const landscape = !!(doc.layout && doc.layout.landscape);
+  const runs = [{ landscape, blocks: [], from: 0 }];
+  let seen = 0;
+  doc.blocks.forEach((b) => {
+    const run = runs[runs.length - 1];
+    const led = run.blocks.length > 0 || (runs.length === 1 && !doc.cover);
+    if (b.type === 'page' && typeof b.landscape === 'boolean' && b.landscape !== run.landscape) {
+      runs.push({ landscape: b.landscape, blocks: [], from: seen });
+    } else if (b.type !== 'page' || led) {
+      // A run starts on a new page as it is.
+      if (b.type === 'heading') seen += 1;
+      run.blocks.push(b);
+    }
+  });
+  const total = seen;
+  const parts = runs.filter((run, i) => run.blocks.length > 0 || (i === 0 && !doc.cover)).map((run, i) => {
+    const to = run.from + run.blocks.filter(b => b.type === 'heading').length;
+    const toc = run.blocks.some(b => b.type === 'toc');
+    // The browser prints a link only when what it points to is on the page, and tells
+    // where a heading lies only when a link points to it. So the headings of the other
+    // parts stand in behind the contents, giving way when the parts are joined, and every
+    // other part links to its own headings out of sight.
+    const all = Array.from({ length: total }, (v, n) => n);
+    const stubs = toc
+      ? all.filter(n => n < run.from || n >= to).map(n => `<a id="h-${n + 1}"></a>`).join('')
+      : all.filter(n => n >= run.from && n < to).map(n => `<a href="#h-${n + 1}"></a>`).join('');
+    const style = `${CSS}@page{${paper(run.landscape)};margin:${PDF_MARGIN.top}mm ${PDF_MARGIN.side}mm ${PDF_MARGIN.bottom}mm}${PDF_CSS}`;
+    return {
+      html: documentHtml(doc, style, `${i === 0 && !doc.cover ? `${titleHtml(doc)}\n` : ''}${blocksHtml(doc, run.blocks, { first: run.from, named: false, pageOf })}
+${stubs ? `<div style="height:0;overflow:hidden">${stubs}</div>` : ''}`),
+      cover: false,
+      toc,
+      from: run.from,
+      to,
+    };
+  });
+  return doc.cover ? [{
+    html: documentHtml(doc, `${CSS}@page{${paper(landscape)};margin:0}${PDF_CSS}`, coverHtml(doc)),
+    cover: true,
+    toc: false,
+    from: 0,
+    to: 0,
+  }, ...parts] : parts;
 };
